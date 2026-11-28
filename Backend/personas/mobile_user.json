@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "persona_id": "mobile_user",
+  "profile": {
+    "name": "Mobile User",
+    "environment": {
+      "device": "mobile",
+      "input_method": "touch",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  },
+  "provenance": {
+    "origin": "built_in",
+    "source": "OMNI provisional preset",
+    "notes": [
+      "Configuration example; human calibration is inactive. Runtime support must be checked."
+    ]
+  }
+}

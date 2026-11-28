@@ -1,6 +1,6 @@
 """Normalize all persona sources without interpreting demographics as abilities."""
 from copy import deepcopy
-from typing import Literal
+from typing import Literal, Any
 
 from pydantic import Field
 
@@ -45,12 +45,26 @@ class EngineParameters(Contract):
     active_calibration_ids: list[str] = Field(default_factory=list, max_length=0)
 
 
+class ParameterProvenance(Contract):
+    value: Any = None
+    status: Literal['calibrated','research-informed','provisional','unsupported','engineering_constraint']
+    execution: Literal['descriptive','session_policy','enforced','unsupported']
+    source: str = 'OMNI schema default or explicit profile setting'
+    dataset_version: str | None = None
+    artifact_references: list[dict] = Field(default_factory=list)
+    population: str = 'Unvalidated; no empirical population inference'
+    context: str = 'Development-stage black-box UX testing'
+    estimation_method: str = 'No statistical fitting'
+    limitations: list[str] = Field(default_factory=lambda:['No human behavioral validation is active.'])
+
+
 class RuntimeProfile(Contract):
     persona: UniversalPersona
     task: str | None = None
     engine: EngineParameters = Field(default_factory=EngineParameters)
     unsupported_capabilities: list[CapabilityIssue] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    parameter_provenance: dict[str, ParameterProvenance] = Field(default_factory=dict)
 
     def require_supported(self):
         if self.unsupported_capabilities:
@@ -58,7 +72,7 @@ class RuntimeProfile(Contract):
         return self
 
 
-def resolve_persona(data, task=None):
+def resolve_persona(data, task=None, *, calibration_registry=None):
     if isinstance(data, UniversalPersona):
         persona = UniversalPersona.model_validate(data.model_dump())
     elif 'universal_persona' in data:
@@ -68,6 +82,9 @@ def resolve_persona(data, task=None):
     else:
         persona = migrate_legacy(data)
     profile = persona.profile
+    if calibration_registry is not None:
+        for artifact in persona.calibration:
+            calibration_registry.check(artifact)
     issues = []
     def unsupported(path, message):
         issues.append(CapabilityIssue(path=path, message=message))
@@ -85,9 +102,39 @@ def resolve_persona(data, task=None):
         unsupported('profile.accessibility.reduced_motion_required', 'Reduced-motion emulation is not implemented.')
     if access.visual_requirements:
         unsupported('profile.accessibility.visual_requirements', 'Visual requirements can be recorded but are not enforced by the current runner.')
+    for key, value, default in [('display_scale',env.display_scale,1),('zoom',env.zoom,1),('network',env.network,'default')]:
+        if value != default:
+            unsupported('profile.environment.'+key, 'Requested environment emulation is not implemented.')
+    for key, value in [('text_scale',access.text_scale != 1),('assistive_technology',access.assistive_technology),
+                       ('motor_requirements',access.motor_requirements)]:
+        if value:
+            unsupported('profile.accessibility.'+key, 'Requested accessibility execution is not implemented.')
     if task is not None and (not isinstance(task, str) or not task.strip() or len(task) > 10000):
         raise ValueError('Task override must be nonblank text of at most 10000 characters.')
+    provenance = {}
+    def walk(value, path):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                walk(child, path+'.'+key)
+            return
+        status, execution = 'provisional', 'descriptive'
+        if path.startswith(('profile.environment.', 'profile.accessibility.')):
+            status, execution = 'engineering_constraint', 'enforced'
+        if path == 'profile.accessibility.notes':
+            status, execution = 'provisional', 'descriptive'
+        if path.startswith('profile.perception.'):
+            execution = 'session_policy' if path.split('.')[-1] in ('attention','text_budget','scanning','max_scan_passes','policy_reference','discovered_control_retention') else 'descriptive'
+        if any(i.path == path for i in issues):
+            status, execution = 'unsupported', 'unsupported'
+        references = [{'artifact_id':a.artifact_id,'artifact_version':a.artifact_version,
+                       'declared_status':a.status,'dataset':a.dataset,'dataset_version':a.dataset_version,
+                       'data_kind':a.data_kind,'source':a.source,'active':False}
+                      for a in persona.calibration if path in a.parameter_paths]
+        provenance[path] = ParameterProvenance(value=deepcopy(value),status=status,execution=execution,
+                                             artifact_references=references)
+    walk(profile.model_dump(), 'profile')
     return RuntimeProfile(persona=persona, task=task.strip() if task else profile.task_context.default_goal,
+                          parameter_provenance=provenance,
                           unsupported_capabilities=issues,
                           warnings=['Attention activation depends on the session perception policy; navigation and recovery remain descriptive.',
                                     'Calibration references are declarations, not verified or active human calibration.'])

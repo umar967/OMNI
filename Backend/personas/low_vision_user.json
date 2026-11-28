@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "persona_id": "low_vision_user",
+  "profile": {
+    "name": "Low-Vision User",
+    "accessibility": {
+      "visual_requirements": [
+        "large_text",
+        "high_contrast"
+      ],
+      "text_scale": 1.5
+    }
+  },
+  "provenance": {
+    "origin": "built_in",
+    "source": "OMNI provisional preset",
+    "notes": [
+      "Configuration example; human calibration is inactive. Runtime support must be checked."
+    ]
+  }
+}

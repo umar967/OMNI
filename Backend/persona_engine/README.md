@@ -1,5 +1,88 @@
 # Universal Persona Foundation (Milestone 3)
 
+## Expanded brief reconciliation (2026-11-28)
+
+The original foundation was already present. The expanded brief adds a local
+declaration registry (`registry.py`), per-leaf `parameter_provenance` in resolved
+profiles, schema-derived `GET /api/personas/form-spec` metadata, additive profile
+dimensions and four representative presets. Existing files/reports are not migrated
+in place. Defaults keep old profiles valid; optional `persona_id` records identity,
+while existing storage IDs remain authoritative for API selection.
+
+`resolve_persona(data, task=None, calibration_registry=None)` checks attached
+declarations against the supplied registry when one is provided. Registry loading
+requires a matching local declaration SHA-256, limits files to 1 MiB, rejects duplicate
+ID/version registrations and checks schema parameter paths. This verifies declaration
+bytes and compatibility only; it does not verify dataset claims or fitted payloads,
+grant trust, or activate calibration. Synthetic references carry `data_kind=synthetic`.
+Resolved parameter status remains provisional/unsupported/engineering_constraint;
+declared artifact statuses are retained separately as inactive references.
+
+Each resolved profile leaf records its value, status, source, execution support,
+references, context, population, method and limitations. Navigation/pace/recovery
+preferences remain descriptive. Environment emulation and accessibility requests
+outside current capabilities fail `require_supported()`. Recovery budgets reject
+retry limits larger than the recovery budget and recovery budgets larger than the
+requested session action limit. These are declarations, not human abandonment.
+
+New Low-Tech, Mobile, Keyboard-Only and Low-Vision presets join the existing
+First-Time and Power User presets. The latter three new profiles are schema-valid
+but not executable; the library and validator report capability issues. No persona
+receives a new agent implementation. No credentials belong in canonical schemas.
+
+Additive fields include domain familiarity/scenarios, display scale/zoom/network,
+assistive/motor/text scaling requirements, discovery and retention references,
+scroll/filter/pace preferences, and recovery/stop/session requests. Initial candidate
+budgets stay internal to the existing versioned perception policy; clients cannot
+inject fitted attention weights through a persona. No runtime loop changed here.
+
+The original sections below describe the earlier foundation. Since then Stage A/B1
+added shared session perception policies and geometry text; those remain intact.
+`GET /api/personas/form-spec` now supplies schema, canonical defaults, friendly
+leaf labels, support/status metadata and compatibility guidance. The form UI is
+still deferred. Custom copies must validate through the same endpoints.
+
+Examples (all provisional):
+
+```python
+from Backend.persona_engine.resolver import resolve_persona
+
+built_in = {'persona_id':'example_first_visit', 'profile':{
+    'name':'First-Time User', 'technical_experience':'beginner',
+    'website_familiarity':'first_visit'}, 'provenance':{'origin':'built_in'}}
+custom = {'profile':{'name':'Catalog visitor', 'technical_experience':'beginner',
+    'website_familiarity':'first_visit', 'task_context':{'default_goal':'Find a lamp'}}}
+resolved = resolve_persona(custom).model_dump()
+# resolved includes persona, task='Find a lamp', engine.active_calibration_ids=[],
+# unsupported_capabilities, warnings and complete parameter_provenance.
+```
+
+Artifact declaration example (test/reference only, never active):
+
+```json
+{"artifact_id":"example-reference","artifact_version":"1","dataset":"Synthetic example",
+ "dataset_version":"fixture-1","data_kind":"synthetic","source":"test fixture",
+ "license":"test only","fitting_method":"no fitting","status":"provisional",
+ "parameter_paths":["profile.perception.attention"],"preprocessing":[],"sample_counts":{}}
+```
+
+Calibrated declarations require distinct fit/evaluation split identifiers, metrics,
+leakage information and an artifact hash; these declarations still cannot activate
+runtime behavior. Future dataset fitting, empirical trust and activation remain
+separate work. Next: resolve UEyes sample access/coordinate verification under the
+Stage B2A protocol, then seek separate authorization for fitting.
+
+Validation on 2026-11-28:
+
+- Baseline: `python -m unittest discover -s Backend/tests` — 184 passed.
+- Final: `.\.venv\Scripts\python.exe -m unittest discover -s Backend/tests` —
+  190 passed in 32.034 seconds, zero failures, including local Chrome fixtures.
+- `node Frontend/scripts/check.mjs` and `node Frontend/scripts/report-check.mjs`
+  passed; `git diff --check` passed (only Git line-ending conversion notices).
+- The first expanded run had two conformance errors caused by tests assuming all
+  presets were executable; those now assert identical built-in/custom rejection.
+- No paid API calls, dataset downloads, fitting, commits or pushes were performed.
+
 `UniversalPersona` in `schema.py` is the versioned configuration contract for
 both curated presets and user-defined profiles. Presets are JSON data under
 `Backend/personas/`, not agent subclasses. The existing four legacy presets and

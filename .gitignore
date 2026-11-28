@@ -30,3 +30,7 @@ Backend/personas/*.json
 !Backend/personas/older_user.json
 !Backend/personas/first_time_user.json
 !Backend/personas/power_user.json
+!Backend/personas/low_tech_user.json
+!Backend/personas/mobile_user.json
+!Backend/personas/keyboard_only_user.json
+!Backend/personas/low_vision_user.json

@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "persona_id": "low_tech_user",
+  "profile": {
+    "name": "Low-Tech User",
+    "technical_experience": "beginner",
+    "perception": {
+      "label_preference": "explicit"
+    },
+    "task_context": {
+      "usage_scenarios": [
+        "Review clear instructions and labels"
+      ]
+    }
+  },
+  "provenance": {
+    "origin": "built_in",
+    "source": "OMNI provisional preset",
+    "notes": [
+      "Configuration example; human calibration is inactive. Runtime support must be checked."
+    ]
+  }
+}

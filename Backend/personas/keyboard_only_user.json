@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "persona_id": "keyboard_only_user",
+  "profile": {
+    "name": "Keyboard-Only User",
+    "environment": {
+      "input_method": "keyboard_only"
+    }
+  },
+  "provenance": {
+    "origin": "built_in",
+    "source": "OMNI provisional preset",
+    "notes": [
+      "Configuration example; human calibration is inactive. Runtime support must be checked."
+    ]
+  }
+}

@@ -21,6 +21,9 @@ class Environment(Contract):
     device: Literal['desktop', 'tablet', 'mobile'] = 'desktop'
     viewport: Viewport = Field(default_factory=Viewport)
     input_method: Literal['mouse_keyboard', 'keyboard_only', 'touch'] = 'mouse_keyboard'
+    display_scale: float = Field(default=1, ge=0.5, le=4)
+    zoom: float = Field(default=1, ge=0.25, le=5)
+    network: Literal['default', 'slow', 'offline'] = 'default'
 
     @model_validator(mode='after')
     def compatible_input(self):
@@ -36,6 +39,9 @@ class Accessibility(Contract):
     reduced_motion_required: bool = False
     visual_requirements: list[Literal['large_text', 'high_contrast', 'non_color_cues']] = Field(default_factory=list)
     notes: str = Field(default='', max_length=2000)
+    text_scale: float = Field(default=1, ge=1, le=4)
+    assistive_technology: list[Literal['screen_reader','magnifier','switch_control']] = Field(default_factory=list)
+    motor_requirements: list[Literal['large_targets','reduced_precision','no_dragging']] = Field(default_factory=list)
 
 
 class Perception(Contract):
@@ -46,23 +52,44 @@ class Perception(Contract):
     scanning: Literal['progressive', 'disabled'] = 'progressive'
     max_scan_passes: int = Field(default=3, ge=0, le=16, strict=True,
                                 description='Provisional additional scan passes per observed layout, bounded by run action limit.')
+    policy_reference: Literal['session_selected'] = 'session_selected'
+    discoverability: Literal['neutral','prominent_first','explicit_labels'] = 'neutral'
+    discovered_control_retention: Literal['session_history'] = 'session_history'
 
 
 class Navigation(Contract):
     strategy: Literal['neutral', 'search_first', 'browse_first'] = 'neutral'
     preferred_actions: list[Literal['click', 'fill', 'select', 'check', 'hover', 'scroll', 'back']] = Field(default_factory=list, max_length=7)
     notes: list[Text] = Field(default_factory=list, max_length=30)
+    scrolling: Literal['neutral','incremental','minimal'] = 'neutral'
+    filtering: Literal['neutral','prefer','avoid'] = 'neutral'
+    pace: Literal['neutral','deliberate','rapid'] = 'neutral'
 
 
 class Recovery(Contract):
     approach: Literal['standard', 'cautious', 'persistent'] = 'standard'
     retry_limit: int | None = Field(default=None, ge=0, le=10, strict=True,
                                    description='Requested policy, inactive in Milestone 3; null means unspecified.')
+    alternatives: list[Literal['back','search','home','stop']] = Field(default_factory=list)
+    recovery_budget: int | None = Field(default=None, ge=0, le=20, strict=True)
+    stopping_conditions: list[Literal['endpoint_verified','no_progress','safety_boundary']] = Field(default_factory=list)
+    requested_action_limit: int | None = Field(default=None, ge=1, le=100, strict=True,
+        description='Declarative request; server run limits remain authoritative. Not human abandonment.')
+
+    @model_validator(mode='after')
+    def compatible_budgets(self):
+        if self.retry_limit is not None and self.recovery_budget is not None and self.retry_limit > self.recovery_budget:
+            raise ValueError('retry_limit cannot exceed recovery_budget.')
+        if self.requested_action_limit is not None and self.recovery_budget is not None and self.recovery_budget > self.requested_action_limit:
+            raise ValueError('recovery_budget cannot exceed requested_action_limit.')
+        return self
 
 
 class TaskContext(Contract):
     default_goal: Text | None = None
     domain: str = Field(default='', max_length=100)
+    domain_familiarity: Literal['unspecified','novice','occasional','experienced'] = 'unspecified'
+    usage_scenarios: list[Text] = Field(default_factory=list, max_length=20)
     criteria: list[Text] = Field(default_factory=lambda: ['Clarity of labels and feedback'], min_length=1, max_length=30)
 
 
@@ -100,6 +127,18 @@ class CalibrationArtifact(Contract):
     evaluation: Evaluation | None = None
     artifact_sha256: Annotated[str, StringConstraints(pattern=r'^[a-f0-9]{64}$')] | None = None
     limitations: list[Text] = Field(default_factory=list)
+    artifact_version: ShortText = '1'
+    data_kind: Literal['human','synthetic','research','unspecified'] = 'unspecified'
+    applicable_population: str = Field(default='', max_length=2000)
+    applicable_context: str = Field(default='', max_length=2000)
+    preprocessing: list[Text] = Field(default_factory=list)
+    sample_counts: dict[ShortText, int] = Field(default_factory=dict)
+
+    @model_validator(mode='after')
+    def valid_counts(self):
+        if any(type(v) is not int or v < 0 for v in self.sample_counts.values()):
+            raise ValueError('Calibration sample counts must be nonnegative integers.')
+        return self
 
     @model_validator(mode='after')
     def evidence_required(self):
@@ -119,6 +158,7 @@ class Provenance(Contract):
 
 class UniversalPersona(Contract):
     schema_version: Literal['1.0'] = '1.0'
+    persona_id: Annotated[str, StringConstraints(pattern=r'^[a-zA-Z0-9_-]{1,100}$')] | None = None
     profile: Profile
     calibration: list[CalibrationArtifact] = Field(default_factory=list, max_length=50)
     provenance: Provenance = Field(default_factory=Provenance)

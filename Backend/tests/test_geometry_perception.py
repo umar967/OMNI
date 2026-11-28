@@ -278,6 +278,13 @@ class ScanningContractTests(unittest.TestCase):
             built = resolve_persona(json.loads(path.read_text()))
             custom = built.persona.model_dump()
             custom['provenance']['origin']='custom'
+            if built.unsupported_capabilities:
+                other = resolve_persona(custom)
+                self.assertEqual(built.unsupported_capabilities, other.unsupported_capabilities)
+                for runtime in (built, other):
+                    with self.assertRaises(ValueError):
+                        PerceptionSession(runtime, 'provisional_pilot_v1')
+                continue
             a, b = PerceptionSession(built,'provisional_pilot_v1'), PerceptionSession(resolve_persona(custom),'provisional_pilot_v1')
             for _ in range(3):
                 x,y = a.perceive(fixture()),b.perceive(fixture())

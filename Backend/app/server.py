@@ -93,6 +93,11 @@ def validate_persona(body:UniversalPersona | PersonaInput):
     item = persona_record(body, None)
     return resolve_persona(item).model_dump()
 
+@app.get('/api/personas/form-spec')
+def persona_form_spec():
+    from Backend.persona_engine.form_metadata import form_specification
+    return form_specification()
+
 def persona_record(body, item_id, existing=None):
     try:
         if isinstance(body, UniversalPersona):
