@@ -1,0 +1,41 @@
+{
+  "applicable_context": "",
+  "applicable_population": "",
+  "artifact_id": "mapping-attention-pilot",
+  "artifact_sha256": "f1566c60a082c9c918a19a8e30a53c332ccb08b9fc8643e439904aac445e3644",
+  "artifact_version": "1",
+  "data_kind": "human",
+  "dataset": "Mapping User Attention",
+  "dataset_version": "1.0.0",
+  "evaluation": {
+    "leakage_controls": "Fixed scenario partition and parameters; no derived maps used in fitting.",
+    "metrics": {
+      "center": 0.668106888844687,
+      "fitted": 0.8795079547358102,
+      "uniform": 0.0
+    },
+    "report_source": "experiment.json",
+    "split": "S4,S5"
+  },
+  "fit_split": "S1,S2,S3",
+  "fitting_method": "Equal-scenario 4x4 duration histogram with 20% uniform mixture",
+  "license": "CC BY 4.0",
+  "limitations": [
+    "Small scenario holdout; viewer identities unavailable.",
+    "Only exact filename matches support screenshot-specific analysis."
+  ],
+  "parameter_paths": [
+    "profile.perception.attention"
+  ],
+  "preprocessing": [
+    "preparation-1",
+    "manifest-sha256=fd0fd8f7d185626845d20fe5005001e117738c6c88a6b2740e56723dcc7ebd7f",
+    "role=fit"
+  ],
+  "sample_counts": {
+    "fit": 41,
+    "test": 29
+  },
+  "source": "https://zenodo.org/records/8009445",
+  "status": "provisional"
+}

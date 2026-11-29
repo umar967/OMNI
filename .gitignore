@@ -34,3 +34,9 @@ Backend/personas/*.json
 !Backend/personas/mobile_user.json
 !Backend/personas/keyboard_only_user.json
 !Backend/personas/low_vision_user.json
+
+# Local dataset inputs, intermediate shards and bulk experiment output.
+/Backend/research/data/raw/
+/Backend/research/data/processed/
+/Backend/research/generated/
+/Backend/research/**/*.zip

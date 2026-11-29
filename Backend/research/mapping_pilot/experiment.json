@@ -1,0 +1,332 @@
+{
+  "archive_sha256": "4eea75dfb1eb047fee0db0a8fe666deb3ae42b48068f51cef0c6730514b77b94",
+  "bits_over_uniform": {
+    "S4": {
+      "center": 0.6647212512801772,
+      "fitted": 1.0088551988766201,
+      "uniform": 0.0
+    },
+    "S5": {
+      "center": 0.6714925264091969,
+      "fitted": 0.7501607105950004,
+      "uniform": 0.0
+    }
+  },
+  "center_sigma": 0.25,
+  "counts": {
+    "fit": {
+      "input": 41,
+      "retained": 41
+    },
+    "test": {
+      "input": 29,
+      "retained": 29
+    }
+  },
+  "directory_inventory": {
+    "input": 1,
+    "input/screenshots": 50,
+    "output/non-filter/borders": 50,
+    "output/non-filter/components_json": 50,
+    "output/post-filter/attention_maps": 50,
+    "output/post-filter/borders": 50,
+    "output/post-filter/components_json": 50,
+    "output/pre-filter/attention_maps": 51,
+    "output/pre-filter/borders": 50,
+    "output/pre-filter/components_json": 50
+  },
+  "duration_ms": {
+    "S1": 6320.210400000006,
+    "S2": 4532.564800000026,
+    "S3": 3351.968000000051,
+    "S4": 5351.152799999925,
+    "S5": 6400.10960000032
+  },
+  "exact_image_rows": 21,
+  "exact_overlay_check": {
+    "checked": 21,
+    "red_dominant": 21
+  },
+  "files": 452,
+  "fit": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "macro": {
+    "center": 0.668106888844687,
+    "fitted": 0.8795079547358102,
+    "uniform": 0.0
+  },
+  "manifest_sha256": "fd0fd8f7d185626845d20fe5005001e117738c6c88a6b2740e56723dcc7ebd7f",
+  "mass": [
+    0.0125,
+    0.01883291997156765,
+    0.0125,
+    0.0125,
+    0.23049817643180456,
+    0.0971285271893264,
+    0.08286690635067077,
+    0.0125,
+    0.22323473750079417,
+    0.027975197893200715,
+    0.05120217147623217,
+    0.0125,
+    0.0125,
+    0.040645493384206796,
+    0.14011586980219684,
+    0.0125
+  ],
+  "official_md5": "b60a7247ad2deace286849cec9a71999",
+  "retained": {
+    "S1": 19,
+    "S2": 12,
+    "S3": 10,
+    "S4": 8,
+    "S5": 21
+  },
+  "scenario_duration_maps": {
+    "S1": [
+      0.0,
+      0.02374844989337868,
+      0.0,
+      0.0,
+      0.0,
+      0.0686054375658126,
+      0.2638758988150154,
+      0.0,
+      0.0,
+      0.05803199209950267,
+      0.14513314303587063,
+      0.0,
+      0.0,
+      0.10554560019077548,
+      0.3350594783996445,
+      0.0
+    ],
+    "S2": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.06624470101342848,
+      0.0,
+      0.0,
+      0.0,
+      0.790255265627978,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.14350003335859357,
+      0.0
+    ],
+    "S3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.7512484606058386,
+      0.24875153939416136,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "S4": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2990213249003111,
+      0.7009786750996889,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "S5": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.2787229768690236,
+      0.0,
+      0.5754472704654767,
+      0.0,
+      0.015604857766811822,
+      0.0,
+      0.13022489489868785,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "size": 4,
+  "spec": {
+    "data_kind": "human",
+    "dataset": "Mapping User Attention",
+    "dataset_version": "1.0.0",
+    "license": "CC BY 4.0",
+    "provenance": "Archive SHA-256 4eea75dfb1eb047fee0db0a8fe666deb3ae42b48068f51cef0c6730514b77b94; source provides gaze without viewer identifiers.",
+    "shards": [
+      {
+        "adapter": "mapping-v1",
+        "height": 1080,
+        "members": {
+          "S1_screenshot_00050.jpeg": {
+            "group": "S1",
+            "role": "fit",
+            "source_split": "unassigned"
+          },
+          "S1_screenshot_0050.jpeg": {
+            "group": "S1",
+            "role": "fit",
+            "source_split": "unassigned"
+          }
+        },
+        "path": "S1.json",
+        "screenshots": [
+          "S1_screenshot_0001.jpeg",
+          "S1_screenshot_0002.jpeg",
+          "S1_screenshot_0003.jpeg",
+          "S1_screenshot_0004.jpeg",
+          "S1_screenshot_0005.jpeg",
+          "S1_screenshot_0006.jpeg",
+          "S1_screenshot_0010.jpeg",
+          "S1_screenshot_007.jpeg",
+          "S1_screenshot_008.jpeg",
+          "S1_screenshot_009.jpeg"
+        ],
+        "sha256": "91f5e7006281a2aa87c5e314931756e67af87d9d20ec02074b35cd4f098e4c85",
+        "width": 1920
+      },
+      {
+        "adapter": "mapping-v1",
+        "height": 1080,
+        "members": {
+          "S2_screenshot_0050.jpeg": {
+            "group": "S2",
+            "role": "fit",
+            "source_split": "unassigned"
+          }
+        },
+        "path": "S2.json",
+        "screenshots": [
+          "S2_screenshot_0011.jpeg",
+          "S2_screenshot_0012.jpeg",
+          "S2_screenshot_0013.jpeg",
+          "S2_screenshot_0014.jpeg",
+          "S2_screenshot_0015.jpeg",
+          "S2_screenshot_0016.jpeg",
+          "S2_screenshot_0017.jpeg",
+          "S2_screenshot_0018.jpeg",
+          "S2_screenshot_0019.jpeg",
+          "S2_screenshot_0020.jpeg"
+        ],
+        "sha256": "d38c4ac4299caeb8460b38e07150b805aa8b8dace4954f5c95e7f51971c3ee77",
+        "width": 1920
+      },
+      {
+        "adapter": "mapping-v1",
+        "height": 1080,
+        "members": {
+          "S3_screenshot_0050.jpeg": {
+            "group": "S3",
+            "role": "fit",
+            "source_split": "unassigned"
+          }
+        },
+        "path": "S3.json",
+        "screenshots": [
+          "S3_screenshot_0021.jpeg",
+          "S3_screenshot_0022.jpeg",
+          "S3_screenshot_0023.jpeg",
+          "S3_screenshot_0024.jpeg",
+          "S3_screenshot_0025.jpeg",
+          "S3_screenshot_0026.jpeg",
+          "S3_screenshot_0027.jpeg",
+          "S3_screenshot_0028.jpeg",
+          "S3_screenshot_0029.jpeg",
+          "S3_screenshot_0030.jpeg",
+          "S3_screenshot_0031.jpeg"
+        ],
+        "sha256": "49d59e01bd19cf08cd6ff088f976c7ff8766f64a1dbdff6be0f6635b51751de5",
+        "width": 1920
+      },
+      {
+        "adapter": "mapping-v1",
+        "height": 1080,
+        "members": {
+          "S4_screenshot_0050.jpeg": {
+            "group": "S4",
+            "role": "test",
+            "source_split": "unassigned"
+          }
+        },
+        "path": "S4.json",
+        "screenshots": [
+          "S4_screenshot_0032.jpeg",
+          "S4_screenshot_0033.jpeg",
+          "S4_screenshot_0034.jpeg",
+          "S4_screenshot_0035.jpeg",
+          "S4_screenshot_0036.jpeg",
+          "S4_screenshot_0037.jpeg",
+          "S4_screenshot_0038.jpeg",
+          "S4_screenshot_0039.jpeg",
+          "S4_screenshot_0040.jpeg"
+        ],
+        "sha256": "3394bb3ec57109782cd89607e6c840273c2dfcea4acc2eedb279c024a8f5a184",
+        "width": 1920
+      },
+      {
+        "adapter": "mapping-v1",
+        "height": 1080,
+        "members": {
+          "S5_screenshot_0050.jpeg": {
+            "group": "S5",
+            "role": "test",
+            "source_split": "unassigned"
+          }
+        },
+        "path": "S5.json",
+        "screenshots": [
+          "S5_screenshot_0041.jpeg",
+          "S5_screenshot_0042.jpeg",
+          "S5_screenshot_0043.jpeg",
+          "S5_screenshot_0044.jpeg",
+          "S5_screenshot_0045.jpeg",
+          "S5_screenshot_0046.jpeg",
+          "S5_screenshot_0047.jpeg",
+          "S5_screenshot_0048.jpeg",
+          "S5_screenshot_0049.jpeg",
+          "S5_screenshot_0050.jpeg"
+        ],
+        "sha256": "899aafafd145519fc871361bae8a5d0c7527c957d303dac0f6ee43760c786f3f",
+        "width": 1920
+      }
+    ],
+    "source": "https://zenodo.org/records/8009445",
+    "version": "preparation-1"
+  },
+  "test": [
+    "S4",
+    "S5"
+  ],
+  "uniform_mix": 0.2
+}

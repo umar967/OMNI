@@ -48,13 +48,13 @@ class Presentation(Contract):
 
 
 class Membership(Contract):
-    source_split: Literal['train', 'test', 'test_task', 'test_website', 'test_domain']
+    source_split: Literal['train', 'test', 'test_task', 'test_website', 'test_domain', 'unassigned']
     role: Role
     group: Text  # reviewed duplicate/template family or demonstration group
 
     @model_validator(mode='after')
     def protect_holdout(self):
-        if self.source_split.startswith('test') != (self.role == 'test'):
+        if self.source_split != 'unassigned' and self.source_split.startswith('test') != (self.role == 'test'):
             raise ValueError('Official test membership must be preserved')
         return self
 
@@ -103,22 +103,30 @@ class ActionShard(Shard):
     adapter: Literal['mind2web-v1']
 
 
+class MappingShard(Shard):
+    adapter: Literal['mapping-v1']
+    width: Annotated[int, Field(gt=0)]
+    height: Annotated[int, Field(gt=0)]
+    screenshots: list[Text]
+
+
 class Manifest(Contract):
     version: Literal['preparation-1']
-    dataset: Literal['UEyes', 'Mind2Web']
+    dataset: Literal['UEyes', 'Mind2Web', 'Mapping User Attention']
     dataset_version: ShortText
     source: HttpUrl
     license: Text
     data_kind: Literal['human', 'synthetic']
     provenance: Text
-    shards: list[Annotated[GazeShard | ActionShard, Field(discriminator='adapter')]] = Field(min_length=1)
+    shards: list[Annotated[GazeShard | ActionShard | MappingShard, Field(discriminator='adapter')]] = Field(min_length=1)
 
     @model_validator(mode='after')
     def isolate(self):
         groups, identities, hashes, sessions = {}, {}, set(), set()
         image_roles = {}
         for shard in self.shards:
-            if isinstance(shard, GazeShard) != (self.dataset == 'UEyes'):
+            expected = {'UEyes': GazeShard, 'Mind2Web': ActionShard, 'Mapping User Attention': MappingShard}
+            if not isinstance(shard, expected[self.dataset]):
                 raise ValueError('Dataset and adapter disagree')
             if shard.sha256 in hashes:
                 raise ValueError('Duplicate shard content')
@@ -131,6 +139,8 @@ class Manifest(Contract):
                         set(shard.categories) != keys):
                     raise ValueError('Human intake requires reviewed image and metadata hashes and categories')
             for key, member in shard.members.items():
+                if (member.source_split == 'unassigned') != isinstance(shard, MappingShard):
+                    raise ValueError('Preserve official membership for datasets with published splits')
                 if isinstance(shard, GazeShard) and key in shard.image_sha256:
                     digest = shard.image_sha256[key]
                     if image_roles.setdefault(digest, member.role) != member.role:
@@ -258,7 +268,11 @@ def prepare(manifest, root, *, role: Role, data_kind):
             data = stream.read(MAX_SHARD + 1)
         if len(data) > MAX_SHARD or hashlib.sha256(data).hexdigest() != shard.sha256:
             raise ValueError('Shard size or SHA-256 mismatch')
-        adapter = _gaze if isinstance(shard, GazeShard) else _actions
+        if isinstance(shard, MappingShard):
+            from .mapping import mapping_rows
+            adapter = mapping_rows
+        else:
+            adapter = _gaze if isinstance(shard, GazeShard) else _actions
         rows.extend(adapter(shard, data.decode('utf-8-sig'), role, counts))
     counts['retained'] = len(rows)
     canonical = json.dumps(spec.model_dump(mode='json'), sort_keys=True, separators=(',', ':'))
@@ -268,7 +282,7 @@ def prepare(manifest, root, *, role: Role, data_kind):
         dataset_version=spec.dataset_version, source=str(spec.source), license=spec.license,
         fitting_method='Preparation only', data_kind=data_kind, sample_counts=dict(counts),
         preprocessing=[spec.version, f'manifest-sha256={digest}', f'role={role}'],
-        parameter_paths=['profile.perception.attention' if spec.dataset == 'UEyes'
+        parameter_paths=['profile.perception.attention' if spec.dataset != 'Mind2Web'
                          else 'profile.navigation.preferred_actions'], limitations=[spec.provenance, 'Unfitted; inactive'])
     return dict(declaration=declaration.model_dump(), manifest_sha256=digest, role=role, rows=rows)
 
