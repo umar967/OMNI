@@ -18,8 +18,9 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
+from Backend.agents.gemini_requests import run_key, ModelRequestError
 from . import storage as db
-from .schemas import PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
+from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
 EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='omni-evaluation')
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -206,10 +207,19 @@ def capture(body:CaptureInput):
     except Exception:
         raise HTTPException(502,'Chrome capture failed. Start TestLab on 127.0.0.1:5173 and install Google Chrome, or upload a screenshot instead.')
 
+def check_pilot_origin(method, url):
+    allowed = os.getenv('OMNI_PILOT_ORIGIN')
+    if method == 'live' and allowed:
+        from Backend.action_safety import same_origin
+        if not same_origin(url, allowed):
+            raise HTTPException(403,'This website is outside the configured staging origin.')
+
+
 @app.post('/api/plans',status_code=201)
 def create_plan(body:PlanInput):
     if body.task_contract and body.task_contract.description != body.instructions:
         raise HTTPException(422, 'Task contract description must match the task instructions.')
+    check_pilot_origin(body.method, body.url)
     person = get_record('personas',body.persona_id)
     if body.method == 'screenshot':
         if not body.screenshot_id:
@@ -274,14 +284,33 @@ def evaluate_run(item_id,plan):
         progress(item_id,'Findings saved. Report is ready.',status='completed',stage='completed',report_id=item_id)
     except Exception as error:
         # SDK errors may contain sensitive request context: never return their raw text.
-        message = str(error) if isinstance(error,(ValueError,RuntimeError)) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
+        message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
         if os.getenv('GEMINI_API_KEY'):
             message = message.replace(os.environ['GEMINI_API_KEY'],'[redacted]')
         progress(item_id,message,status='failed',stage='failed',error=message)
 
+def evaluate_with_key(item_id,plan,key):
+    token = run_key.set(key)
+    try:
+        evaluate_run(item_id,plan)
+    finally:
+        run_key.reset(token)
+
+
+@app.post('/api/runs/{item_id}/stop')
+def stop_run(item_id:str):
+    with db.LOCK:
+        run = get_record('runs',item_id)
+        if run['status'] not in ('queued','running') or run.get('stage') == 'reviewing' or run['plan'].get('method') != 'live':
+            raise HTTPException(409,'Only active live sessions can be stopped.')
+        progress(item_id,'Stop requested. Waiting for the next safe action boundary.',stop_requested=True)
+    return {'stop_requested':True}
+
+
 @app.post('/api/runs',status_code=202)
-def create_run(body:RunInput):
+def create_run(body:RunInput, request:Request):
     plan = get_record('plans',body.plan_id)
+    check_pilot_origin(plan.get('method'),plan['url'])
     try:
         runtime = resolve_persona(plan['persona'], plan['instructions'])
         if plan.get('method') == 'live':
@@ -291,14 +320,20 @@ def create_run(body:RunInput):
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
     needs_gemini = plan.get('method') != 'live' or os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() != 'ollama'
-    if needs_gemini and not os.getenv('GEMINI_API_KEY'):
+    provider = os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower()
+    if plan.get('method') == 'live' and provider not in ('ollama', 'gemini'):
+        raise HTTPException(400, 'Supported live providers are Gemini and Ollama.')
+    key = request.headers.get('x-omni-gemini-key') or None
+    if key and (not needs_gemini or len(key) > 512 or not key.isascii() or not re.fullmatch(r'[A-Za-z0-9_-]+',key)):
+        raise HTTPException(400, 'Invalid Gemini credential or provider selection.')
+    if needs_gemini and not key and not os.getenv('GEMINI_API_KEY'):
         raise HTTPException(503,'Add GEMINI_API_KEY to Backend/.env and restart the backend. Your saved reports remain available.')
     with db.LOCK:
         if any(r['status'] in ('queued','running') for r in db.records('runs')):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
         item = {'id':db.identifier(),'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
         db.write(db.safe_file('runs',item['id']),item)
-        EXECUTOR.submit(evaluate_run,item['id'],plan)
+        EXECUTOR.submit(evaluate_with_key,item['id'],plan,key)
     return item
 
 @app.get('/api/reports')
@@ -310,7 +345,25 @@ def get_report(item_id:str):
     report=next((r for r in db.reports() if r['id']==item_id),None)
     if report is None:
         raise HTTPException(404,'Report not found.')
-    return report
+    path = db.safe_file('engineer_feedback',item_id)
+    return dict(report,engineer_feedback=db.read(path) if path.exists() else [])
+
+@app.post('/api/reports/{item_id}/feedback',status_code=201)
+def add_feedback(item_id:str,body:FeedbackInput):
+    with db.LOCK:
+        report = get_report(item_id)
+        index = body.finding_index
+        if body.disposition in ('accepted','rejected','duplicate','incorrect') and index is None:
+            raise HTTPException(422,'Choose the finding you reviewed.')
+        if index is not None and index >= len(report.get('findings',[])):
+            raise HTTPException(422,'Finding is unavailable.')
+        if body.disposition in ('missed','comment') and not body.comment.strip():
+            raise HTTPException(422,'Describe the missed issue or add a comment.')
+        entry = dict(body.model_dump(), id=db.identifier(),created_at=db.now(),
+                     finding=report['findings'][index].get('issue') if index is not None else None)
+        db.write(db.safe_file('engineer_feedback',item_id),report['engineer_feedback']+[entry])
+    return entry
+
 
 @app.get('/api/reports/{item_id}/evidence')
 def get_report_evidence(item_id:str):

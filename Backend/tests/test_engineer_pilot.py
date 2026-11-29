@@ -1,0 +1,153 @@
+"""Actual dashboard + FastAPI + worker + Chrome, with only the provider transport mocked."""
+from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import tempfile
+import threading
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from playwright.sync_api import sync_playwright
+import uvicorn
+
+from Backend.app import storage as db
+from Backend.app.server import app
+
+
+class Fixture(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-Type','text/html')
+        self.end_headers()
+        self.wfile.write(b'<button type="button" onclick="this.textContent=\'Details open\'">Show details</button>')
+
+    def log_message(self,*args):
+        pass
+
+
+class PilotTests(unittest.TestCase):
+    def test_dashboard_journey(self):
+        with ExitStack() as stack:
+            root=Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            shutil.copytree(db.DEFAULT_ROOT/'personas',root/'personas')
+            stack.enter_context(patch.object(db,'ROOT',root))
+            target=ThreadingHTTPServer(('127.0.0.1',0),Fixture)
+            threading.Thread(target=target.serve_forever,daemon=True).start()
+            stack.callback(target.server_close)
+            stack.callback(target.shutdown)
+            url=f'http://127.0.0.1:{target.server_port}/'
+            stack.enter_context(patch.dict(os.environ,dict(OMNI_PILOT_ORIGIN=url, OMNI_MODEL_PROVIDER='gemini',
+                                                         OMNI_PERSONA_POLICY='neutral_passthrough', GEMINI_API_KEY='')))
+            factory=stack.enter_context(patch('Backend.agents.gemini_requests.genai.Client'))
+            responses=[dict(action='click',target=0,value='',reason='Open details',area='Details'),
+                       dict(action='stop',target=-1,value='',reason='Details visible',area='Details'),
+                       dict(findings=[],persona_feedback={})]
+            factory.return_value.__enter__.return_value.models.generate_content.side_effect=[
+                SimpleNamespace(text=json.dumps(v)) for v in responses]
+            sock=stack.enter_context(socket.socket())
+            sock.bind(('127.0.0.1',0))
+            port=sock.getsockname()[1]
+            api=uvicorn.Server(uvicorn.Config(app,log_level='error'))
+            thread=threading.Thread(target=api.run,kwargs={'sockets':[sock]},daemon=True)
+            thread.start()
+            stack.callback(thread.join,8)
+            stack.callback(setattr,api,'should_exit',True)
+            for _ in range(100):
+                if api.started: break
+                time.sleep(.05)
+            self.assertTrue(api.started)
+            pw=stack.enter_context(sync_playwright())
+            browser=pw.chromium.launch(channel='chrome',headless=True)
+            stack.callback(browser.close)
+            page=browser.new_page()
+            key='fixture-key-pilot-374'
+            leaked=[]
+            page.on('console',lambda msg: leaked.append('console') if key in msg.text else None)
+            page.on('pageerror',lambda exc: leaked.append('pageerror') if key in str(exc) else None)
+            def inspect_response(response):
+                if '/api/' in response.url and 'application/json' in response.headers.get('content-type',''):
+                    if key in response.text():
+                        leaked.append('response')
+            page.on('response',inspect_response)
+            page.set_default_timeout(12000)
+            page.goto(f'http://127.0.0.1:{port}/#project-new')
+            page.locator('#projname').fill('Pilot fixture')
+            page.locator('#projurl').fill(url)
+            page.get_by_text('Create project →',exact=True).click()
+            page.get_by_text('Test this website',exact=False).click()
+            page.locator('#instructions').fill('Open the product details')
+            page.locator('#persona').select_option('first_time_user')
+            page.get_by_text('Prepare review plan →').click()
+            page.locator('#run-key').fill(key)
+            page.locator('#planform input[required][type=checkbox]').check()
+            page.get_by_text('Start evaluation →').click()
+            page.get_by_text('View report →',exact=True).click(timeout=35000)
+            feedback=page.locator('[data-form=engineer-feedback]')
+            feedback.locator('[name=disposition]').select_option('missed')
+            feedback.locator('textarea').fill('Fixture feedback')
+            feedback.get_by_text('Save feedback').click()
+            page.get_by_text('missed · Report Fixture feedback').wait_for()
+            page.reload()
+            page.get_by_text('missed · Report Fixture feedback').wait_for()
+            self.assertFalse(leaked)
+            self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)'))
+            self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*3, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
+            run,=db.records('runs')
+            self.assertEqual(run['status'],'completed')
+            report=db.read(root/'results'/run['report_id']/'report.json')
+            self.assertEqual(report['task_outcome'],'unknown')
+            row=db.report_evidence(run['report_id'])[0]
+            self.assertEqual(row['result'],'executed')
+            self.assertEqual(set(row['screenshots']),{'before','after'})
+            self.assertIn('Details open',str(row['after']))
+            for p in root.rglob('*.json'):
+                self.assertNotIn(key,p.read_text(encoding='utf8'))
+
+    def test_stop_before_navigation_and_security_guards(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(db,'ROOT',Path(folder)):
+            from Backend.app.live import run_live
+            shutil.copytree(db.DEFAULT_ROOT/'personas',db.ROOT/'personas')
+            c=TestClient(app)
+            h={'X-OMNI-Client':'workspace'}
+            body=dict(method='live',url='https://staging.example/',instructions='Inspect help',persona_id='first_time_user')
+            with patch.dict(os.environ,{'OMNI_PILOT_ORIGIN':'https://elsewhere.example'}):
+                self.assertEqual(c.post('/api/plans',json=body,headers=h).status_code,403)
+            self.assertEqual(c.post('/api/plans',json=body,headers=dict(h,origin='https://elsewhere.example')).status_code,403)
+            plan=c.post('/api/plans',json=body,headers=h).json()
+            with patch.dict(os.environ,{'OMNI_MODEL_PROVIDER':'invalid'}):
+                self.assertEqual(c.post('/api/runs',json={'plan_id':plan['id']},headers=h).status_code,400)
+            db.write(db.safe_file('runs','sample'),dict(id='sample',status='queued',plan=plan,logs=[]))
+            self.assertEqual(c.post('/api/runs/sample/stop',headers=h).status_code,200)
+            with patch('Backend.app.live.sync_playwright') as launch:
+                run_live('sample',plan,lambda *a,**kw:None)
+                launch.assert_not_called()
+            r=db.read(db.ROOT/'results/exploration_sample/report.json')
+            self.assertEqual((r['execution_status'],r['actions_recorded']),('cancelled',0))
+
+    def test_feedback_dispositions_and_key_rejection(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(db,'ROOT',Path(folder)):
+            shutil.copytree(db.DEFAULT_ROOT/'personas',db.ROOT/'personas')
+            shutil.copytree(db.DEFAULT_ROOT/'results',db.ROOT/'results',ignore=shutil.ignore_patterns('exploration_*'))
+            c=TestClient(app)
+            headers={'X-OMNI-Client':'workspace'}
+            report=next(r for r in c.get('/api/reports').json() if r['findings'])
+            url='/api/reports/'+report['id']
+            for assessment in ('accepted','rejected','incorrect','duplicate'):
+                r=c.post(url+'/feedback',headers=headers,json={'disposition':assessment,'finding_index':0})
+                self.assertEqual(r.status_code,201)
+            self.assertEqual(c.post(url+'/feedback',headers=headers,json={'disposition':'accepted'}).status_code,422)
+            self.assertEqual(c.post(url+'/feedback',headers=headers,json={'disposition':'comment','comment':'reviewed'}).status_code,201)
+            self.assertEqual(len(c.get(url).json()['engineer_feedback']),5)
+            plan=c.post('/api/plans',headers=headers,json=dict(method='live',url='https://staging.example/',
+                        instructions='Inspect help',persona_id='first_time_user')).json()
+            bad='test key invalid'
+            r=c.post('/api/runs',headers={**headers,'x-omni-gemini-key':bad},json={'plan_id':plan['id']})
+            self.assertEqual(r.status_code,400)
+            self.assertNotIn(bad,r.text)

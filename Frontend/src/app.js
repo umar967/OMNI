@@ -235,6 +235,12 @@ document.addEventListener("click", (event) => {
       state.plan.cases = state.plan.cases.filter((c) => c.id !== id);
       draw();
       break;
+    case "stop-session":
+      busy(async () => {
+        await api(`/runs/${state.run.id}/stop`, {method:"POST"});
+        toast("Stop requested.");
+      });
+      break;
     case "save-plan":
       busy(async () => {
         await savePlan();
@@ -285,13 +291,28 @@ document.addEventListener("submit", (event) => {
     switch (type) {
       case "deck":
         captureDraft();
-        state.plan = await api("/plans", { method: "POST", body: state.draft });
+        const condition = document.querySelector("#endpoint")?.value.trim();
+        let task_contract;
+        if (condition) {
+          try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
+          catch { throw new Error("The verification condition must be valid JSON."); }
+        }
+        state.plan = await api("/plans", { method: "POST", body: {...state.draft, task_contract} });
         navigate(`plan/${state.plan.id}`);
         break;
+      case "engineer-feedback": {
+        const body = {...values, severity: values.severity || null, finding_index: values.finding_index === "" ? null : Number(values.finding_index)};
+        const entry = await api(`/reports/${encodeURIComponent(state.report.id)}/feedback`, {method:"POST", body});
+        state.report.engineer_feedback.push(entry);
+        draw();
+        toast("Feedback saved.");
+        break;
+      }
       case "plan":
         await savePlan();
         state.run = await api("/runs", {
           method: "POST",
+          geminiKey: document.querySelector("#run-key")?.value.trim(),
           body: { plan_id: state.plan.id },
         });
         navigate(`execution/${state.run.id}`);

@@ -40,3 +40,4 @@ Backend/personas/*.json
 /Backend/research/data/processed/
 /Backend/research/generated/
 /Backend/research/**/*.zip
+/Backend/engineer_feedback/

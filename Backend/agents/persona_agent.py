@@ -4,7 +4,7 @@ import mimetypes
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-from Backend.agents.gemini_requests import generate_json
+from Backend.agents.gemini_requests import generate_json, configured_key
 from google.genai import types
 from Backend.persona_engine.resolver import agent_persona
 
@@ -13,7 +13,7 @@ load_dotenv(ROOT / '.env')
 
 def evaluate_ux(persona, task, screenshot_path):
     persona = agent_persona(persona)
-    key = os.getenv('GEMINI_API_KEY')
+    key = configured_key()
     if not key:
         raise RuntimeError('GEMINI_API_KEY is not configured. Add it to Backend/.env and restart the server.')
     prompt = f'''You are OMNI's AI Persona UX Evaluation Agent.

@@ -182,14 +182,21 @@ def execute_validated(page, decision, observation, handles, home, on_dispatch=la
             'keydown','beforeinput','input','change','submit'];
         const key = Symbol.for('omni.dispatch.guard');
         window[key]?.remove();
-        const state = {blocked: false};
+        const state = {blocked: false, clickValidated: false};
         const guard = event => {
             if (!event.composedPath().includes(el) && !(event.type === 'submit' && event.target === (el.form || el.closest('form')))) return;
+            // A click handler can legitimately change the label and trigger a fresh
+            // pointerover during layout. Keep checking subsequent clicks and submits.
+
             const current = inspect(el);
             if (state.blocked || !current.connected || !current.visible || !current.enabled ||
                 current.identity !== expected.identity || current.url !== expected.url ||
                 JSON.stringify(current.semantic) !== JSON.stringify(expected.semantic)) {
-                state.blocked = true; event.preventDefault(); event.stopImmediatePropagation();
+                event.preventDefault(); event.stopImmediatePropagation();
+                const postClickHover = state.clickValidated && ['pointerover','mouseover'].includes(event.type);
+                if (!postClickHover) state.blocked = true;
+            } else if (event.type === 'click') {
+                state.clickValidated = true;
             }
         };
         state.remove = () => types.forEach(t => window.removeEventListener(t, guard, true));

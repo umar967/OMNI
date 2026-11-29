@@ -81,6 +81,13 @@ class CaseInput(BaseModel):
 class PlanUpdate(BaseModel):
     cases: list[CaseInput] = Field(min_length=1, max_length=30)
 
+class FeedbackInput(BaseModel):
+    disposition: Literal['accepted','rejected','duplicate','incorrect','missed','comment']
+    severity: Literal['Low','Medium','High'] | None = None
+    finding_index: int | None = Field(default=None,ge=0)
+    comment: str = Field(default='',max_length=2000)
+
+
 class RunInput(BaseModel):
     plan_id: str
 

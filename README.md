@@ -1,5 +1,7 @@
 # OMNI
 
+For a controlled engineering pilot, start with the [local setup, readiness audit and first-session guide](PILOT_READINESS.md).
+
 OMNI is an AI-powered UX testing prototype. It evaluates screenshots using Gemini and explores live websites with a first-time-user persona using Playwright and either Gemini or a local Ollama model.
 
 ## Features

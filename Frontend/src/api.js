@@ -1,5 +1,5 @@
 /** Same-origin API. Keys and model calls stay in Backend. No mock fallback. */
-export async function api(path, { method = "GET", body } = {}) {
+export async function api(path, { method = "GET", body, geminiKey } = {}) {
   let response;
   try {
     response = await fetch(`/api${path}`, {
@@ -7,6 +7,7 @@ export async function api(path, { method = "GET", body } = {}) {
       headers: {
         "Content-Type": "application/json",
         "X-OMNI-Client": "workspace",
+        ...(geminiKey ? {"X-OMNI-Gemini-Key": geminiKey} : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

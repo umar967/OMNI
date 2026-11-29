@@ -15,6 +15,10 @@ from Backend.persona_engine.session import PerceptionSession
 from Backend.task_outcomes import TaskContract, verify, unverified, attach_verification
 
 
+class SessionStopped(Exception):
+    pass
+
+
 def run_live(item_id, plan, progress):
     contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
     folder = db.directory('results') / ('exploration_' + item_id)
@@ -44,29 +48,47 @@ def run_live(item_id, plan, progress):
     started = journal.started
     stop_reason = 'Action limit reached; remaining areas are untested.'
     model_failed = False
+    def check_stop():
+        run_path = db.safe_file('runs',item_id)
+        if run_path.exists() and db.read(run_path).get('stop_requested'):
+            raise SessionStopped()
+
     try:
+        check_stop()
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='chrome', headless=False)
             try:
-                context = browser.new_context(viewport={'width':1366, 'height':768})
+                context = browser.new_context(service_workers='block', accept_downloads=False, viewport={'width':1366, 'height':768})
                 context.set_default_timeout(6000)
                 context.set_default_navigation_timeout(30000)
                 install_navigation_guard(context, plan['url'])
+                if os.getenv('OMNI_PILOT_ORIGIN'):
+                    from Backend.action_safety import same_origin
+                    def pilot_route(route):
+                        if route.request.method not in ('GET','HEAD') or not same_origin(route.request.url, plan['url']):
+                            return route.abort()
+                        return route.fallback()
+                    context.route('**/*', pilot_route)
+                    context.route_web_socket('**/*', lambda ws: ws.close())
+
                 page = context.new_page()
                 context.on('page', lambda popup: popup.close())
                 page.on('dialog', lambda dialog: dialog.dismiss())
                 page.goto(plan['url'], wait_until='domcontentloaded')
                 page.wait_for_timeout(1000)
                 for step in range(1, plan['max_actions'] + 1):
+                    check_stop()
                     before, handles = observe(page)
                     try:
                         perceived = perception.perceive(before)
                         progress(item_id, f'Step {step}: persona is deciding what to do.', stage='exploring')
                         decision = perception.decide(explore_next, persona, perceived, history)
+                        check_stop()
                         row = journal.begin(step, before, decision, round(time.monotonic()-started, 2))
                         perception.record_before(journal, row, perceived)
                         target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
                         journal.capture(row, page, folder, 'before', capture_step, target)
+                        check_stop()
                         result = perception.execute(journal, row, perceived, execute, page, handles, plan['url'])
                         page.wait_for_timeout(1000)
                         journal.observe_after(row, page, observe, release)
@@ -78,6 +100,7 @@ def run_live(item_id, plan, progress):
                         report['perception_policy'] = perception.report(history)
                         db.write(folder / 'report.json', report)
                         progress(item_id, f'Step {step}: {decision.get("action")} — {result}.', stage='exploring')
+                        check_stop()
                         if result == 'outcome_unknown':
                             stop_reason = 'Uncertain action dispatch; automatic retries disabled.'
                             break
@@ -110,7 +133,7 @@ def run_live(item_id, plan, progress):
                 attach_verification(report, contract, verify(page, contract, step=len(history) or None, final=True))
             finally:
                 browser.close()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SessionStopped):
         stop_reason = 'Session cancelled; partial evidence retained.'
         report['execution_status'] = 'cancelled'
         report['run_status'] = 'failed'
@@ -132,7 +155,7 @@ def run_live(item_id, plan, progress):
     report['actions_recorded'] = len(history)
     journal.flush()
     report['perception_policy'] = perception.report(history)
-    if history and not model_failed:
+    if history and not model_failed and report['execution_status'] != 'cancelled':
         progress(item_id, 'Writing persona feedback from the recorded visit.', stage='reviewing')
         try:
             apply_review(report, clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], folder))

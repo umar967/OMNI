@@ -12,6 +12,13 @@ from google.genai import types
 status_callback = ContextVar('gemini_status', default=None)
 
 
+run_key = ContextVar("gemini_run_key", default=None)
+
+
+def configured_key():
+    return run_key.get() or os.getenv("GEMINI_API_KEY")
+
+
 class ModelRequestError(RuntimeError):
     """Safe to show in the UI; never includes API response bodies or credentials."""
 
@@ -29,7 +36,7 @@ def notify(message):
 
 
 def generate_json(contents, schema=None, decision=False):
-    key = os.getenv('GEMINI_API_KEY')
+    key = configured_key()
     if not key:
         raise GeminiRequestError('GEMINI_API_KEY is not configured. Add it to Backend/.env and restart.')
     setting = 'GEMINI_ACTION_TIMEOUT_SECONDS' if decision else 'GEMINI_REVIEW_TIMEOUT_SECONDS'
@@ -58,6 +65,8 @@ def generate_json(contents, schema=None, decision=False):
                 else:
                     cause = f'Gemini returned HTTP {code}'
                 transient = isinstance(exc, (httpx.TransportError, TimeoutError)) or code in (408, 429, 500, 502, 503, 504)
+                if code in (401, 403):
+                    raise GeminiRequestError('Gemini denied access. Check the API key and its model permissions.') from None
                 if not transient:
                     raise GeminiRequestError('Gemini rejected the request or returned invalid JSON. Check the model and API configuration.') from exc
                 delay = 2.0 * (attempt + 1)
