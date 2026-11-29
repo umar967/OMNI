@@ -1,0 +1,1423 @@
+{
+  "dataset_doi": null,
+  "input_sha256": {
+    "test.zip": "8f5fbe72afab942fe97cdf7fb397e179885d89b5c16862288e9a14bc6d41ca89",
+    "train_2.json": "3e8a77b835517a3b88d59d0afb3412448b3bbf7f6791db796459268f73106bdf"
+  },
+  "members": [
+    {
+      "bytes": 770875063,
+      "crc32": "125c82c4",
+      "name": "test_task/test_task_0.json"
+    },
+    {
+      "bytes": 628052373,
+      "crc32": "c8667b06",
+      "name": "test_task/test_task_1.json"
+    },
+    {
+      "bytes": 309484105,
+      "crc32": "3c89b18b",
+      "name": "test_task/test_task_2.json"
+    },
+    {
+      "bytes": 564229351,
+      "crc32": "ea51f1e1",
+      "name": "test_website/test_website_0.json"
+    },
+    {
+      "bytes": 428550835,
+      "crc32": "f873a2a3",
+      "name": "test_website/test_website_1.json"
+    },
+    {
+      "bytes": 421367779,
+      "crc32": "1636e877",
+      "name": "test_domain/test_domain_0.json"
+    },
+    {
+      "bytes": 376739829,
+      "crc32": "938a5c34",
+      "name": "test_domain/test_domain_1.json"
+    },
+    {
+      "bytes": 424422239,
+      "crc32": "eae1ec1b",
+      "name": "test_domain/test_domain_2.json"
+    },
+    {
+      "bytes": 447969365,
+      "crc32": "5b3ef9fe",
+      "name": "test_domain/test_domain_3.json"
+    },
+    {
+      "bytes": 377258950,
+      "crc32": "08f3b22f",
+      "name": "test_domain/test_domain_4.json"
+    },
+    {
+      "bytes": 304303179,
+      "crc32": "d6c5c029",
+      "name": "test_domain/test_domain_5.json"
+    },
+    {
+      "bytes": 329330828,
+      "crc32": "17f5d662",
+      "name": "test_domain/test_domain_6.json"
+    },
+    {
+      "bytes": 343741559,
+      "crc32": "860afaaf",
+      "name": "test_domain/test_domain_7.json"
+    },
+    {
+      "bytes": 339701444,
+      "crc32": "366ea935",
+      "name": "test_domain/test_domain_8.json"
+    },
+    {
+      "bytes": 41885853,
+      "crc32": "56c8d9bc",
+      "name": "test_domain/test_domain_9.json"
+    }
+  ],
+  "paper_doi": "10.48550/arXiv.2306.06070",
+  "splits": {
+    "fit": {
+      "counts": {
+        "actions": 539,
+        "actions_with_cleaned_html": 539,
+        "actions_with_raw_html": 539,
+        "candidates_missing_dom": 0,
+        "missing_positive": 25,
+        "negative_entries": 380355,
+        "positive_entries": 555,
+        "positive_missing_dom": 0,
+        "resolvable": 514,
+        "tasks": 84,
+        "unique_candidates": 380910
+      },
+      "domains": [
+        "Entertainment",
+        "Shopping",
+        "Travel"
+      ],
+      "operations": {
+        "CLICK": 469,
+        "SELECT": 26,
+        "TYPE": 44
+      },
+      "per_domain": {
+        "Entertainment": {
+          "counts": {
+            "actions": 148,
+            "actions_with_cleaned_html": 148,
+            "actions_with_raw_html": 148,
+            "candidates_missing_dom": 0,
+            "missing_positive": 6,
+            "negative_entries": 113586,
+            "positive_entries": 150,
+            "positive_missing_dom": 0,
+            "resolvable": 142,
+            "tasks": 33,
+            "unique_candidates": 113736
+          },
+          "domains": [
+            "Entertainment"
+          ],
+          "operations": {
+            "CLICK": 133,
+            "SELECT": 5,
+            "TYPE": 10
+          },
+          "per_domain": {},
+          "websites": [
+            "discogs",
+            "foxsports",
+            "ign",
+            "imdb",
+            "last.fm",
+            "rottentomatoes",
+            "soundcloud",
+            "sports.yahoo",
+            "store.steampowered"
+          ]
+        },
+        "Shopping": {
+          "counts": {
+            "actions": 111,
+            "actions_with_cleaned_html": 111,
+            "actions_with_raw_html": 111,
+            "candidates_missing_dom": 0,
+            "missing_positive": 4,
+            "negative_entries": 88800,
+            "positive_entries": 113,
+            "positive_missing_dom": 0,
+            "resolvable": 107,
+            "tasks": 14,
+            "unique_candidates": 88913
+          },
+          "domains": [
+            "Shopping"
+          ],
+          "operations": {
+            "CLICK": 92,
+            "SELECT": 6,
+            "TYPE": 13
+          },
+          "per_domain": {},
+          "websites": [
+            "bookdepository",
+            "cabelas",
+            "gamestop",
+            "ikea",
+            "kbb",
+            "menards",
+            "rei",
+            "underarmour"
+          ]
+        },
+        "Travel": {
+          "counts": {
+            "actions": 280,
+            "actions_with_cleaned_html": 280,
+            "actions_with_raw_html": 280,
+            "candidates_missing_dom": 0,
+            "missing_positive": 15,
+            "negative_entries": 177969,
+            "positive_entries": 292,
+            "positive_missing_dom": 0,
+            "resolvable": 265,
+            "tasks": 37,
+            "unique_candidates": 178261
+          },
+          "domains": [
+            "Travel"
+          ],
+          "operations": {
+            "CLICK": 244,
+            "SELECT": 15,
+            "TYPE": 21
+          },
+          "per_domain": {},
+          "websites": [
+            "amtrak",
+            "budget",
+            "expedia",
+            "kayak",
+            "rentalcars",
+            "resy",
+            "sixflags",
+            "spothero",
+            "us.megabus",
+            "yelp"
+          ]
+        }
+      },
+      "websites": [
+        "amtrak",
+        "bookdepository",
+        "budget",
+        "cabelas",
+        "discogs",
+        "expedia",
+        "foxsports",
+        "gamestop",
+        "ign",
+        "ikea",
+        "imdb",
+        "kayak",
+        "kbb",
+        "last.fm",
+        "menards",
+        "rei",
+        "rentalcars",
+        "resy",
+        "rottentomatoes",
+        "sixflags",
+        "soundcloud",
+        "sports.yahoo",
+        "spothero",
+        "store.steampowered",
+        "underarmour",
+        "us.megabus",
+        "yelp"
+      ]
+    },
+    "test_domain": {
+      "counts": {
+        "actions": 5911,
+        "actions_with_cleaned_html": 5911,
+        "actions_with_raw_html": 5911,
+        "candidates_missing_dom": 0,
+        "correct_operation": 4982,
+        "missing_positive": 321,
+        "negative_entries": 3071393,
+        "positive_entries": 7633,
+        "positive_missing_dom": 0,
+        "resolvable": 5590,
+        "tasks": 912,
+        "unique_candidates": 3079026
+      },
+      "domains": [
+        "Info",
+        "Service"
+      ],
+      "metrics": {
+        "dom": {
+          "resolvable_top1": 0.0755612226502145,
+          "sequence": 6.0426043538602804e-05,
+          "top1": 0.07145783025117562,
+          "top5": 0.16834464122552556
+        },
+        "fitted": {
+          "resolvable_top1": 0.11006984276844224,
+          "sequence": 0.001713267543859649,
+          "top1": 0.10409244139326546,
+          "top5": 0.2689178362745185
+        },
+        "role": {
+          "resolvable_top1": 0.071225003708721,
+          "sequence": 5.5406396750792245e-05,
+          "top1": 0.06735709198642367,
+          "top5": 0.16539131199977308
+        },
+        "text": {
+          "resolvable_top1": 0.01621233551387424,
+          "sequence": 2.2475729272928942e-05,
+          "top1": 0.015331916007876333,
+          "top5": 0.0608668254914967
+        },
+        "uniform": {
+          "resolvable_top1": 0.003930800835467937,
+          "sequence": 8.205514455574723e-07,
+          "top1": 0.0037173366046803873,
+          "top5": 0.017260832248158466
+        }
+      },
+      "operations": {
+        "CLICK": 4982,
+        "SELECT": 133,
+        "TYPE": 796
+      },
+      "per_domain": {
+        "Info": {
+          "counts": {
+            "actions": 2850,
+            "actions_with_cleaned_html": 2850,
+            "actions_with_raw_html": 2850,
+            "candidates_missing_dom": 0,
+            "correct_operation": 2382,
+            "missing_positive": 170,
+            "negative_entries": 1591985,
+            "positive_entries": 3105,
+            "positive_missing_dom": 0,
+            "resolvable": 2680,
+            "tasks": 480,
+            "unique_candidates": 1595090
+          },
+          "domains": [
+            "Info"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.0942372347739639,
+              "sequence": 6.886090902692673e-05,
+              "top1": 0.08861606638393797,
+              "top5": 0.16901896496586113
+            },
+            "fitted": {
+              "resolvable_top1": 0.1288204026051631,
+              "sequence": 0.003125,
+              "top1": 0.12113637859011826,
+              "top5": 0.25892680969973714
+            },
+            "role": {
+              "resolvable_top1": 0.0884969374920301,
+              "sequence": 3.755866855532953e-05,
+              "top1": 0.08321817279952304,
+              "top5": 0.17500055916310325
+            },
+            "text": {
+              "resolvable_top1": 0.01631467464478558,
+              "sequence": 1.2796101795548967e-07,
+              "top1": 0.015341518613342228,
+              "top5": 0.059841665277525685
+            },
+            "uniform": {
+              "resolvable_top1": 0.00327866034260016,
+              "sequence": 8.812390098903681e-07,
+              "top1": 0.0030830911291819052,
+              "top5": 0.015106078913897312
+            }
+          },
+          "operations": {
+            "CLICK": 2382,
+            "SELECT": 60,
+            "TYPE": 408
+          },
+          "per_domain": {},
+          "websites": [
+            "accuweather",
+            "allrecipes",
+            "apartments",
+            "careers.walmart",
+            "coinmarketcap",
+            "cookpad",
+            "coursera.org",
+            "epicurious",
+            "finance.google",
+            "finance.yahoo",
+            "glassdoor",
+            "hiring.amazon",
+            "indeed",
+            "landwatch",
+            "linkedin",
+            "movoto",
+            "ohiomeansjobs.ohio.gov",
+            "osu.edu",
+            "pinterest",
+            "reddit",
+            "redfin",
+            "stocktwits",
+            "student",
+            "theweathernetwork",
+            "twitter",
+            "udemy",
+            "umich.edu",
+            "usnews.education",
+            "weather"
+          ]
+        },
+        "Service": {
+          "counts": {
+            "actions": 3061,
+            "actions_with_cleaned_html": 3061,
+            "actions_with_raw_html": 3061,
+            "candidates_missing_dom": 0,
+            "correct_operation": 2600,
+            "missing_positive": 151,
+            "negative_entries": 1479408,
+            "positive_entries": 4528,
+            "positive_missing_dom": 0,
+            "resolvable": 2910,
+            "tasks": 432,
+            "unique_candidates": 1483936
+          },
+          "domains": [
+            "Service"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.058361321450335873,
+              "sequence": 5.105397077379844e-05,
+              "top1": 0.055482340875686834,
+              "top5": 0.16771679978156592
+            },
+            "fitted": {
+              "resolvable_top1": 0.09280128594287129,
+              "sequence": 0.00014467592592592592,
+              "top1": 0.08822337213124974,
+              "top5": 0.27822016418635326
+            },
+            "role": {
+              "resolvable_top1": 0.05531820558526213,
+              "sequence": 7.523720585686188e-05,
+              "top1": 0.05258934278115413,
+              "top5": 0.1564444467872636
+            },
+            "text": {
+              "resolvable_top1": 0.016118085042794404,
+              "sequence": 4.730658288956611e-05,
+              "top1": 0.01532297532653764,
+              "top5": 0.06182131964694195
+            },
+            "uniform": {
+              "resolvable_top1": 0.0045313975780403165,
+              "sequence": 7.531208185209246e-07,
+              "top1": 0.004307862447597949,
+              "top5": 0.01926705472533708
+            }
+          },
+          "operations": {
+            "CLICK": 2600,
+            "SELECT": 73,
+            "TYPE": 388
+          },
+          "per_domain": {},
+          "websites": [
+            "adoptapet",
+            "akc.org",
+            "babycenter",
+            "bbb.org",
+            "ca.gov",
+            "craigslist.org",
+            "dmv.virginia.gov",
+            "drugs",
+            "extraspace",
+            "fedex",
+            "gov.uk",
+            "health.usnews",
+            "healthgrades",
+            "healthline",
+            "justice.gov",
+            "mayoclinic.org",
+            "ohio.gov",
+            "pensketruckrental",
+            "petfinder",
+            "thumbtack",
+            "uhaul",
+            "ups",
+            "usps",
+            "webmd",
+            "zocdoc"
+          ]
+        }
+      },
+      "websites": [
+        "accuweather",
+        "adoptapet",
+        "akc.org",
+        "allrecipes",
+        "apartments",
+        "babycenter",
+        "bbb.org",
+        "ca.gov",
+        "careers.walmart",
+        "coinmarketcap",
+        "cookpad",
+        "coursera.org",
+        "craigslist.org",
+        "dmv.virginia.gov",
+        "drugs",
+        "epicurious",
+        "extraspace",
+        "fedex",
+        "finance.google",
+        "finance.yahoo",
+        "glassdoor",
+        "gov.uk",
+        "health.usnews",
+        "healthgrades",
+        "healthline",
+        "hiring.amazon",
+        "indeed",
+        "justice.gov",
+        "landwatch",
+        "linkedin",
+        "mayoclinic.org",
+        "movoto",
+        "ohio.gov",
+        "ohiomeansjobs.ohio.gov",
+        "osu.edu",
+        "pensketruckrental",
+        "petfinder",
+        "pinterest",
+        "reddit",
+        "redfin",
+        "stocktwits",
+        "student",
+        "theweathernetwork",
+        "thumbtack",
+        "twitter",
+        "udemy",
+        "uhaul",
+        "umich.edu",
+        "ups",
+        "usnews.education",
+        "usps",
+        "weather",
+        "webmd",
+        "zocdoc"
+      ]
+    },
+    "test_task": {
+      "counts": {
+        "actions": 2094,
+        "actions_with_cleaned_html": 2094,
+        "actions_with_raw_html": 2094,
+        "candidates_missing_dom": 0,
+        "correct_operation": 1788,
+        "missing_positive": 119,
+        "negative_entries": 1314783,
+        "positive_entries": 3920,
+        "positive_missing_dom": 0,
+        "resolvable": 1975,
+        "tasks": 252,
+        "unique_candidates": 1318703
+      },
+      "domains": [
+        "Entertainment",
+        "Shopping",
+        "Travel"
+      ],
+      "metrics": {
+        "dom": {
+          "resolvable_top1": 0.06142793435101129,
+          "sequence": 1.4514368978119841e-05,
+          "top1": 0.05793704409897197,
+          "top5": 0.1499925617841385
+        },
+        "fitted": {
+          "resolvable_top1": 0.09611595718544894,
+          "sequence": 0.0,
+          "top1": 0.0906537800579091,
+          "top5": 0.24963396403698604
+        },
+        "role": {
+          "resolvable_top1": 0.054370049830315424,
+          "sequence": 1.0496112019009903e-05,
+          "top1": 0.05128025234712175,
+          "top5": 0.14703556365738785
+        },
+        "text": {
+          "resolvable_top1": 0.012876223576738536,
+          "sequence": 3.9682539682539716e-05,
+          "top1": 0.012144480212062372,
+          "top5": 0.045324387751072615
+        },
+        "uniform": {
+          "resolvable_top1": 0.0039057349678836674,
+          "sequence": 2.675175754524256e-07,
+          "top1": 0.0036837758173687883,
+          "top5": 0.015310154293429053
+        }
+      },
+      "operations": {
+        "CLICK": 1788,
+        "SELECT": 79,
+        "TYPE": 227
+      },
+      "per_domain": {
+        "Entertainment": {
+          "counts": {
+            "actions": 345,
+            "actions_with_cleaned_html": 345,
+            "actions_with_raw_html": 345,
+            "candidates_missing_dom": 0,
+            "correct_operation": 294,
+            "missing_positive": 26,
+            "negative_entries": 230714,
+            "positive_entries": 328,
+            "positive_missing_dom": 0,
+            "resolvable": 319,
+            "tasks": 65,
+            "unique_candidates": 231042
+          },
+          "domains": [
+            "Entertainment"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.09491078788971649,
+              "sequence": 5.627109203824923e-05,
+              "top1": 0.08775809083136105,
+              "top5": 0.17328161313165144
+            },
+            "fitted": {
+              "resolvable_top1": 0.12810867293625913,
+              "sequence": 0.0,
+              "top1": 0.11845410628019322,
+              "top5": 0.24366029545613668
+            },
+            "role": {
+              "resolvable_top1": 0.08217899924384194,
+              "sequence": 3.3245924550032566e-05,
+              "top1": 0.07598579930082776,
+              "top5": 0.15866278750337603
+            },
+            "text": {
+              "resolvable_top1": 0.01818305714406681,
+              "sequence": 0.000153846153846154,
+              "top1": 0.016812739794079164,
+              "top5": 0.06391121333019516
+            },
+            "uniform": {
+              "resolvable_top1": 0.0022889085846476806,
+              "sequence": 3.564333142866601e-07,
+              "top1": 0.0021164111260945223,
+              "top5": 0.010574125877076287
+            }
+          },
+          "operations": {
+            "CLICK": 294,
+            "SELECT": 14,
+            "TYPE": 37
+          },
+          "per_domain": {},
+          "websites": [
+            "amctheatres",
+            "boardgamegeek",
+            "discogs",
+            "espn",
+            "eventbrite",
+            "foxsports",
+            "ign",
+            "imdb",
+            "last.fm",
+            "nfl",
+            "nyc",
+            "redbox",
+            "rottentomatoes",
+            "seatgeek",
+            "soundcloud",
+            "sports.yahoo",
+            "store.steampowered",
+            "ticketcenter",
+            "tvguide",
+            "ultimate-guitar"
+          ]
+        },
+        "Shopping": {
+          "counts": {
+            "actions": 593,
+            "actions_with_cleaned_html": 593,
+            "actions_with_raw_html": 593,
+            "candidates_missing_dom": 0,
+            "correct_operation": 490,
+            "missing_positive": 40,
+            "negative_entries": 554567,
+            "positive_entries": 1303,
+            "positive_missing_dom": 0,
+            "resolvable": 553,
+            "tasks": 68,
+            "unique_candidates": 555870
+          },
+          "domains": [
+            "Shopping"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.0519750356824571,
+              "sequence": 0.0,
+              "top1": 0.04846913108330316,
+              "top5": 0.13399697972171798
+            },
+            "fitted": {
+              "resolvable_top1": 0.07977992975686694,
+              "sequence": 0.0,
+              "top1": 0.07439848424206985,
+              "top5": 0.2367817307794959
+            },
+            "role": {
+              "resolvable_top1": 0.044002427941604916,
+              "sequence": 1.3290080442787188e-06,
+              "top1": 0.04103430464031622,
+              "top5": 0.13719405840091986
+            },
+            "text": {
+              "resolvable_top1": 0.011709905060215284,
+              "sequence": 0.0,
+              "top1": 0.010920029508092836,
+              "top5": 0.039493512544589666
+            },
+            "uniform": {
+              "resolvable_top1": 0.0035543719091239603,
+              "sequence": 1.5488390599244995e-07,
+              "top1": 0.003314616637007673,
+              "top5": 0.012376926905062688
+            }
+          },
+          "operations": {
+            "CLICK": 490,
+            "SELECT": 37,
+            "TYPE": 66
+          },
+          "per_domain": {},
+          "websites": [
+            "amazon",
+            "apple",
+            "bookdepository",
+            "cabelas",
+            "cargurus",
+            "carmax",
+            "cvs",
+            "gamestop",
+            "ikea",
+            "instacart",
+            "kbb",
+            "kohls",
+            "menards",
+            "newegg",
+            "rei",
+            "target",
+            "tesla",
+            "underarmour",
+            "uniqlo"
+          ]
+        },
+        "Travel": {
+          "counts": {
+            "actions": 1156,
+            "actions_with_cleaned_html": 1156,
+            "actions_with_raw_html": 1156,
+            "candidates_missing_dom": 0,
+            "correct_operation": 1004,
+            "missing_positive": 53,
+            "negative_entries": 529502,
+            "positive_entries": 2289,
+            "positive_missing_dom": 0,
+            "resolvable": 1103,
+            "tasks": 119,
+            "unique_candidates": 531791
+          },
+          "domains": [
+            "Travel"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.05648362128198467,
+              "sequence": 0.0,
+              "top1": 0.053893974285492294,
+              "top5": 0.15124745577040427
+            },
+            "fitted": {
+              "resolvable_top1": 0.09505353365280837,
+              "sequence": 0.0,
+              "top1": 0.09069554292305158,
+              "top5": 0.25800964741249155
+            },
+            "role": {
+              "resolvable_top1": 0.051525299188014316,
+              "sequence": 3.3080889582136625e-06,
+              "top1": 0.04916298010759497,
+              "top5": 0.14861395499840843
+            },
+            "text": {
+              "resolvable_top1": 0.01192617301613982,
+              "sequence": 0.0,
+              "top1": 0.011379384806922337,
+              "top5": 0.04276837924990222
+            },
+            "uniform": {
+              "resolvable_top1": 0.0045494986920417745,
+              "sequence": 2.8331225191505655e-07,
+              "top1": 0.004340914409448163,
+              "top5": 0.018228262982826104
+            }
+          },
+          "operations": {
+            "CLICK": 1004,
+            "SELECT": 28,
+            "TYPE": 124
+          },
+          "per_domain": {},
+          "websites": [
+            "aa",
+            "agoda",
+            "airbnb",
+            "amtrak",
+            "booking",
+            "budget",
+            "carnival",
+            "delta",
+            "expedia",
+            "exploretock",
+            "flightaware",
+            "jetblue",
+            "kayak",
+            "koa",
+            "marriott",
+            "mbta",
+            "new.mta.info",
+            "parking",
+            "qatarairways",
+            "rentalcars",
+            "resy",
+            "ryanair",
+            "sixflags",
+            "spothero",
+            "travelzoo",
+            "united",
+            "us.megabus",
+            "viator",
+            "yellowpages",
+            "yelp"
+          ]
+        }
+      },
+      "websites": [
+        "aa",
+        "agoda",
+        "airbnb",
+        "amazon",
+        "amctheatres",
+        "amtrak",
+        "apple",
+        "boardgamegeek",
+        "bookdepository",
+        "booking",
+        "budget",
+        "cabelas",
+        "cargurus",
+        "carmax",
+        "carnival",
+        "cvs",
+        "delta",
+        "discogs",
+        "espn",
+        "eventbrite",
+        "expedia",
+        "exploretock",
+        "flightaware",
+        "foxsports",
+        "gamestop",
+        "ign",
+        "ikea",
+        "imdb",
+        "instacart",
+        "jetblue",
+        "kayak",
+        "kbb",
+        "koa",
+        "kohls",
+        "last.fm",
+        "marriott",
+        "mbta",
+        "menards",
+        "new.mta.info",
+        "newegg",
+        "nfl",
+        "nyc",
+        "parking",
+        "qatarairways",
+        "redbox",
+        "rei",
+        "rentalcars",
+        "resy",
+        "rottentomatoes",
+        "ryanair",
+        "seatgeek",
+        "sixflags",
+        "soundcloud",
+        "sports.yahoo",
+        "spothero",
+        "store.steampowered",
+        "target",
+        "tesla",
+        "ticketcenter",
+        "travelzoo",
+        "tvguide",
+        "ultimate-guitar",
+        "underarmour",
+        "uniqlo",
+        "united",
+        "us.megabus",
+        "viator",
+        "yellowpages",
+        "yelp"
+      ]
+    },
+    "test_website": {
+      "counts": {
+        "actions": 1373,
+        "actions_with_cleaned_html": 1373,
+        "actions_with_raw_html": 1373,
+        "candidates_missing_dom": 0,
+        "correct_operation": 1126,
+        "missing_positive": 59,
+        "negative_entries": 869761,
+        "positive_entries": 1440,
+        "positive_missing_dom": 0,
+        "resolvable": 1314,
+        "tasks": 177,
+        "unique_candidates": 871201
+      },
+      "domains": [
+        "Entertainment",
+        "Shopping",
+        "Travel"
+      ],
+      "metrics": {
+        "dom": {
+          "resolvable_top1": 0.0702768379108928,
+          "sequence": 6.7712213666377886e-09,
+          "top1": 0.06725693009097826,
+          "top5": 0.17757593242888786
+        },
+        "fitted": {
+          "resolvable_top1": 0.09932775240994414,
+          "sequence": 0.0,
+          "top1": 0.0950594804564214,
+          "top5": 0.2520629260952193
+        },
+        "role": {
+          "resolvable_top1": 0.06641470421506114,
+          "sequence": 4.481113186219344e-06,
+          "top1": 0.06356075844034256,
+          "top5": 0.1706923587354244
+        },
+        "text": {
+          "resolvable_top1": 0.011553162518039936,
+          "sequence": 7.553098280914842e-07,
+          "top1": 0.011056704696798599,
+          "top5": 0.05492743932979684
+        },
+        "uniform": {
+          "resolvable_top1": 0.002967954163216474,
+          "sequence": 4.086843172549523e-07,
+          "top1": 0.002840416438795664,
+          "top5": 0.014175253923020787
+        }
+      },
+      "operations": {
+        "CLICK": 1126,
+        "SELECT": 91,
+        "TYPE": 156
+      },
+      "per_domain": {
+        "Entertainment": {
+          "counts": {
+            "actions": 323,
+            "actions_with_cleaned_html": 323,
+            "actions_with_raw_html": 323,
+            "candidates_missing_dom": 0,
+            "correct_operation": 276,
+            "missing_positive": 19,
+            "negative_entries": 175712,
+            "positive_entries": 323,
+            "positive_missing_dom": 0,
+            "resolvable": 304,
+            "tasks": 54,
+            "unique_candidates": 176035
+          },
+          "domains": [
+            "Entertainment"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.07570976547619626,
+              "sequence": 0.0,
+              "top1": 0.07125624985994942,
+              "top5": 0.16383991629630268
+            },
+            "fitted": {
+              "resolvable_top1": 0.08059210526315788,
+              "sequence": 0.0,
+              "top1": 0.07585139318885448,
+              "top5": 0.2619907612167675
+            },
+            "role": {
+              "resolvable_top1": 0.06781986332108067,
+              "sequence": 8.884189440046452e-06,
+              "top1": 0.06383045959631123,
+              "top5": 0.14835766433862585
+            },
+            "text": {
+              "resolvable_top1": 0.021066223270385837,
+              "sequence": 0.0,
+              "top1": 0.019827033666245494,
+              "top5": 0.0863568649581995
+            },
+            "uniform": {
+              "resolvable_top1": 0.00400616001292042,
+              "sequence": 8.323516596430795e-07,
+              "top1": 0.0037705035415721596,
+              "top5": 0.01882945186853128
+            }
+          },
+          "operations": {
+            "CLICK": 276,
+            "SELECT": 19,
+            "TYPE": 28
+          },
+          "per_domain": {},
+          "websites": [
+            "nba",
+            "stubhub",
+            "tiktok.music"
+          ]
+        },
+        "Shopping": {
+          "counts": {
+            "actions": 500,
+            "actions_with_cleaned_html": 500,
+            "actions_with_raw_html": 500,
+            "candidates_missing_dom": 0,
+            "correct_operation": 388,
+            "missing_positive": 17,
+            "negative_entries": 344371,
+            "positive_entries": 491,
+            "positive_missing_dom": 0,
+            "resolvable": 483,
+            "tasks": 63,
+            "unique_candidates": 344862
+          },
+          "domains": [
+            "Shopping"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.08290756589539697,
+              "sequence": 1.9023907649125213e-08,
+              "top1": 0.08008870865495346,
+              "top5": 0.19925563509852948
+            },
+            "fitted": {
+              "resolvable_top1": 0.13547273982056596,
+              "sequence": 0.0,
+              "top1": 0.13086666666666671,
+              "top5": 0.29851839826839827
+            },
+            "role": {
+              "resolvable_top1": 0.08342870789492093,
+              "sequence": 2.813162451114846e-06,
+              "top1": 0.08059213182649362,
+              "top5": 0.20017540606923354
+            },
+            "text": {
+              "resolvable_top1": 0.011122957730570246,
+              "sequence": 0.0,
+              "top1": 0.010744777167730857,
+              "top5": 0.0575050385964197
+            },
+            "uniform": {
+              "resolvable_top1": 0.0026167879730703706,
+              "sequence": 6.594264228143564e-08,
+              "top1": 0.002527817181985978,
+              "top5": 0.012636982247820085
+            }
+          },
+          "operations": {
+            "CLICK": 388,
+            "SELECT": 64,
+            "TYPE": 48
+          },
+          "per_domain": {},
+          "websites": [
+            "bestbuy",
+            "cars",
+            "macys",
+            "shopping.google"
+          ]
+        },
+        "Travel": {
+          "counts": {
+            "actions": 550,
+            "actions_with_cleaned_html": 550,
+            "actions_with_raw_html": 550,
+            "candidates_missing_dom": 0,
+            "correct_operation": 462,
+            "missing_positive": 23,
+            "negative_entries": 349678,
+            "positive_entries": 626,
+            "positive_missing_dom": 0,
+            "resolvable": 527,
+            "tasks": 60,
+            "unique_candidates": 350304
+          },
+          "domains": [
+            "Travel"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.05556668307907556,
+              "sequence": 0.0,
+              "top1": 0.05324298542304149,
+              "top5": 0.16593389947616796
+            },
+            "fitted": {
+              "resolvable_top1": 0.07700822264389626,
+              "sequence": 0.0,
+              "top1": 0.07378787878787878,
+              "top5": 0.20400033185731128
+            },
+            "role": {
+              "resolvable_top1": 0.05001065839797889,
+              "sequence": 2.2696928296346625e-06,
+              "top1": 0.04791930359224523,
+              "top5": 0.15700614532317303
+            },
+            "text": {
+              "resolvable_top1": 0.006459838881673159,
+              "sequence": 2.2281639928698786e-06,
+              "top1": 0.00618970016480319,
+              "top5": 0.03412652276382333
+            },
+            "uniform": {
+              "resolvable_top1": 0.0026909118321549372,
+              "sequence": 3.872624678278305e-07,
+              "top1": 0.002578382791901185,
+              "top5": 0.012840399197930655
+            }
+          },
+          "operations": {
+            "CLICK": 462,
+            "SELECT": 8,
+            "TYPE": 80
+          },
+          "per_domain": {},
+          "websites": [
+            "recreation.gov",
+            "trip",
+            "tripadvisor"
+          ]
+        }
+      },
+      "websites": [
+        "bestbuy",
+        "cars",
+        "macys",
+        "nba",
+        "recreation.gov",
+        "shopping.google",
+        "stubhub",
+        "tiktok.music",
+        "trip",
+        "tripadvisor"
+      ]
+    },
+    "validation": {
+      "counts": {
+        "actions": 101,
+        "actions_with_cleaned_html": 101,
+        "actions_with_raw_html": 101,
+        "candidates_missing_dom": 0,
+        "correct_operation": 78,
+        "missing_positive": 10,
+        "negative_entries": 53456,
+        "positive_entries": 98,
+        "positive_missing_dom": 0,
+        "resolvable": 91,
+        "tasks": 16,
+        "unique_candidates": 53554
+      },
+      "domains": [
+        "Entertainment",
+        "Shopping",
+        "Travel"
+      ],
+      "metrics": {
+        "dom": {
+          "resolvable_top1": 0.11326494536678504,
+          "sequence": 1.751643146695255e-15,
+          "top1": 0.10205059434037068,
+          "top5": 0.23453907569197688
+        },
+        "fitted": {
+          "resolvable_top1": 0.18095238095238098,
+          "sequence": 0.0,
+          "top1": 0.16303630363036306,
+          "top5": 0.38201320132013195
+        },
+        "role": {
+          "resolvable_top1": 0.10207777015733951,
+          "sequence": 4.217579819400543e-06,
+          "top1": 0.09197106024077124,
+          "top5": 0.2362232011517457
+        },
+        "text": {
+          "resolvable_top1": 0.009198973958978106,
+          "sequence": 0.0,
+          "top1": 0.008288184458089185,
+          "top5": 0.052182430756895236
+        },
+        "uniform": {
+          "resolvable_top1": 0.003225310513815952,
+          "sequence": 6.251524175895914e-08,
+          "top1": 0.0029059728391807095,
+          "top5": 0.01448502301005211
+        }
+      },
+      "operations": {
+        "CLICK": 78,
+        "SELECT": 8,
+        "TYPE": 15
+      },
+      "per_domain": {
+        "Entertainment": {
+          "counts": {
+            "actions": 44,
+            "actions_with_cleaned_html": 44,
+            "actions_with_raw_html": 44,
+            "candidates_missing_dom": 0,
+            "correct_operation": 36,
+            "missing_positive": 8,
+            "negative_entries": 23160,
+            "positive_entries": 38,
+            "positive_missing_dom": 0,
+            "resolvable": 36,
+            "tasks": 8,
+            "unique_candidates": 23198
+          },
+          "domains": [
+            "Entertainment"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.15813420947829548,
+              "sequence": 0.0,
+              "top1": 0.1293825350276963,
+              "top5": 0.22614517141884088
+            },
+            "fitted": {
+              "resolvable_top1": 0.20925925925925926,
+              "sequence": 0.0,
+              "top1": 0.1712121212121212,
+              "top5": 0.36363636363636365
+            },
+            "role": {
+              "resolvable_top1": 0.1544299897750518,
+              "sequence": 2.6186073056333654e-06,
+              "top1": 0.12635180981595148,
+              "top5": 0.21690657699044322
+            },
+            "text": {
+              "resolvable_top1": 0.013737747591914259,
+              "sequence": 0.0,
+              "top1": 0.011239975302475303,
+              "top5": 0.048651007162264934
+            },
+            "uniform": {
+              "resolvable_top1": 0.0034463054311817706,
+              "sequence": 1.2486876177883055e-07,
+              "top1": 0.002819704443694176,
+              "top5": 0.014048637001121552
+            }
+          },
+          "operations": {
+            "CLICK": 36,
+            "SELECT": 3,
+            "TYPE": 5
+          },
+          "per_domain": {},
+          "websites": [
+            "amctheatres",
+            "eventbrite"
+          ]
+        },
+        "Shopping": {
+          "counts": {
+            "actions": 27,
+            "actions_with_cleaned_html": 27,
+            "actions_with_raw_html": 27,
+            "candidates_missing_dom": 0,
+            "correct_operation": 18,
+            "missing_positive": 2,
+            "negative_entries": 18024,
+            "positive_entries": 25,
+            "positive_missing_dom": 0,
+            "resolvable": 25,
+            "tasks": 4,
+            "unique_candidates": 18049
+          },
+          "domains": [
+            "Shopping"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.10559902537210655,
+              "sequence": 0.0,
+              "top1": 0.0977768753445431,
+              "top5": 0.3036991915375304
+            },
+            "fitted": {
+              "resolvable_top1": 0.2,
+              "sequence": 0.0,
+              "top1": 0.18518518518518517,
+              "top5": 0.41049382716049376
+            },
+            "role": {
+              "resolvable_top1": 0.08593642516274595,
+              "sequence": 0.0,
+              "top1": 0.07957076403957959,
+              "top5": 0.3052612276053054
+            },
+            "text": {
+              "resolvable_top1": 0.006737622964038059,
+              "sequence": 0.0,
+              "top1": 0.0062385397815167215,
+              "top5": 0.03736553841375644
+            },
+            "uniform": {
+              "resolvable_top1": 0.0027004981657801387,
+              "sequence": 7.372370327024456e-16,
+              "top1": 0.0025004612646112394,
+              "top5": 0.012502306323056123
+            }
+          },
+          "operations": {
+            "CLICK": 18,
+            "SELECT": 5,
+            "TYPE": 4
+          },
+          "per_domain": {},
+          "websites": [
+            "cargurus",
+            "tesla",
+            "uniqlo"
+          ]
+        },
+        "Travel": {
+          "counts": {
+            "actions": 30,
+            "actions_with_cleaned_html": 30,
+            "actions_with_raw_html": 30,
+            "candidates_missing_dom": 0,
+            "correct_operation": 24,
+            "missing_positive": 0,
+            "negative_entries": 12272,
+            "positive_entries": 35,
+            "positive_missing_dom": 0,
+            "resolvable": 30,
+            "tasks": 4,
+            "unique_candidates": 12307
+          },
+          "domains": [
+            "Travel"
+          ],
+          "metrics": {
+            "dom": {
+              "resolvable_top1": 0.06581009509520452,
+              "sequence": 7.00657258678102e-15,
+              "top1": 0.06581009509520452,
+              "top5": 0.1846060310315782
+            },
+            "fitted": {
+              "resolvable_top1": 0.13111111111111112,
+              "sequence": 0.0,
+              "top1": 0.13111111111111112,
+              "top5": 0.38333333333333336
+            },
+            "role": {
+              "resolvable_top1": 0.05270622744491268,
+              "sequence": 1.1633104666335442e-05,
+              "top1": 0.05270622744491268,
+              "top5": 0.20242002611345228
+            },
+            "text": {
+              "resolvable_top1": 0.0058035714285714305,
+              "sequence": 0.0,
+              "top1": 0.0058035714285714305,
+              "top5": 0.07069705513784462
+            },
+            "uniform": {
+              "resolvable_top1": 0.0033974602363401477,
+              "sequence": 3.2344274093841487e-10,
+              "top1": 0.0033974602363401477,
+              "top5": 0.016909500841446663
+            }
+          },
+          "operations": {
+            "CLICK": 24,
+            "TYPE": 6
+          },
+          "per_domain": {},
+          "websites": [
+            "qatarairways",
+            "united"
+          ]
+        }
+      },
+      "websites": [
+        "amctheatres",
+        "cargurus",
+        "eventbrite",
+        "qatarairways",
+        "tesla",
+        "uniqlo",
+        "united"
+      ]
+    }
+  }
+}

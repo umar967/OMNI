@@ -210,6 +210,8 @@ class Projection(Contract, extra='ignore'):
 
 class Candidate(Projection):
     backend_node_id: Text
+    tag: str | None = None
+    attributes: str | dict | None = None
 
 
 class Operation(Projection):
@@ -220,11 +222,24 @@ class Action(Projection):
     action_uid: Text
     operation: Operation
     pos_candidates: list[Candidate]
+    neg_candidates: list[Candidate] = Field(default_factory=list)
+    cleaned_html: str | None = None
+    raw_html: str | None = None
 
 
 class Task(Projection):
     annotation_id: Text
     actions: list[Action]
+    confirmed_task: str | None = None
+    website: str | None = None
+    domain: str | None = None
+
+
+def grounding_context(action, description, previous_op):
+    """Keep supervision separate from pre-action context. Never expose current action_repr."""
+    return dict(description=description, previous_operation=previous_op, visual_visibility=None,
+                cleaned_html=action.get('cleaned_html'), operation=action['operation']['op'],
+                positives=action['pos_candidates'], negatives=action.get('neg_candidates', []))
 
 
 def _actions(shard, data, role, counts):
@@ -237,6 +252,7 @@ def _actions(shard, data, role, counts):
         if shard.members[key].role != role:
             continue
         steps = set()
+        previous = None
         for action in task.actions:
             if action.action_uid in steps:
                 raise ValueError('Repeated action UID')
@@ -246,7 +262,9 @@ def _actions(shard, data, role, counts):
             if not targets:
                 counts['missing_target'] += 1
             yield dict(task=key, action=action.action_uid, operation=action.operation.op,
-                       positive_target_ids=targets)
+                       positive_target_ids=targets, website=task.website, domain=task.domain,
+                       grounding=grounding_context(action.model_dump(), task.confirmed_task, previous))
+            previous = action.operation.op
     if visited != set(shard.members):
         raise ValueError('Declared tasks missing from shard')
 

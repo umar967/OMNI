@@ -1,0 +1,41 @@
+{
+  "artifact_id": "mind2web-grounding-pilot",
+  "artifact_sha256": "9f5b1682fcea0ff34a9da4a2e4d153535f20ad4df04fc535442d984aee1e5fbd",
+  "data_kind": "human",
+  "dataset": "Mind2Web",
+  "dataset_version": "original / SHA-256 pinned",
+  "evaluation": {
+    "leakage_controls": "Website-grouped validation; all weights frozen before validation and test.",
+    "metrics": {
+      "test_domain": 0.10409244139326546,
+      "test_task": 0.0906537800579091,
+      "test_website": 0.0950594804564214,
+      "validation": 0.16303630363036306
+    },
+    "report_source": "evaluation.json",
+    "split": "validation and official test_task/test_website/test_domain"
+  },
+  "fit_split": "train_2 / fit websites",
+  "fitting_method": "Operation-conditioned categorical naive Bayes, add-one smoothing",
+  "license": "CC BY 4.0",
+  "limitations": [
+    "Offline candidate relevance given the demonstrated operation; no persona inference."
+  ],
+  "parameter_paths": [
+    "profile.navigation.preferred_actions"
+  ],
+  "preprocessing": [
+    "grounding-1",
+    "3e8a77b835517a3b88d59d0afb3412448b3bbf7f6791db796459268f73106bdf",
+    "8f5fbe72afab942fe97cdf7fb397e179885d89b5c16862288e9a14bc6d41ca89"
+  ],
+  "sample_counts": {
+    "fit": 539,
+    "test_domain": 5911,
+    "test_task": 2094,
+    "test_website": 1373,
+    "validation": 101
+  },
+  "source": "https://huggingface.co/datasets/osunlp/Mind2Web",
+  "status": "provisional"
+}
