@@ -1,0 +1,2398 @@
+{
+  "dataset_doi": "10.18419/DARUS-3251",
+  "md5": "afa0e238a37688d9e51620a02e77df78",
+  "sha256": "5aa873842011137ffcd5649fb891cba56d7004aff0ee909aea53535d6a3fa03d",
+  "model_sha256": "f1566c60a082c9c918a19a8e30a53c332ccb08b9fc8643e439904aac445e3644",
+  "screenshot_sizes": {
+    "(1366, 768)": 61,
+    "(1360, 768)": 87,
+    "(1200, 750)": 1
+  },
+  "file_count": 746,
+  "examples": {
+    "mixed": "agoda",
+    "text": "airbnb",
+    "pictorial": "cbc"
+  },
+  "excluded": {
+    "Amazon": "screen_label_size_mismatch",
+    "Amazon(1)": "screen_label_size_mismatch",
+    "Amazon(2)": "screen_label_size_mismatch",
+    "Facebook": "screen_label_size_mismatch",
+    "Facebook(2)": "screen_label_size_mismatch",
+    "Gmarket_Screenshot": "screen_label_size_mismatch",
+    "Google-PLay-Store-Front-Page": "screen_label_size_mismatch",
+    "apple": "screen_label_size_mismatch",
+    "apple(1)": "screen_label_size_mismatch",
+    "apple(3)": "screen_label_size_mismatch",
+    "bbc": "screen_label_size_mismatch",
+    "bbc_sport": "screen_label_size_mismatch",
+    "bbc_weather": "screen_label_size_mismatch",
+    "bing_home": "screen_label_size_mismatch",
+    "cnn_sport": "screen_label_size_mismatch",
+    "cnn_video": "screen_label_size_mismatch",
+    "cnn_world": "screen_label_size_mismatch",
+    "dailymotion": "screen_label_size_mismatch",
+    "dailymotion_gaming": "screen_label_size_mismatch",
+    "dailymotion_gaming(1)": "screen_label_size_mismatch",
+    "deviantart": "screen_label_size_mismatch",
+    "deviantart_HP": "screen_label_size_mismatch",
+    "deviantart_car": "screen_label_size_mismatch",
+    "deviantart_furniture": "screen_label_size_mismatch",
+    "deviantart_limo_ad": "screen_label_size_mismatch",
+    "deviantart_product_cata": "screen_label_size_mismatch",
+    "deviantart_webdsgn": "screen_label_size_mismatch",
+    "deviantart_webdsgn(1)": "screen_label_size_mismatch",
+    "deviantart_webdsgn(2)": "screen_label_size_mismatch",
+    "deviantart_webdsgn(3)": "screen_label_size_mismatch",
+    "deviantart_wedding": "screen_label_size_mismatch",
+    "deviantart_wine": "screen_label_size_mismatch",
+    "ebay": "screen_label_size_mismatch",
+    "ebay_coins": "screen_label_size_mismatch",
+    "ebay_deals": "screen_label_size_mismatch",
+    "ebay_featured": "screen_label_size_mismatch",
+    "ebay_music": "screen_label_size_mismatch",
+    "flickr_cover": "screen_label_size_mismatch",
+    "flickr_explore": "screen_label_size_mismatch",
+    "flickr_weather": "screen_label_size_mismatch",
+    "flipboad_f&d": "screen_label_size_mismatch",
+    "flipboard-editor": "screen_label_size_mismatch",
+    "flipboard_travel": "screen_label_size_mismatch",
+    "gmarket-ss2": "screen_label_size_mismatch",
+    "gmarket_deals": "screen_label_size_mismatch",
+    "google_news": "screen_label_size_mismatch",
+    "google_plus": "screen_label_size_mismatch",
+    "google_store": "screen_label_size_mismatch",
+    "imdb_hc": "screen_label_size_mismatch",
+    "imgur": "screen_label_size_mismatch",
+    "insta_blog": "screen_label_size_mismatch",
+    "instagram-profile": "screen_label_size_mismatch",
+    "microsoft": "screen_label_size_mismatch",
+    "microsoft_skype": "screen_label_size_mismatch",
+    "microsoft_windows": "screen_label_size_mismatch",
+    "microsoft_xbox": "screen_label_size_mismatch",
+    "netflix": "screen_label_size_mismatch",
+    "pinterest_2": "screen_label_size_mismatch",
+    "pinterest_about": "screen_label_size_mismatch",
+    "pinterest_tips": "screen_label_size_mismatch",
+    "yahoo_finance": "screen_label_size_mismatch",
+    "youtube": "screen_label_size_mismatch"
+  },
+  "overall": {
+    "n": 87,
+    "scores": {
+      "mapping": {
+        "cc": {
+          "n": 87,
+          "mean": 0.18313742887416803
+        },
+        "intersection": {
+          "n": 87,
+          "mean": 0.5721585949719252
+        }
+      },
+      "uniform": {
+        "cc": {
+          "n": 0,
+          "mean": null
+        },
+        "intersection": {
+          "n": 87,
+          "mean": 0.787569568616343
+        }
+      },
+      "center": {
+        "cc": {
+          "n": 87,
+          "mean": 0.6393568535417453
+        },
+        "intersection": {
+          "n": 87,
+          "mean": 0.7704367767969481
+        }
+      },
+      "area": {
+        "cc": {
+          "n": 87,
+          "mean": 0.40227248307310975
+        },
+        "intersection": {
+          "n": 87,
+          "mean": 0.6875868883776648
+        }
+      }
+    }
+  },
+  "mask_groups": {
+    "text": {
+      "n": 30,
+      "scores": {
+        "mapping": {
+          "cc": {
+            "n": 30,
+            "mean": 0.180993288224594
+          },
+          "intersection": {
+            "n": 30,
+            "mean": 0.5759523979723736
+          }
+        },
+        "uniform": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 30,
+            "mean": 0.7896842447693279
+          }
+        },
+        "center": {
+          "cc": {
+            "n": 30,
+            "mean": 0.6582350737595634
+          },
+          "intersection": {
+            "n": 30,
+            "mean": 0.7759722354057401
+          }
+        },
+        "area": {
+          "cc": {
+            "n": 30,
+            "mean": 0.4715467202036786
+          },
+          "intersection": {
+            "n": 30,
+            "mean": 0.7080508067973651
+          }
+        }
+      }
+    },
+    "pictorial": {
+      "n": 17,
+      "scores": {
+        "mapping": {
+          "cc": {
+            "n": 17,
+            "mean": 0.09178120785627009
+          },
+          "intersection": {
+            "n": 17,
+            "mean": 0.5556478855266402
+          }
+        },
+        "uniform": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 17,
+            "mean": 0.7866549679817949
+          }
+        },
+        "center": {
+          "cc": {
+            "n": 17,
+            "mean": 0.6694718016977296
+          },
+          "intersection": {
+            "n": 17,
+            "mean": 0.7760753436607741
+          }
+        },
+        "area": {
+          "cc": {
+            "n": 17,
+            "mean": 0.5119915181646529
+          },
+          "intersection": {
+            "n": 17,
+            "mean": 0.6939041638118246
+          }
+        }
+      }
+    },
+    "mixed": {
+      "n": 40,
+      "scores": {
+        "mapping": {
+          "cc": {
+            "n": 40,
+            "mean": 0.22357192829395514
+          },
+          "intersection": {
+            "n": 40,
+            "mean": 0.576330294235835
+          }
+        },
+        "uniform": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 40,
+            "mean": 0.7863722667712872
+          }
+        },
+        "center": {
+          "cc": {
+            "n": 40,
+            "mean": 0.6123993354120886
+          },
+          "intersection": {
+            "n": 40,
+            "mean": 0.7638887919232281
+          }
+        },
+        "area": {
+          "cc": {
+            "n": 40,
+            "mean": 0.30368621531127726
+          },
+          "intersection": {
+            "n": 40,
+            "mean": 0.6695541075033716
+          }
+        }
+      }
+    },
+    "unknown": {
+      "n": 0,
+      "scores": {
+        "mapping": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 0,
+            "mean": null
+          }
+        },
+        "uniform": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 0,
+            "mean": null
+          }
+        },
+        "center": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 0,
+            "mean": null
+          }
+        },
+        "area": {
+          "cc": {
+            "n": 0,
+            "mean": null
+          },
+          "intersection": {
+            "n": 0,
+            "mean": null
+          }
+        }
+      }
+    }
+  },
+  "pages": [
+    {
+      "id": "agoda",
+      "group": "mixed",
+      "text_fraction": 0.09694393382352941,
+      "image_fraction": 0.19331376556256313,
+      "scores": {
+        "mapping": {
+          "cc": 0.33748641615842817,
+          "intersection": 0.6104562533465696
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7902898057651861
+        },
+        "center": {
+          "cc": 0.7128188129602604,
+          "intersection": 0.7928859655939257
+        },
+        "area": {
+          "cc": 0.4140270883299516,
+          "intersection": 0.5586415297649827
+        }
+      }
+    },
+    {
+      "id": "airbnb",
+      "group": "text",
+      "text_fraction": 0.058831188725490195,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": -0.11840139561283348,
+          "intersection": 0.550822251682189
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8480958621168465
+        },
+        "center": {
+          "cc": 0.5313191320999963,
+          "intersection": 0.7545081239075727
+        },
+        "area": {
+          "cc": 0.5364860000273475,
+          "intersection": 0.5930167846821612
+        }
+      }
+    },
+    {
+      "id": "asiaone",
+      "group": "text",
+      "text_fraction": 0.16572361366421567,
+      "image_fraction": 0.04159861014935613,
+      "scores": {
+        "mapping": {
+          "cc": 0.28684949189673364,
+          "intersection": 0.6081773316576602
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8234772552043176
+        },
+        "center": {
+          "cc": 0.6902706924469083,
+          "intersection": 0.7767781892155743
+        },
+        "area": {
+          "cc": 0.5651449849283094,
+          "intersection": 0.8153981946216652
+        }
+      }
+    },
+    {
+      "id": "bandao",
+      "group": "mixed",
+      "text_fraction": 0.1168734681372549,
+      "image_fraction": 0.09879145872575583,
+      "scores": {
+        "mapping": {
+          "cc": 0.04020384429460639,
+          "intersection": 0.5522281440610453
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.809451107294031
+        },
+        "center": {
+          "cc": 0.6193906608976726,
+          "intersection": 0.7613844772257263
+        },
+        "area": {
+          "cc": 0.2921566041570413,
+          "intersection": 0.6953014256054044
+        }
+      }
+    },
+    {
+      "id": "bbc_home",
+      "group": "mixed",
+      "text_fraction": 0.111181640625,
+      "image_fraction": 0.1282448827576568,
+      "scores": {
+        "mapping": {
+          "cc": 0.3274919379158878,
+          "intersection": 0.608947727594369
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8082653540303412
+        },
+        "center": {
+          "cc": 0.7313361474474571,
+          "intersection": 0.7971640747986655
+        },
+        "area": {
+          "cc": -0.21044301360007422,
+          "intersection": 0.5410240021299554
+        }
+      }
+    },
+    {
+      "id": "best_design",
+      "group": "text",
+      "text_fraction": 0.051795151654411765,
+      "image_fraction": 0.003210188108685018,
+      "scores": {
+        "mapping": {
+          "cc": -0.052397208438015576,
+          "intersection": 0.5475103376588929
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7907702787492882
+        },
+        "center": {
+          "cc": 0.6278774212907613,
+          "intersection": 0.7480079774793493
+        },
+        "area": {
+          "cc": 0.36164159396900275,
+          "intersection": 0.5563109460545639
+        }
+      }
+    },
+    {
+      "id": "business_time",
+      "group": "text",
+      "text_fraction": 0.14393765318627452,
+      "image_fraction": 0.0664408287586002,
+      "scores": {
+        "mapping": {
+          "cc": 0.23816767215515625,
+          "intersection": 0.5982039719443466
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8073592096459737
+        },
+        "center": {
+          "cc": 0.6899956466821426,
+          "intersection": 0.7800675718170201
+        },
+        "area": {
+          "cc": 0.4952554066864586,
+          "intersection": 0.7457543717033541
+        }
+      }
+    },
+    {
+      "id": "cbc",
+      "group": "pictorial",
+      "text_fraction": 0.10920458026960785,
+      "image_fraction": 0.24508520064072736,
+      "scores": {
+        "mapping": {
+          "cc": 0.1912570479176079,
+          "intersection": 0.5838287817624935
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8165736739764502
+        },
+        "center": {
+          "cc": 0.7303559076467709,
+          "intersection": 0.7975828799349751
+        },
+        "area": {
+          "cc": 0.39818379807071547,
+          "intersection": 0.6564328422338748
+        }
+      }
+    },
+    {
+      "id": "cell",
+      "group": "mixed",
+      "text_fraction": 0.15513939950980393,
+      "image_fraction": 0.1161146440165429,
+      "scores": {
+        "mapping": {
+          "cc": 0.23754027959096385,
+          "intersection": 0.5569922227475929
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8265653571393913
+        },
+        "center": {
+          "cc": 0.1723496860556062,
+          "intersection": 0.6695519610821099
+        },
+        "area": {
+          "cc": 0.02836221429670351,
+          "intersection": 0.5762546375476776
+        }
+      }
+    },
+    {
+      "id": "clubsnap",
+      "group": "mixed",
+      "text_fraction": 0.16812097886029412,
+      "image_fraction": 0.11592037825227591,
+      "scores": {
+        "mapping": {
+          "cc": 0.4726673857957053,
+          "intersection": 0.6335632314398191
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7788606509748335
+        },
+        "center": {
+          "cc": 0.5435251489572543,
+          "intersection": 0.7436404245669568
+        },
+        "area": {
+          "cc": 0.7138080154598225,
+          "intersection": 0.8315577818776773
+        }
+      }
+    },
+    {
+      "id": "coursera",
+      "group": "mixed",
+      "text_fraction": 0.0919577205882353,
+      "image_fraction": 0.04823481344776982,
+      "scores": {
+        "mapping": {
+          "cc": 0.03326339920590856,
+          "intersection": 0.5603469694397994
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7983811195630972
+        },
+        "center": {
+          "cc": 0.6017480784923787,
+          "intersection": 0.7518537831003009
+        },
+        "area": {
+          "cc": 0.3297095052955521,
+          "intersection": 0.6242296406661816
+        }
+      }
+    },
+    {
+      "id": "dodohub",
+      "group": "pictorial",
+      "text_fraction": 0.07391429227941176,
+      "image_fraction": 0.2838135980054349,
+      "scores": {
+        "mapping": {
+          "cc": 0.1044759753316151,
+          "intersection": 0.5487735041907664
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6829052350102178
+        },
+        "center": {
+          "cc": 0.5689027961119751,
+          "intersection": 0.6973111989438623
+        },
+        "area": {
+          "cc": 0.7102485492470807,
+          "intersection": 0.7837808846049257
+        }
+      }
+    },
+    {
+      "id": "dodohub1",
+      "group": "text",
+      "text_fraction": 0.04861270680147059,
+      "image_fraction": 0.01930340307733357,
+      "scores": {
+        "mapping": {
+          "cc": 0.4170264679039886,
+          "intersection": 0.5915884294437608
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7274752912107306
+        },
+        "center": {
+          "cc": 0.4885533251927775,
+          "intersection": 0.7351014696612834
+        },
+        "area": {
+          "cc": 0.5641519062418346,
+          "intersection": 0.5066775226525129
+        }
+      }
+    },
+    {
+      "id": "dropbox",
+      "group": "pictorial",
+      "text_fraction": 0.01001742493872549,
+      "image_fraction": 0.07050112113387735,
+      "scores": {
+        "mapping": {
+          "cc": 0.17636810189276472,
+          "intersection": 0.5165086097758657
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6382107487302822
+        },
+        "center": {
+          "cc": 0.8870941566849206,
+          "intersection": 0.8458570373402382
+        },
+        "area": {
+          "cc": 0.5502004740398865,
+          "intersection": 0.48788549593180164
+        }
+      }
+    },
+    {
+      "id": "eco",
+      "group": "pictorial",
+      "text_fraction": 0.09650735294117647,
+      "image_fraction": 0.3282045412448621,
+      "scores": {
+        "mapping": {
+          "cc": 0.03048071767068988,
+          "intersection": 0.5713410202363955
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7973698210496161
+        },
+        "center": {
+          "cc": 0.7340689814729914,
+          "intersection": 0.8009665935643133
+        },
+        "area": {
+          "cc": 0.4856789601436195,
+          "intersection": 0.7256230196188695
+        }
+      }
+    },
+    {
+      "id": "eco_news",
+      "group": "mixed",
+      "text_fraction": 0.13675896139705881,
+      "image_fraction": 0.17053834576644283,
+      "scores": {
+        "mapping": {
+          "cc": 0.3847423745257779,
+          "intersection": 0.5816467485095306
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7200374345723183
+        },
+        "center": {
+          "cc": 0.5667980662792139,
+          "intersection": 0.7335221680225698
+        },
+        "area": {
+          "cc": 0.3363057962207824,
+          "intersection": 0.7127977538775485
+        }
+      }
+    },
+    {
+      "id": "ft",
+      "group": "mixed",
+      "text_fraction": 0.1647824754901961,
+      "image_fraction": 0.17076916824264338,
+      "scores": {
+        "mapping": {
+          "cc": 0.2979044825317266,
+          "intersection": 0.5756148312731013
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7509953946407953
+        },
+        "center": {
+          "cc": 0.745100184679257,
+          "intersection": 0.7871053168003435
+        },
+        "area": {
+          "cc": 0.3655567609299905,
+          "intersection": 0.6377422298546369
+        }
+      }
+    },
+    {
+      "id": "github",
+      "group": "text",
+      "text_fraction": 0.07419289981617647,
+      "image_fraction": 0.015002981385276573,
+      "scores": {
+        "mapping": {
+          "cc": 0.25354299312114087,
+          "intersection": 0.5773853819538199
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7765397560942707
+        },
+        "center": {
+          "cc": 0.5489424423422258,
+          "intersection": 0.7466230759408589
+        },
+        "area": {
+          "cc": 0.25101685843133187,
+          "intersection": 0.602279671026736
+        }
+      }
+    },
+    {
+      "id": "google_giving",
+      "group": "pictorial",
+      "text_fraction": 0.038569431678921566,
+      "image_fraction": 0.09163997531907324,
+      "scores": {
+        "mapping": {
+          "cc": -0.19328421288915842,
+          "intersection": 0.5413157170295058
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8391394984552828
+        },
+        "center": {
+          "cc": 0.5274743817533499,
+          "intersection": 0.7376786695469122
+        },
+        "area": {
+          "cc": 0.24688658398170069,
+          "intersection": 0.40809976299252704
+        }
+      }
+    },
+    {
+      "id": "google_org",
+      "group": "text",
+      "text_fraction": 0.0607000612745098,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.29985872234196165,
+          "intersection": 0.6115432702911956
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7730769403541556
+        },
+        "center": {
+          "cc": 0.5151693469915256,
+          "intersection": 0.7245594155921606
+        },
+        "area": {
+          "cc": 0.650440227808305,
+          "intersection": 0.7772138031061334
+        }
+      }
+    },
+    {
+      "id": "gov",
+      "group": "text",
+      "text_fraction": 0.11333582261029412,
+      "image_fraction": 0.02681816160448259,
+      "scores": {
+        "mapping": {
+          "cc": 0.09398739294568192,
+          "intersection": 0.5670265411818254
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7236531251782098
+        },
+        "center": {
+          "cc": 0.6938581559899395,
+          "intersection": 0.7884989927531671
+        },
+        "area": {
+          "cc": 0.5096945600000612,
+          "intersection": 0.6976828313205606
+        }
+      }
+    },
+    {
+      "id": "guokr",
+      "group": "mixed",
+      "text_fraction": 0.0891180300245098,
+      "image_fraction": 0.13807694073440843,
+      "scores": {
+        "mapping": {
+          "cc": 0.36541853991190065,
+          "intersection": 0.6038863768074818
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7802187333004329
+        },
+        "center": {
+          "cc": 0.6205114104698535,
+          "intersection": 0.7562496030941217
+        },
+        "area": {
+          "cc": -0.21157416896138384,
+          "intersection": 0.6588238378128816
+        }
+      }
+    },
+    {
+      "id": "htc",
+      "group": "text",
+      "text_fraction": 0.08959003523284313,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.12108341810496552,
+          "intersection": 0.5656645153043224
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7275550008790003
+        },
+        "center": {
+          "cc": 0.6384514360545978,
+          "intersection": 0.7547163566823509
+        },
+        "area": {
+          "cc": 0.6669643533719108,
+          "intersection": 0.6962047319559119
+        }
+      }
+    },
+    {
+      "id": "ibm",
+      "group": "text",
+      "text_fraction": 0.12933612898284313,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.32400812700722176,
+          "intersection": 0.6150343646608082
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7730748558678697
+        },
+        "center": {
+          "cc": 0.6836379658371012,
+          "intersection": 0.8005284316375051
+        },
+        "area": {
+          "cc": 0.39964846962266576,
+          "intersection": 0.6927413740253268
+        }
+      }
+    },
+    {
+      "id": "ica",
+      "group": "text",
+      "text_fraction": 0.1374789368872549,
+      "image_fraction": 0.0009734235335971895,
+      "scores": {
+        "mapping": {
+          "cc": 0.0720822914235705,
+          "intersection": 0.5544930550039067
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7819416917298443
+        },
+        "center": {
+          "cc": 0.7791897589951486,
+          "intersection": 0.8136861234531263
+        },
+        "area": {
+          "cc": 0.5143756443126708,
+          "intersection": 0.810860807457041
+        }
+      }
+    },
+    {
+      "id": "ieee",
+      "group": "text",
+      "text_fraction": 0.10816387101715687,
+      "image_fraction": 0.04257579379196869,
+      "scores": {
+        "mapping": {
+          "cc": 0.3019986384338766,
+          "intersection": 0.5959965629657854
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8208827943784962
+        },
+        "center": {
+          "cc": 0.6394428953146551,
+          "intersection": 0.7734393922817326
+        },
+        "area": {
+          "cc": 0.4932498690434425,
+          "intersection": 0.7980089379830099
+        }
+      }
+    },
+    {
+      "id": "ifeng",
+      "group": "pictorial",
+      "text_fraction": 0.11379250919117646,
+      "image_fraction": 0.41900857077541626,
+      "scores": {
+        "mapping": {
+          "cc": 0.075681635740796,
+          "intersection": 0.5687187961389542
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8849340995286875
+        },
+        "center": {
+          "cc": 0.824560492946034,
+          "intersection": 0.7928220980769759
+        },
+        "area": {
+          "cc": 0.6692872357126513,
+          "intersection": 0.7888322963055014
+        }
+      }
+    },
+    {
+      "id": "indiegogo",
+      "group": "mixed",
+      "text_fraction": 0.12638442095588234,
+      "image_fraction": 0.1598541069264623,
+      "scores": {
+        "mapping": {
+          "cc": 0.2567454771228677,
+          "intersection": 0.5849986979919876
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7925543877205431
+        },
+        "center": {
+          "cc": 0.7582921610316746,
+          "intersection": 0.8002242811490886
+        },
+        "area": {
+          "cc": 0.20165480851171536,
+          "intersection": 0.6999825736778401
+        }
+      }
+    },
+    {
+      "id": "intel",
+      "group": "mixed",
+      "text_fraction": 0.06869638480392157,
+      "image_fraction": 0.11272611973425915,
+      "scores": {
+        "mapping": {
+          "cc": 0.10519585653016068,
+          "intersection": 0.5402517866460332
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7383597752621003
+        },
+        "center": {
+          "cc": 0.7249449467180537,
+          "intersection": 0.7977273828486691
+        },
+        "area": {
+          "cc": -0.47204981543113583,
+          "intersection": 0.3757744806003199
+        }
+      }
+    },
+    {
+      "id": "jetstar",
+      "group": "mixed",
+      "text_fraction": 0.14175666360294117,
+      "image_fraction": 0.166564621761621,
+      "scores": {
+        "mapping": {
+          "cc": 0.3717839267295269,
+          "intersection": 0.6138041742017719
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8133916922846217
+        },
+        "center": {
+          "cc": 0.7671377495354292,
+          "intersection": 0.8071867153068496
+        },
+        "area": {
+          "cc": 0.5574383678759207,
+          "intersection": 0.6952963908702676
+        }
+      }
+    },
+    {
+      "id": "jov",
+      "group": "mixed",
+      "text_fraction": 0.09427945006127451,
+      "image_fraction": 0.09491340296715087,
+      "scores": {
+        "mapping": {
+          "cc": 0.2717503497323911,
+          "intersection": 0.5832957767137583
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.771844981529564
+        },
+        "center": {
+          "cc": 0.7042351431808882,
+          "intersection": 0.7789915209688987
+        },
+        "area": {
+          "cc": 0.4476498013222229,
+          "intersection": 0.639923408750326
+        }
+      }
+    },
+    {
+      "id": "latimes",
+      "group": "text",
+      "text_fraction": 0.15068167892156864,
+      "image_fraction": 0.04821595421302943,
+      "scores": {
+        "mapping": {
+          "cc": 0.239105202084828,
+          "intersection": 0.5886344031281314
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8222066249030988
+        },
+        "center": {
+          "cc": 0.6875887298019407,
+          "intersection": 0.7724087461855138
+        },
+        "area": {
+          "cc": 0.29844045537868047,
+          "intersection": 0.7096841044771958
+        }
+      }
+    },
+    {
+      "id": "lenovo",
+      "group": "mixed",
+      "text_fraction": 0.0929342830882353,
+      "image_fraction": 0.17155350472336398,
+      "scores": {
+        "mapping": {
+          "cc": 0.10903055036568657,
+          "intersection": 0.5564498431606696
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8881163166147635
+        },
+        "center": {
+          "cc": 0.27256717452695506,
+          "intersection": 0.7402858894470705
+        },
+        "area": {
+          "cc": -0.334948558126027,
+          "intersection": 0.5350414282157079
+        }
+      }
+    },
+    {
+      "id": "lg",
+      "group": "pictorial",
+      "text_fraction": 0.06117206648284314,
+      "image_fraction": 0.4304392597469014,
+      "scores": {
+        "mapping": {
+          "cc": 0.41694715445009123,
+          "intersection": 0.6277750002686587
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7856321912067258
+        },
+        "center": {
+          "cc": 0.6070170854737219,
+          "intersection": 0.7579708829209608
+        },
+        "area": {
+          "cc": 0.47187345157732596,
+          "intersection": 0.7313242974493362
+        }
+      }
+    },
+    {
+      "id": "media_lab",
+      "group": "text",
+      "text_fraction": 0.09069201899509804,
+      "image_fraction": 0.00019455685507181926,
+      "scores": {
+        "mapping": {
+          "cc": 0.2770879890678794,
+          "intersection": 0.5907419040104688
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8062494532630032
+        },
+        "center": {
+          "cc": 0.7903566377515151,
+          "intersection": 0.826470031797293
+        },
+        "area": {
+          "cc": 0.21055766999676442,
+          "intersection": 0.562492213578108
+        }
+      }
+    },
+    {
+      "id": "moc",
+      "group": "mixed",
+      "text_fraction": 0.08562346813725491,
+      "image_fraction": 0.09532146748279959,
+      "scores": {
+        "mapping": {
+          "cc": 0.06898910938261239,
+          "intersection": 0.5711173939304822
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8063866961129723
+        },
+        "center": {
+          "cc": 0.725360591614944,
+          "intersection": 0.7868058835215355
+        },
+        "area": {
+          "cc": 0.38524037652465826,
+          "intersection": 0.6006066917801853
+        }
+      }
+    },
+    {
+      "id": "mooc",
+      "group": "pictorial",
+      "text_fraction": 0.14998180912990197,
+      "image_fraction": 0.3763923404256586,
+      "scores": {
+        "mapping": {
+          "cc": 0.23308582007423173,
+          "intersection": 0.5514407382395288
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7361844548800981
+        },
+        "center": {
+          "cc": 0.7765131069573133,
+          "intersection": 0.8043250476812098
+        },
+        "area": {
+          "cc": 0.3991383195825259,
+          "intersection": 0.6744568295600877
+        }
+      }
+    },
+    {
+      "id": "nature",
+      "group": "mixed",
+      "text_fraction": 0.12722694546568628,
+      "image_fraction": 0.1111549450793792,
+      "scores": {
+        "mapping": {
+          "cc": 0.1915250261867489,
+          "intersection": 0.5671671689689705
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8011323177157424
+        },
+        "center": {
+          "cc": 0.8460289398827575,
+          "intersection": 0.8414256129179464
+        },
+        "area": {
+          "cc": 0.4621376518337375,
+          "intersection": 0.7169527824813907
+        }
+      }
+    },
+    {
+      "id": "natureblog",
+      "group": "mixed",
+      "text_fraction": 0.1360763250612745,
+      "image_fraction": 0.10665965682950149,
+      "scores": {
+        "mapping": {
+          "cc": 0.35597306480194785,
+          "intersection": 0.6127952113487604
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7623497096619157
+        },
+        "center": {
+          "cc": 0.6312652084542553,
+          "intersection": 0.7475612955755699
+        },
+        "area": {
+          "cc": 0.060053320854984965,
+          "intersection": 0.6424471396281586
+        }
+      }
+    },
+    {
+      "id": "nea",
+      "group": "mixed",
+      "text_fraction": 0.11833639705882353,
+      "image_fraction": 0.17606553305203324,
+      "scores": {
+        "mapping": {
+          "cc": 0.19897944237970155,
+          "intersection": 0.5892050896207991
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8298292303742371
+        },
+        "center": {
+          "cc": 0.6867276130662028,
+          "intersection": 0.7733388343211353
+        },
+        "area": {
+          "cc": 0.3338091421805813,
+          "intersection": 0.7103547534949838
+        }
+      }
+    },
+    {
+      "id": "news_au",
+      "group": "text",
+      "text_fraction": 0.1437432981004902,
+      "image_fraction": 0.012954224246231154,
+      "scores": {
+        "mapping": {
+          "cc": 0.4620424764557379,
+          "intersection": 0.6139385727264495
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8295037128852968
+        },
+        "center": {
+          "cc": 0.7342817640524337,
+          "intersection": 0.7985780956688564
+        },
+        "area": {
+          "cc": 0.48726076306466387,
+          "intersection": 0.7769134234131655
+        }
+      }
+    },
+    {
+      "id": "nips",
+      "group": "mixed",
+      "text_fraction": 0.13244102328431373,
+      "image_fraction": 0.18847122484260748,
+      "scores": {
+        "mapping": {
+          "cc": 0.29432719118843487,
+          "intersection": 0.5328743069897602
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6617306508625213
+        },
+        "center": {
+          "cc": 0.057952251771269454,
+          "intersection": 0.5941971680326193
+        },
+        "area": {
+          "cc": 0.6355351892620871,
+          "intersection": 0.764936045887695
+        }
+      }
+    },
+    {
+      "id": "nlb",
+      "group": "pictorial",
+      "text_fraction": 0.07666973039215687,
+      "image_fraction": 0.18224432052805112,
+      "scores": {
+        "mapping": {
+          "cc": -0.33142208404870843,
+          "intersection": 0.39703238110912864
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6515409435929307
+        },
+        "center": {
+          "cc": 0.6581121456327816,
+          "intersection": 0.7426464826100149
+        },
+        "area": {
+          "cc": 0.7675946693323037,
+          "intersection": 0.7196055395668894
+        }
+      }
+    },
+    {
+      "id": "ntu_research",
+      "group": "text",
+      "text_fraction": 0.11307061887254902,
+      "image_fraction": 0.0039006912327122336,
+      "scores": {
+        "mapping": {
+          "cc": -0.1158638555432046,
+          "intersection": 0.514303558574021
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7551102995785107
+        },
+        "center": {
+          "cc": 0.7445828332863137,
+          "intersection": 0.8061400348449749
+        },
+        "area": {
+          "cc": 0.18154227699811326,
+          "intersection": 0.6258170302280257
+        }
+      }
+    },
+    {
+      "id": "nus",
+      "group": "mixed",
+      "text_fraction": 0.0842218137254902,
+      "image_fraction": 0.09368558058743465,
+      "scores": {
+        "mapping": {
+          "cc": 0.004001509484537621,
+          "intersection": 0.5542453532772754
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8063912839002977
+        },
+        "center": {
+          "cc": 0.7865725828111755,
+          "intersection": 0.8153671039760314
+        },
+        "area": {
+          "cc": 0.2493546707977047,
+          "intersection": 0.6019346257662036
+        }
+      }
+    },
+    {
+      "id": "nus_news",
+      "group": "pictorial",
+      "text_fraction": 0.04069010416666667,
+      "image_fraction": 0.21384500553692926,
+      "scores": {
+        "mapping": {
+          "cc": -0.049800799314086534,
+          "intersection": 0.5623215313231101
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8184921555024068
+        },
+        "center": {
+          "cc": 0.6610799000612425,
+          "intersection": 0.7741919953424313
+        },
+        "area": {
+          "cc": 0.35400908913805185,
+          "intersection": 0.5584570475180616
+        }
+      }
+    },
+    {
+      "id": "nytimes_home",
+      "group": "text",
+      "text_fraction": 0.2140625,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.04610399407679146,
+          "intersection": 0.573555858993708
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.772740116502925
+        },
+        "center": {
+          "cc": 0.773204866754555,
+          "intersection": 0.8104270694091597
+        },
+        "area": {
+          "cc": 0.6068008009347073,
+          "intersection": 0.824479748201391
+        }
+      }
+    },
+    {
+      "id": "nytimes_home_chinese",
+      "group": "mixed",
+      "text_fraction": 0.08491115196078432,
+      "image_fraction": 0.057470401673546306,
+      "scores": {
+        "mapping": {
+          "cc": 0.25196755816724914,
+          "intersection": 0.5804564300395504
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.844174624527984
+        },
+        "center": {
+          "cc": 0.7642854224953376,
+          "intersection": 0.7975879025054883
+        },
+        "area": {
+          "cc": 0.23502180305150897,
+          "intersection": 0.7178390038162787
+        }
+      }
+    },
+    {
+      "id": "nytimes_news",
+      "group": "mixed",
+      "text_fraction": 0.13008865655637256,
+      "image_fraction": 0.20201197323731487,
+      "scores": {
+        "mapping": {
+          "cc": 0.12222207024035363,
+          "intersection": 0.5530745884450544
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7972495921038127
+        },
+        "center": {
+          "cc": 0.7531760795281865,
+          "intersection": 0.805727236503186
+        },
+        "area": {
+          "cc": 0.5282038613163306,
+          "intersection": 0.6280537931082928
+        }
+      }
+    },
+    {
+      "id": "nytimes_news1",
+      "group": "mixed",
+      "text_fraction": 0.14495538449754902,
+      "image_fraction": 0.15980243806044286,
+      "scores": {
+        "mapping": {
+          "cc": 0.3809892509203493,
+          "intersection": 0.6136480955185122
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7602650133326557
+        },
+        "center": {
+          "cc": 0.7053792260907782,
+          "intersection": 0.7676155499372121
+        },
+        "area": {
+          "cc": 0.6388436061885892,
+          "intersection": 0.802514714995593
+        }
+      }
+    },
+    {
+      "id": "opentrolley",
+      "group": "text",
+      "text_fraction": 0.18207529105392156,
+      "image_fraction": 0.020010900147069098,
+      "scores": {
+        "mapping": {
+          "cc": 0.01908072849837729,
+          "intersection": 0.5498990200580129
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7537374437678888
+        },
+        "center": {
+          "cc": 0.5574254240568906,
+          "intersection": 0.730150489924418
+        },
+        "area": {
+          "cc": 0.381624448196363,
+          "intersection": 0.7421926304730464
+        }
+      }
+    },
+    {
+      "id": "picasa",
+      "group": "mixed",
+      "text_fraction": 0.04892195159313725,
+      "image_fraction": 0.0458833159158625,
+      "scores": {
+        "mapping": {
+          "cc": 0.5589722649598065,
+          "intersection": 0.6399227275172439
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7279526983345134
+        },
+        "center": {
+          "cc": 0.47870254678154217,
+          "intersection": 0.7067699265050589
+        },
+        "area": {
+          "cc": 0.4047814736775902,
+          "intersection": 0.6038055172328141
+        }
+      }
+    },
+    {
+      "id": "quora",
+      "group": "mixed",
+      "text_fraction": 0.08737362132352941,
+      "image_fraction": 0.07917928213185872,
+      "scores": {
+        "mapping": {
+          "cc": 0.06851453107633532,
+          "intersection": 0.47603518427404895
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6775063919245919
+        },
+        "center": {
+          "cc": 0.5074491090467551,
+          "intersection": 0.730034354217686
+        },
+        "area": {
+          "cc": 0.5910161278858383,
+          "intersection": 0.6992711825346225
+        }
+      }
+    },
+    {
+      "id": "red_dot",
+      "group": "text",
+      "text_fraction": 0.050928691789215684,
+      "image_fraction": 0.0010121681415929205,
+      "scores": {
+        "mapping": {
+          "cc": 0.2409533595184111,
+          "intersection": 0.5961428643502044
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7964327920652479
+        },
+        "center": {
+          "cc": 0.8019777840364294,
+          "intersection": 0.8080210819964901
+        },
+        "area": {
+          "cc": 0.22472118277296618,
+          "intersection": 0.6087842896673739
+        }
+      }
+    },
+    {
+      "id": "reuters",
+      "group": "mixed",
+      "text_fraction": 0.09877546721813725,
+      "image_fraction": 0.05896015229930468,
+      "scores": {
+        "mapping": {
+          "cc": 0.2876550710682523,
+          "intersection": 0.595050162540982
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7726584054989395
+        },
+        "center": {
+          "cc": 0.7806938599631714,
+          "intersection": 0.8098310369457901
+        },
+        "area": {
+          "cc": 0.7621449160248912,
+          "intersection": 0.8523079727407566
+        }
+      }
+    },
+    {
+      "id": "rfi",
+      "group": "pictorial",
+      "text_fraction": 0.13190774356617646,
+      "image_fraction": 0.4277068289505762,
+      "scores": {
+        "mapping": {
+          "cc": -0.020922754500194252,
+          "intersection": 0.549718817417162
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8373479222126334
+        },
+        "center": {
+          "cc": 0.7628548076391322,
+          "intersection": 0.8020443423317115
+        },
+        "area": {
+          "cc": 0.70449301581691,
+          "intersection": 0.8081260197302241
+        }
+      }
+    },
+    {
+      "id": "samsung",
+      "group": "mixed",
+      "text_fraction": 0.06255074295343137,
+      "image_fraction": 0.0963711295097485,
+      "scores": {
+        "mapping": {
+          "cc": -0.1147007636942336,
+          "intersection": 0.5268427963067561
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7994955536658837
+        },
+        "center": {
+          "cc": 0.707300365106271,
+          "intersection": 0.7878854102620125
+        },
+        "area": {
+          "cc": -0.03853025848920848,
+          "intersection": 0.4764508258539176
+        }
+      }
+    },
+    {
+      "id": "scholarpedia",
+      "group": "pictorial",
+      "text_fraction": 0.10905235140931373,
+      "image_fraction": 0.3718033376873702,
+      "scores": {
+        "mapping": {
+          "cc": -0.1736350444904079,
+          "intersection": 0.5268564324567715
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8616946760331596
+        },
+        "center": {
+          "cc": 0.5403821473526376,
+          "intersection": 0.7757199051111633
+        },
+        "area": {
+          "cc": 0.6143074961736982,
+          "intersection": 0.8304369443609005
+        }
+      }
+    },
+    {
+      "id": "science",
+      "group": "mixed",
+      "text_fraction": 0.12919634650735295,
+      "image_fraction": 0.23231757763612626,
+      "scores": {
+        "mapping": {
+          "cc": 0.059799115117464545,
+          "intersection": 0.5641013145475648
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.865636583060695
+        },
+        "center": {
+          "cc": 0.6570582816074424,
+          "intersection": 0.7776433744580271
+        },
+        "area": {
+          "cc": 0.82216493343764,
+          "intersection": 0.8204358961019094
+        }
+      }
+    },
+    {
+      "id": "science_news",
+      "group": "mixed",
+      "text_fraction": 0.09479741115196078,
+      "image_fraction": 0.09154999922574313,
+      "scores": {
+        "mapping": {
+          "cc": 0.43415210678245164,
+          "intersection": 0.5967128621143244
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8739979329787085
+        },
+        "center": {
+          "cc": 0.4930157975522293,
+          "intersection": 0.7349504741891972
+        },
+        "area": {
+          "cc": 0.266097982807931,
+          "intersection": 0.6179082556672387
+        }
+      }
+    },
+    {
+      "id": "science_news1",
+      "group": "pictorial",
+      "text_fraction": 0.10576363357843137,
+      "image_fraction": 0.40051339558689464,
+      "scores": {
+        "mapping": {
+          "cc": 0.2514703149055727,
+          "intersection": 0.5786038244124804
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8567702783842429
+        },
+        "center": {
+          "cc": 0.540949430285124,
+          "intersection": 0.7562302716306301
+        },
+        "area": {
+          "cc": 0.528356956846427,
+          "intersection": 0.7501388594682618
+        }
+      }
+    },
+    {
+      "id": "sciencedirect",
+      "group": "pictorial",
+      "text_fraction": 0.17989908854166667,
+      "image_fraction": 0.49195349302017355,
+      "scores": {
+        "mapping": {
+          "cc": 0.4729071263927452,
+          "intersection": 0.6076826090646635
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8399209592719195
+        },
+        "center": {
+          "cc": 0.5292449028667935,
+          "intersection": 0.7515639535790865
+        },
+        "area": {
+          "cc": 0.16077173878111523,
+          "intersection": 0.7609982459240311
+        }
+      }
+    },
+    {
+      "id": "sgair",
+      "group": "mixed",
+      "text_fraction": 0.07474724264705881,
+      "image_fraction": 0.11047494107706675,
+      "scores": {
+        "mapping": {
+          "cc": 0.10963574972932014,
+          "intersection": 0.574473203228397
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8229203827540382
+        },
+        "center": {
+          "cc": 0.7292629819655398,
+          "intersection": 0.7947560731354918
+        },
+        "area": {
+          "cc": 0.37866210628697156,
+          "intersection": 0.6975253068140123
+        }
+      }
+    },
+    {
+      "id": "sina",
+      "group": "mixed",
+      "text_fraction": 0.07894263174019607,
+      "image_fraction": 0.05788768381652256,
+      "scores": {
+        "mapping": {
+          "cc": 0.17894774595209859,
+          "intersection": 0.5738601735904507
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8497166438460367
+        },
+        "center": {
+          "cc": 0.7500076638404394,
+          "intersection": 0.7939744840132839
+        },
+        "area": {
+          "cc": 0.46890511928693834,
+          "intersection": 0.7726248593306912
+        }
+      }
+    },
+    {
+      "id": "singtel",
+      "group": "text",
+      "text_fraction": 0.09329522824754902,
+      "image_fraction": 0.019685070272744888,
+      "scores": {
+        "mapping": {
+          "cc": 0.02639686713178328,
+          "intersection": 0.5480752794190651
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7828464466061614
+        },
+        "center": {
+          "cc": 0.6194589934016668,
+          "intersection": 0.7543217997510521
+        },
+        "area": {
+          "cc": 0.4834090239428688,
+          "intersection": 0.684027693443711
+        }
+      }
+    },
+    {
+      "id": "sourceforge",
+      "group": "text",
+      "text_fraction": 0.1142922794117647,
+      "image_fraction": 0.03556080045653362,
+      "scores": {
+        "mapping": {
+          "cc": 0.12686445177791514,
+          "intersection": 0.5808055691203978
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7978750230062127
+        },
+        "center": {
+          "cc": 0.5378308272168186,
+          "intersection": 0.7505839674515988
+        },
+        "area": {
+          "cc": 0.7354772738745472,
+          "intersection": 0.8062887508150636
+        }
+      }
+    },
+    {
+      "id": "st",
+      "group": "mixed",
+      "text_fraction": 0.18024854473039215,
+      "image_fraction": 0.3446924889936408,
+      "scores": {
+        "mapping": {
+          "cc": 0.104065473118709,
+          "intersection": 0.5408220613058724
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7719697459529995
+        },
+        "center": {
+          "cc": 0.5751667848756996,
+          "intersection": 0.7334437244531348
+        },
+        "area": {
+          "cc": 0.03277444935791464,
+          "intersection": 0.5799893706888825
+        }
+      }
+    },
+    {
+      "id": "stackoverflow",
+      "group": "pictorial",
+      "text_fraction": 0.1070178462009804,
+      "image_fraction": 0.26126407484840447,
+      "scores": {
+        "mapping": {
+          "cc": 0.2563004331078334,
+          "intersection": 0.5987070470509673
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7841221571899152
+        },
+        "center": {
+          "cc": 0.6756325774272604,
+          "intersection": 0.7711473078975053
+        },
+        "area": {
+          "cc": 0.5570567318267247,
+          "intersection": 0.750893277755277
+        }
+      }
+    },
+    {
+      "id": "takungpao",
+      "group": "text",
+      "text_fraction": 0.11255074295343137,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.34778502891299473,
+          "intersection": 0.6015956469735738
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.818743046112004
+        },
+        "center": {
+          "cc": 0.6027991367353405,
+          "intersection": 0.7517871400005322
+        },
+        "area": {
+          "cc": 0.7839470328418647,
+          "intersection": 0.86491403026261
+        }
+      }
+    },
+    {
+      "id": "taobao",
+      "group": "text",
+      "text_fraction": 0.10425762101715687,
+      "image_fraction": 0.04905397610186679,
+      "scores": {
+        "mapping": {
+          "cc": 0.2888922463198662,
+          "intersection": 0.5734919879764546
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.906434323054412
+        },
+        "center": {
+          "cc": 0.5845941795882057,
+          "intersection": 0.7610396093340245
+        },
+        "area": {
+          "cc": -0.03043815898993224,
+          "intersection": 0.7103607963500705
+        }
+      }
+    },
+    {
+      "id": "tc",
+      "group": "mixed",
+      "text_fraction": 0.14211665134803922,
+      "image_fraction": 0.08880000830837181,
+      "scores": {
+        "mapping": {
+          "cc": 0.28860234298849885,
+          "intersection": 0.5931124217905746
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7559364644248405
+        },
+        "center": {
+          "cc": 0.7713640324719023,
+          "intersection": 0.8050209671112697
+        },
+        "area": {
+          "cc": 0.0009685896335689681,
+          "intersection": 0.6432519767446896
+        }
+      }
+    },
+    {
+      "id": "the_scientist",
+      "group": "mixed",
+      "text_fraction": 0.16663985906862744,
+      "image_fraction": 0.16869625763933446,
+      "scores": {
+        "mapping": {
+          "cc": 0.35782245486815034,
+          "intersection": 0.5917182325903336
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6963613502422167
+        },
+        "center": {
+          "cc": 0.7148687693606123,
+          "intersection": 0.7794573535409137
+        },
+        "area": {
+          "cc": 0.6829261064400532,
+          "intersection": 0.7900522531943915
+        }
+      }
+    },
+    {
+      "id": "tigerair",
+      "group": "mixed",
+      "text_fraction": 0.09929151348039215,
+      "image_fraction": 0.08447624649400606,
+      "scores": {
+        "mapping": {
+          "cc": 0.023269480991087943,
+          "intersection": 0.5611842475968827
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.856813731517731
+        },
+        "center": {
+          "cc": 0.37598390574350693,
+          "intersection": 0.738495268654521
+        },
+        "area": {
+          "cc": 0.1696188079251355,
+          "intersection": 0.6624019704199995
+        }
+      }
+    },
+    {
+      "id": "times",
+      "group": "text",
+      "text_fraction": 0.10567555147058823,
+      "image_fraction": 0.0479059477172128,
+      "scores": {
+        "mapping": {
+          "cc": 0.026272142171569833,
+          "intersection": 0.5506110745326755
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8167402372019674
+        },
+        "center": {
+          "cc": 0.4478817976255673,
+          "intersection": 0.7423802332046897
+        },
+        "area": {
+          "cc": 0.1638259958087831,
+          "intersection": 0.6652879697937656
+        }
+      }
+    },
+    {
+      "id": "twitter",
+      "group": "pictorial",
+      "text_fraction": 0.09992627910539216,
+      "image_fraction": 0.32507941604851853,
+      "scores": {
+        "mapping": {
+          "cc": 0.1779053387558334,
+          "intersection": 0.5637807613111555
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7492553974506624
+        },
+        "center": {
+          "cc": 0.7418368438009773,
+          "intersection": 0.8117757105898231
+        },
+        "area": {
+          "cc": 0.7070374965520254,
+          "intersection": 0.7613405173088601
+        }
+      }
+    },
+    {
+      "id": "universal_studio",
+      "group": "text",
+      "text_fraction": 0.12217179840686275,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": -0.020871094445638033,
+          "intersection": 0.5578288657171063
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8147230776096756
+        },
+        "center": {
+          "cc": 0.703140836932245,
+          "intersection": 0.7858892501734942
+        },
+        "area": {
+          "cc": 0.500526021287893,
+          "intersection": 0.8013902643168515
+        }
+      }
+    },
+    {
+      "id": "vogue",
+      "group": "text",
+      "text_fraction": 0.12772192861519607,
+      "image_fraction": 0.015458437618123804,
+      "scores": {
+        "mapping": {
+          "cc": 0.5102480142117978,
+          "intersection": 0.6335361090228611
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8103918825696375
+        },
+        "center": {
+          "cc": 0.6513429357216384,
+          "intersection": 0.7646371351149838
+        },
+        "area": {
+          "cc": 0.4751857676788101,
+          "intersection": 0.5903255138442111
+        }
+      }
+    },
+    {
+      "id": "washington",
+      "group": "text",
+      "text_fraction": 0.16048655790441177,
+      "image_fraction": 0.05102866378351937,
+      "scores": {
+        "mapping": {
+          "cc": 0.13451315230147695,
+          "intersection": 0.5546464323432322
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.746585444052581
+        },
+        "center": {
+          "cc": 0.7448442371864574,
+          "intersection": 0.7978515157323597
+        },
+        "area": {
+          "cc": 0.7495766541736534,
+          "intersection": 0.798310871562379
+        }
+      }
+    },
+    {
+      "id": "westcoast",
+      "group": "pictorial",
+      "text_fraction": 0.11434397977941177,
+      "image_fraction": 0.27936689015558197,
+      "scores": {
+        "mapping": {
+          "cc": -0.057534237440634343,
+          "intersection": 0.5516084821652769
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7930402432152832
+        },
+        "center": {
+          "cc": 0.6149409647483762,
+          "intersection": 0.7734464651313459
+        },
+        "area": {
+          "cc": 0.378731241976338,
+          "intersection": 0.5999389044715896
+        }
+      }
+    },
+    {
+      "id": "wiki",
+      "group": "mixed",
+      "text_fraction": 0.24648820465686275,
+      "image_fraction": 0.13046412195399407,
+      "scores": {
+        "mapping": {
+          "cc": 0.36709819415642125,
+          "intersection": 0.6251862596245721
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7947933640501207
+        },
+        "center": {
+          "cc": 0.7059516696278793,
+          "intersection": 0.7975818477856198
+        },
+        "area": {
+          "cc": 0.23107140929282458,
+          "intersection": 0.800669040662975
+        }
+      }
+    },
+    {
+      "id": "wiki_inflection_pt",
+      "group": "mixed",
+      "text_fraction": 0.1389447380514706,
+      "image_fraction": 0.09761089914450571,
+      "scores": {
+        "mapping": {
+          "cc": 0.1851648858777982,
+          "intersection": 0.5696144159833189
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8207848531830269
+        },
+        "center": {
+          "cc": -0.014570500888305386,
+          "intersection": 0.6811749558987652
+        },
+        "area": {
+          "cc": 0.24148711252373645,
+          "intersection": 0.738182408466317
+        }
+      }
+    },
+    {
+      "id": "your_sg1",
+      "group": "mixed",
+      "text_fraction": 0.09353553921568628,
+      "image_fraction": 0.09543084690003431,
+      "scores": {
+        "mapping": {
+          "cc": 0.05553468792478987,
+          "intersection": 0.5446795215688612
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7040008918015758
+        },
+        "center": {
+          "cc": 0.7131055805624045,
+          "intersection": 0.7800398083847089
+        },
+        "area": {
+          "cc": 0.4506278372965859,
+          "intersection": 0.7268876599467817
+        }
+      }
+    },
+    {
+      "id": "yoursg_browse",
+      "group": "text",
+      "text_fraction": 0.08132084865196078,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.27129585593510697,
+          "intersection": 0.5965701067338595
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.8226424487010369
+        },
+        "center": {
+          "cc": 0.8134451797064737,
+          "intersection": 0.8143529213537326
+        },
+        "area": {
+          "cc": 0.72606453500243,
+          "intersection": 0.8260487527625346
+        }
+      }
+    },
+    {
+      "id": "zaobao",
+      "group": "text",
+      "text_fraction": 0.10133176317401961,
+      "image_fraction": 0.0346724608047348,
+      "scores": {
+        "mapping": {
+          "cc": 0.16930110812354304,
+          "intersection": 0.5465803329800057
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7776653348077074
+        },
+        "center": {
+          "cc": 0.6190474118430574,
+          "intersection": 0.7717758258227202
+        },
+        "area": {
+          "cc": 0.510625396275641,
+          "intersection": 0.739398506972816
+        }
+      }
+    },
+    {
+      "id": "zaobao_news",
+      "group": "mixed",
+      "text_fraction": 0.10358838848039216,
+      "image_fraction": 0.10347080433675171,
+      "scores": {
+        "mapping": {
+          "cc": 0.22715740912259347,
+          "intersection": 0.5566340689883139
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.7448864827652243
+        },
+        "center": {
+          "cc": 0.5270024525886305,
+          "intersection": 0.7104983440480024
+        },
+        "area": {
+          "cc": 0.2767673901030829,
+          "intersection": 0.5975759614873849
+        }
+      }
+    },
+    {
+      "id": "zite",
+      "group": "text",
+      "text_fraction": 0.0406805300245098,
+      "image_fraction": 0.0,
+      "scores": {
+        "mapping": {
+          "cc": 0.1427843688551359,
+          "intersection": 0.5241683387624696
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.6859975749834657
+        },
+        "center": {
+          "cc": 0.8065404178515712,
+          "intersection": 0.8358369939846101
+        },
+        "area": {
+          "cc": 0.6491845924282,
+          "intersection": 0.6126576371696555
+        }
+      }
+    },
+    {
+      "id": "zuji",
+      "group": "mixed",
+      "text_fraction": 0.18047257965686275,
+      "image_fraction": 0.11010778946089486,
+      "scores": {
+        "mapping": {
+          "cc": 0.2709873385551882,
+          "intersection": 0.5861956937922114
+        },
+        "uniform": {
+          "cc": null,
+          "intersection": 0.782617965566189
+        },
+        "center": {
+          "cc": 0.5261068293309611,
+          "intersection": 0.7465941220296193
+        },
+        "area": {
+          "cc": 0.4201114806683321,
+          "intersection": 0.7347931700372933
+        }
+      }
+    }
+  ]
+}
