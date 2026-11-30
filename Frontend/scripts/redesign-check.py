@@ -29,16 +29,42 @@ with tempfile.TemporaryDirectory() as tmp:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel='chrome')
             page=browser.new_page()
+            if '--timings' in sys.argv:
+                page.add_init_script("""window.readyAt = selector => new Promise(resolve => {
+                    const check = () => {
+                        if (!document.querySelector(selector)) return;
+                        observer.disconnect();
+                        resolve(performance.now());
+                    };
+                    const observer = new MutationObserver(check);
+                    observer.observe(document, {childList:true, subtree:true});
+                    check();
+                }); window.initial = window.readyAt('.perspective-hero');""")
+                requests = []
+                page.on('request', lambda req: requests.append(req.url) if '/api/' in req.url else None)
+                page.goto(base)
+                print('initial', round(page.evaluate('window.initial')), 'ms', len(requests), 'requests')
+                for cycle in range(3):
+                    for route, selector in [('deck','#target'),('personas','.personaCard'),('reports','#reportsearch'),
+                                            ('settings','#displayname'),('dashboard','.perspective-hero')]:
+                        requests.clear()
+                        elapsed = page.evaluate("""async ([route, selector]) => {
+                            const start = performance.now();
+                            document.querySelector('.sidebar [data-id="'+route+'"]').click();
+                            return await window.readyAt(selector) - start;
+                        }""", [route, selector])
+                        print(cycle, route, round(elapsed), 'ms', len(requests), 'requests')
+                sys.exit(0)
             for width in (1440,1024,768,390):
                 page.set_viewport_size(dict(width=width,height=900))
-                for route,selector in [('login','.authinner'),('dashboard','.perspective-hero'),('deck','#target'),
-                        ('personas','.personaCard'),('builder/new','#pname'),('settings','#preview-key'),
+                for route,selector in [('login','#account-password'),('signup','#account-confirm'),('dashboard','.perspective-hero'),('deck','#target'),
+                        ('personas','.personaCard'),('builder/new','#pname'),('settings','#provider'),
                         ('report/first_time_user_report','[data-form=engineer-feedback]')]:
                     page.goto(base+'/#'+route)
                     page.locator(selector).first.wait_for()
                     overflow=page.evaluate('document.documentElement.scrollWidth-innerWidth')
                     assert overflow<=1,(width,route,overflow)
-                    if preview and width==1440 and route in ('settings','deck','dashboard'):
+                    if preview and width==1440 and route in ('settings','signup','login','personas'):
                         preview.mkdir(parents=True,exist_ok=True)
                         page.screenshot(path=str(preview/(route+'.png')))
             page.set_viewport_size(dict(width=1440,height=900))
@@ -51,7 +77,8 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#persona').input_value()==''
             rail = page.locator('.rail-toggle')
             expanded = rail.get_attribute('aria-expanded')
-            rail.click()
+            rail.focus()
+            rail.press('Enter')
             assert rail.get_attribute('aria-expanded') != expanded
             rail.click()
             page.locator('#instructions').fill('Temporary task')
@@ -66,15 +93,61 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#persona').input_value()==''
             assert page.locator('#persona option:disabled,#max-actions').count()==0
             page.goto(base+'/#settings')
-            page.locator('#preview-provider').select_option('Gemini')
-            page.locator('#preview-key').fill('synthetic-preview')
-            page.locator('[data-action=preview-key]').click()
-            assert page.locator('#preview-key').get_attribute('type')=='text'
+            page.locator('#provider').select_option('Gemini')
+            page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)
+            page.evaluate("navigator.clipboard.writeText('synthetic-preview')")
+            page.locator('#provider-key').press('Control+v')
+            assert page.locator('#provider-key').input_value()=='synthetic-preview'
+            page.locator('[aria-controls=provider-key]').click()
+            assert page.locator('#provider-key').get_attribute('type')=='text'
             assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
-            page.locator('[data-action=clear-preview]').click()
-            assert page.locator('#preview-key').input_value()==''
+            page.get_by_role('button',name='Use for next Gemini run').click()
+            assert page.locator('#provider-key').input_value()==''
+            page.goto(base+'/#signup')
+            page.locator('#account-email').fill('engineer@example.invalid')
+            page.locator('#account-email').press('Tab')
+            assert page.locator('#account-password').evaluate("el => el === document.activeElement")
+            page.keyboard.type('synthetic-password')
+            page.locator('#account-confirm').fill('different')
+            assert not page.locator('#account-confirm').evaluate('el=>el.checkValidity()')
+            page.locator('#account-confirm').fill('synthetic-password')
+            page.locator('[aria-controls=account-password]').click()
+            assert page.locator('#account-password').get_attribute('type')=='text'
+            page.locator('[data-form=account] button.primary').click()
+            assert 'unavailable' in page.locator('#account-status').inner_text()
+            page.goto(base+'/#personas')
+            names = page.locator('.personaCard h2')
+            names.first.wait_for()
+            assert set(names.all_inner_texts()) >= set('Oliver James David Margaret Anna Daniel Sophia Emma Noah'.split())
+            for route, fields in [('builder/new',['#pname','#pgoal','#pcriteria']),
+                                  ('project-new',['#projname','#projurl','#projdesc']),
+                                  ('reports',['#reportsearch']),('settings',['#displayname']),
+                                  ('report/first_time_user_report',['textarea[name=comment]']),
+                                  ('deck',['#target','#instructions'])]:
+                page.goto(base+'/#'+route)
+                for selector in fields:
+                    field = page.locator(selector)
+                    field.fill('')
+                    field.press_sequentially('Fixture')
+                    assert field.input_value() == 'Fixture', (route,selector)
+            page.locator('#target').fill('https://example.invalid/')
+            page.locator('#method').select_option('screenshot')
+            page.locator('#screenshot').select_option(index=1)
+            page.locator('#persona').select_option('first_time_user')
+            page.get_by_text('Prepare review plan').click()
+            assert page.locator('#run-key').input_value()==''
+            assert 'one-use' in page.locator('#run-key-help').inner_text()
+            page.get_by_text('Add case').click()
+            # Observe only the synthetic header. No model request leaves the fixture.
+            page.route('**/api/runs', lambda route: route.fulfill(
+                status=400, json={'detail':'Fixture stopped before model dispatch.'}))
+            with page.expect_request(lambda req: req.url.endswith('/api/runs')) as outbound:
+                page.get_by_text('Start evaluation').click()
+            assert outbound.value.headers.get('x-omni-gemini-key') == 'synthetic-preview'
+            assert 'one-use' not in page.locator('#run-key-help').inner_text()
+            assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
             browser.close()
-            print('Passed four viewport widths, seven routes, deck reset and credential controls.')
+            print('Passed four viewport widths, eight routes, deck reset and credential controls.')
     finally:
         proc.terminate()
         proc.wait()

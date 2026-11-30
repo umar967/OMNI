@@ -3,15 +3,37 @@ import { esc, btn, link, heading, landscape } from "../components/ui.js";
 export function settings() {
  const provider = state.health.provider === "ollama" ? "Ollama" : "Gemini";
  return heading("Workspace settings","Manage your local profile, appearance and evaluation preferences.") + `
- <div class="settings-grid"><form class="panel" data-form="settings"><h2>Profile &amp; account</h2><label for="displayname">Display name</label><input id="displayname" name="name" required maxlength="80" value="${esc(state.preferences.name)}"><label>Email<input disabled placeholder="No account connected"></label><div class="foot">${link("Password management","forgot")}<button class="primary">Save profile</button></div></form>
- <section class="panel"><h2>Appearance</h2><p class="muted spacer">Current theme · ${esc(state.preferences.theme)}</p>${btn("Switch theme","theme","ghost spacer")}<h3 class="spacer">Workspace preferences</h3>${btn(state.preferences.collapsed?"Expand navigation":"Compact navigation","collapse","ghost")} ${link("Return to welcome","login")}</section>
- <section class="panel"><h2>AI provider &amp; API keys</h2><div class="hint spacer">Configuration preview · Enter your key on the review plan for a single run.</div><label>Provider preview<select id="preview-provider">${["Gemini","Ollama"].map(v=>`<option ${v===provider?"selected":""}>${v}</option>`).join("")}</select></label><label>Model<select disabled><option>Workspace-configured model</option></select></label><label for="preview-key">API key preview</label><input id="preview-key" ${provider==="Ollama"?"disabled":""} type="password" autocomplete="off" placeholder="Run-scoped credential"><div class="row wrap spacer">${btn("Show key","preview-key")} ${btn("Clear preview","clear-preview")}<button disabled>Test connection</button><button disabled>Save configuration</button></div><small>Connection untested. Persistent configuration and connection testing require backend support.</small></section>
+ <div class="settings-grid"><form class="panel" data-form="settings"><h2>Profile &amp; account</h2><label for="displayname">Display name</label><input id="displayname" name="name" required maxlength="80" value="${esc(state.preferences.name)}"><div class="foot">${link("Password management","forgot")}<button class="primary">Save profile</button></div></form>
+ <section class="panel"><h2>Appearance</h2><p class="muted spacer">Current theme · <span id="current-theme">${esc(state.preferences.theme)}</span></p>${btn("Switch theme","theme","ghost spacer")}<h3 class="spacer">Workspace preferences</h3>${btn(state.preferences.collapsed?"Expand navigation":"Compact navigation","collapse","ghost")} ${link("Return to welcome","login")}</section>
+ <form class="panel" data-form="provider"><h2>AI provider</h2>
+ <label for="provider">Provider</label><select id="provider">${["Gemini","Ollama"].map(v=>`<option ${v===provider?"selected":""}>${v}</option>`).join("")}</select>
+ <div id="key-fields" ${provider==="Ollama"?"hidden":""}><label for="provider-key">Gemini API key</label>
+ <input id="provider-key" type="password" autocomplete="off" spellcheck="false" ${provider==="Gemini"?"required":""}>
+ ${visibility("provider-key","key")} <button class="primary spacer">Use for next Gemini run</button></div>
+ <p id="provider-note" role="status" class="muted spacer">${provider==="Ollama"?"Ollama runs locally without a key.":"The key stays in this tab until the next Gemini run or reload."}</p></form>
  <section class="panel"><h2>Privacy &amp; security</h2><p class="spacer">Reports and evidence stay in your local workspace. During evaluations, selected observations are sent to your configured provider.</p><p class="muted spacer">Use authorized staging sites with synthetic data.</p><h3 class="spacer">Local access</h3><p>Account sign-out is unavailable in this local workspace.</p>${link("View sign-in screen","login","ghost spacer")}</section></div>`;
 }
-export function login(page="login") {
- const titles={login:"Sign in",signup:"Create an account",forgot:"Reset password",verify:"Verify email"};
- return `<main class="auth"><section class="authArt">${landscape}<div class="logo">◒ OMNI</div><h1>Explore a different perspective.</h1></section><section class="authform"><div class="authinner"><h1>${titles[page]}</h1><p class="hint spacer">Account preview · Local workspace access is available below.</p><label>Email<input disabled type="email" placeholder="you@example.com"></label>${["signup","login"].includes(page)?'<label>Password<input disabled type="password"></label>':""}<button disabled>${page==="forgot"?"Send reset link":page==="verify"?"Send verification email":titles[page]}</button><div class="row wrap spacer">${Object.entries(titles).filter(([k])=>k!==page).map(([k,v])=>link(v,k,"link")).join("")}</div><div class="foot">${link("Open local workspace →","dashboard","primary")}</div></div></section></main>`;
+function visibility(id, label) {
+  return `<button type="button" class="ghost" data-action="visibility" data-id="${id}" data-label="${label}" aria-controls="${id}" aria-pressed="false">Show ${label}</button>`;
 }
+
+export function login(page="login") {
+  const titles = {login:"Sign in", signup:"Create account", forgot:"Reset password", verify:"Verify email"};
+  const signup = page === "signup";
+  const password = (id, label) => `<label for="${id}">${label}</label>
+    <div class="secret-field"><input id="${id}" required type="password" autocomplete="${signup?"new":"current"}-password">
+    ${visibility(id, label.toLowerCase())}</div>`;
+  return `<main class="auth"><section class="authArt">${landscape}<div class="logo">◒ OMNI</div><h1>Explore a different perspective.</h1></section>
+    <section class="authform"><div class="authinner"><h1>${titles[page]}</h1>
+    <form data-form="account"><label for="account-email">Email</label><input id="account-email" required type="email" autocomplete="email" placeholder="you@example.com">
+    ${page==="login" || signup ? password("account-password","Password") : ""}
+    ${signup ? password("account-confirm","Confirm password") : ""}
+    <button class="primary spacer">${titles[page]}</button>
+    <p role="status" class="muted spacer" id="account-status">Account services are unavailable in this local workspace.</p></form>
+    <div class="row wrap spacer">${Object.entries(titles).filter(([k])=>k!==page && k!=="verify").map(([k,v])=>link(k==="forgot"?"Forgot password?":v,k,"link")).join("")}</div>
+    <div class="foot">${link("Open local workspace →","dashboard")}</div></div></section></main>`;
+}
+
 export function onboarding() {
   return `<div class="onboard"><div class="logo">◒ OMNI</div><section class="panel spacer" style="padding:40px"><div class="eyebrow">A place to begin</div><h1>Let’s see through their eyes.</h1><p class="muted spacer">1. Choose one of your actual personas.<br>2. Select a screenshot and review the evaluation criteria.<br>3. Run Gemini analysis and inspect saved findings.</p><div class="foot">${link("Open saved reports", "reports")}${link("Enter workspace →", "dashboard", "primary")}</div></section></div>`;
 }

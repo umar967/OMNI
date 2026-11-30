@@ -171,3 +171,15 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere}
 form[data-form="engineer-feedback"] {margin-top:26px;padding-top:20px;border-top:1px solid #71867666}
 @media(max-width:750px){.settings-grid{grid-template-columns:minmax(0,1fr)}.sidebar .logo{flex-direction:column;gap:8px}.rail-toggle{margin:auto}.authinner{min-width:0;max-width:100%}.row,.foot{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.sidebar,.main{transition:none}}
+
+.rail-toggle { box-sizing:border-box; padding:0; flex:none; line-height:1; letter-spacing:0; }
+.secret-field { display:flex; align-items:center; gap:.5rem; }
+.secret-field input { min-width:0; flex:1; }
+.secret-field button { flex:none; }
+
+.rail-toggle { font-size:0; }
+.rail-toggle::before {
+  content:""; box-sizing:border-box; width:8px; height:8px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:translateX(1px) rotate(135deg);
+}
+.rail-toggle[aria-expanded="false"]::before { transform:translateX(-1px) rotate(-45deg); }

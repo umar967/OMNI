@@ -1,6 +1,15 @@
 import { state } from "../state.js";
 import { esc, btn, link, heading, empty } from "../components/ui.js";
+const identities = {
+ first_time_user:["Oliver","First-Time User","Basic"], power_user:["James","Power User","Advanced"],
+ low_tech_user:["David","Low-Tech User","Basic"], older_user:["Margaret","Older / Low-Tech User","Basic"],
+ low_vision_user:["Anna","Low-Vision User","Moderate"], keyboard_only_user:["Daniel","Keyboard-Only User","Moderate"],
+ mobile_user:["Sophia","Mobile User","Moderate"], female_experienced_shopper:["Emma","Female / Experienced Online Shopper","Moderate"],
+ male_beginner_shopper:["Noah","Male / Occasional Online Shopper","Basic"]
+};
 const summaries = {
+ female_experienced_shopper:"A regular online shopper who compares product details and looks for clear pricing and predictable navigation.",
+ male_beginner_shopper:"An occasional shopper who relies on explicit product names, familiar navigation and confirmation of each choice.",
  first_time_user:"A newcomer to the site who benefits from visible guidance, familiar words and clear next steps.",
  power_user:"An experienced digital user who values efficient navigation and predictable controls.",
  older_user:"A visitor who benefits from legible content, explicit labels and time to review each step.",
@@ -16,7 +25,7 @@ export function personas() {
       "Choose a perspective for your next exploration.",
       link("＋ Create persona", "builder/new", "primary"),
     ) +
-    `<div class="grid cols3">${state.personas.map((p) => `<section class="panel personaCard"><div class="persona"><div class="portrait">◈</div><div><h2>${esc(p.name)}</h2><small>${esc(p.technical_skill)} technical confidence</small></div></div><p class="muted spacer">${esc(summaries[p.id] || p.universal_persona?.profile?.description || "Custom perspective defined by the criteria below.")}</p><small>Site familiarity · ${esc((p.universal_persona?.profile?.website_familiarity || "unspecified").replaceAll("_"," "))}</small>${p.persona_validation?.runtime_supported===false ? '<p class="hint">Live execution unavailable for this configuration.</p>' : ""}<div class="tags">${p.criteria.map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</div><div class="foot">${link("Edit persona", `builder/${p.id}`)}${btn("Use in test ↗", "use-persona", "link", p.id)}</div></section>`).join("") || empty("No personas yet. Create your first perspective.")}</div>`
+    `<div class="grid cols3">${state.personas.map((p) => { const [name, category, confidence] = identities[p.id] || [p.name,"Custom persona",p.technical_skill]; return `<section class="panel personaCard"><div class="persona"><div class="portrait">◈</div><div><h2>${esc(name)}</h2><p>${esc(category)}</p><small>${esc(confidence)} technical confidence</small></div></div><p class="muted spacer">${esc(summaries[p.id] || p.universal_persona?.profile?.description || "Custom perspective defined by the criteria below.")}</p><small>Site familiarity · ${esc((p.universal_persona?.profile?.website_familiarity || "unspecified").replaceAll("_"," "))}</small>${p.persona_validation?.runtime_supported===false ? '<p class="hint">Live execution unavailable for this configuration.</p>' : ""}<div class="tags">${p.criteria.map((c) => `<span class="tag">${esc(c)}</span>`).join("")}</div><div class="foot">${link("Edit persona", `builder/${p.id}`)}${btn("Use in test ↗", "use-persona", "link", p.id)}</div></section>`; }).join("") || empty("No personas yet. Create your first perspective.")}</div>`
   );
 }
 export function builder(id) {

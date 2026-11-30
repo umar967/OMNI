@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 :root {
   --bg: #f3f3ee;
   --panel: #ffffffdc;
@@ -152,7 +151,7 @@ small {
   transition: width 0.2s;
 }
 .logo {
-  font-family: Manrope;
+  font-family: Manrope, sans-serif;
   font-size: 25px;
   letter-spacing: 5px;
   font-weight: 800;

@@ -1,12 +1,12 @@
 import { api } from "./api.js";
 import { state, persist } from "./state.js";
 import { toast, empty, link } from "./components/ui.js";
-import { layout } from "./components/layout.js";
+import { layout, pageNames } from "./components/layout.js";
 import { dashboard } from "./pages/dashboard.js";
 import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
 import { deck, plan, execution } from "./pages/testing.js";
-import { reports, report, filteredRows } from "./pages/reports.js";
+import { reports, report, reportPanel, filteredRows } from "./pages/reports.js";
 import { settings, login, onboarding } from "./pages/settings.js";
 import { captureScroll } from "./scroll.js";
 
@@ -21,19 +21,29 @@ export function navigate(to) {
   if (to === "deck" && location.hash === "#deck") { state.draft = {}; draw(); return; }
   location.hash = to;
 }
-async function refresh() {
-  [
-    state.health,
-    state.personas,
-    state.projects,
-    state.reports,
-    state.screenshots,
-  ] = await Promise.all(
-    ["/health", "/personas", "/projects", "/reports", "/screenshots"].map((p) =>
-      api(p),
-    ),
-  );
+const dependencies = {
+  dashboard: ["personas","projects","reports"], projects: ["projects","reports"],
+  project: ["projects","reports"], reports: ["projects","reports"], report: ["projects"],
+  personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots"],
+  settings: ["health"], plan: ["health"],
+};
+const lists = new Map();
+async function loadList(key) {
+  const cached = lists.get(key);
+  if (cached && (cached.pending || Date.now() - cached.time < 15000)) return cached.pending;
+  const entry = {};
+  lists.set(key, entry);
+  entry.pending = api("/"+key).then(value => {
+    if (lists.get(key) === entry) state[key] = value;
+    entry.time = Date.now();
+  }).catch(error => {
+    if (lists.get(key) === entry) lists.delete(key);
+    throw error;
+  }).finally(() => { entry.pending = null; });
+  return entry.pending;
 }
+let nextGeminiKey = "";
+window.addEventListener("pagehide", () => { nextGeminiKey = ""; });
 function draw({ preserveScroll = true } = {}) {
   const restoreScroll = preserveScroll ? captureScroll($("#app")) : null;
   document.body.classList.toggle("dark", state.preferences.theme === "dark");
@@ -45,41 +55,30 @@ function draw({ preserveScroll = true } = {}) {
     personas,
     builder: () => builder(itemId),
     deck,
-    plan,
+    plan: () => plan(Boolean(nextGeminiKey)),
     execution,
     reports,
     report,
     settings,
   };
-  $("#app").innerHTML =
-    ["login","signup","forgot","verify"].includes(page)
-      ? login(page)
-      : page === "onboarding"
-        ? onboarding()
-        : layout((views[page] || dashboard)(), page);
+  if (["login","signup","forgot","verify"].includes(page)) $("#app").innerHTML = login(page);
+  else if (page === "onboarding") $("#app").innerHTML = onboarding();
+  else {
+    const content = (views[page] || dashboard)();
+    const view = $("#page-view");
+    if (view) {
+      view.innerHTML = content;
+      $("#page-name").textContent = pageNames[page] || "Overview";
+      const section = {plan:"deck",execution:"deck",report:"reports",builder:"personas"}[page] || page;
+      document.querySelectorAll(".sidebar [data-action=navigate]").forEach(button => {
+        button.classList.toggle("active", button.dataset.id === section);
+      });
+    } else $("#app").innerHTML = layout(content, page);
+  }
   restoreScroll?.();
   if (!preserveScroll) {
     $(".content")?.classList.add("page-enter");
   }
-}
-function redrawKeepingFormValues() {
-  const drafts = [...document.forms].map((form) =>
-    [...form.elements]
-      .filter((el) => el.name && el.type !== "file")
-      .map((el) => ({ name: el.name, value: el.value, checked: el.checked })),
-  );
-  draw();
-  [...document.forms].forEach((form, i) => {
-    [...form.elements]
-      .filter((el) => el.name && el.type !== "file")
-      .forEach((el, j) => {
-        const saved = drafts[i]?.[j];
-        if (saved?.name === el.name) {
-          el.value = saved.value;
-          if (el.type === "checkbox") el.checked = saved.checked;
-        }
-      });
-  });
 }
 async function route() {
   clearTimeout(poll);
@@ -87,33 +86,47 @@ async function route() {
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
   try {
-    await refresh();
-    if (rev !== revision) return;
-    if (page === "deck") state.draft = {};
-    if (page === "deck" && itemId?.startsWith("persona-")) state.draft.persona_id = itemId.slice(8);
-    if (page === "deck" && itemId) {
-      let p = state.projects.find((p) => p.id === itemId);
-      if (p) state.draft = { ...state.draft, url: p.url, project_id: p.id };
-      // Consume the explicit launch selection once. Reload opens a new brief.
-      history.replaceState(history.state, "", "#deck");
-      itemId = "";
-    }
-    if (page === "builder" && !state.formSpec) state.formSpec = await api("/personas/form-spec");
-    if (page === "plan")
-      state.plan = await api(`/plans/${encodeURIComponent(itemId)}`);
-    if (page === "execution") {
-      state.run = await api(`/runs/${encodeURIComponent(itemId)}`);
-      state.lastRun = itemId;
-      localStorage.setItem("omni:last-run", itemId);
-    }
-    if (page === "report") {
-      state.report = await api(`/reports/${encodeURIComponent(itemId)}`);
-      state.evidence = state.report.has_history
-        ? await api(`/reports/${encodeURIComponent(itemId)}/evidence`)
-        : [];
-      state.reportTab = "Overview";
-    }
-    if (rev !== revision) return;
+    const loading = setTimeout(() => {
+      if (rev !== revision) return;
+      const container = $("#page-view") || $("#app");
+      container.innerHTML = '<p class="hint" role="status">Loading page…</p>';
+    }, 100);
+    try {
+      await Promise.all((dependencies[page] || []).map(loadList));
+      if (rev !== revision) return;
+      if (page === "deck") state.draft = {};
+      if (page === "deck" && itemId?.startsWith("persona-")) state.draft.persona_id = itemId.slice(8);
+      if (page === "deck" && itemId) {
+        let p = state.projects.find((p) => p.id === itemId);
+        if (p) state.draft = { ...state.draft, url: p.url, project_id: p.id };
+        // Consume the explicit launch selection once. Reload opens a new brief.
+        history.replaceState(history.state, "", "#deck");
+        itemId = "";
+      }
+      if (page === "builder" && !state.formSpec) state.formSpec = await api("/personas/form-spec");
+      if (page === "plan") {
+        const planData = await api(`/plans/${encodeURIComponent(itemId)}`);
+        if (rev !== revision) return;
+        state.plan = planData;
+      }
+      if (page === "execution") {
+        const run = await api(`/runs/${encodeURIComponent(itemId)}`);
+        if (rev !== revision) return;
+        state.run = run;
+        if (run.report_id) lists.delete("reports");
+        state.lastRun = itemId;
+        localStorage.setItem("omni:last-run", itemId);
+      }
+      if (page === "report") {
+        const reportData = await api(`/reports/${encodeURIComponent(itemId)}`);
+        if (rev !== revision) return;
+        state.report = reportData;
+        state.evidence = [];
+        state.evidenceStatus = state.report.has_history ? "pending" : "ready";
+        state.reportTab = "Overview";
+      }
+      if (rev !== revision) return;
+    } finally { clearTimeout(loading); }
     draw({ preserveScroll: false });
     window.scrollTo(0, 0);
     if (page === "execution") schedulePoll();
@@ -135,7 +148,6 @@ function captureDraft() {
     project_id: values.project_id || null,
 
   };
-  persist();
 }
 function captureCases() {
   const form = $("#planform");
@@ -146,6 +158,12 @@ function captureCases() {
     expected: el.querySelector("[name=expected]").value,
     selected: el.querySelector("[name=selected]").checked,
   }));
+}
+function updateCases() {
+  const template = document.createElement("template");
+  template.innerHTML = plan(Boolean(nextGeminiKey));
+  $("#plan-cases").replaceWith(template.content.querySelector("#plan-cases"));
+  $("#selected-count").textContent = template.content.querySelector("#selected-count").textContent;
 }
 async function savePlan() {
   captureCases();
@@ -160,8 +178,10 @@ function schedulePoll() {
   poll = setTimeout(async () => {
     if (page !== "execution" || itemId !== id) return;
     try {
-      state.run = await api(`/runs/${id}`);
+      const run = await api(`/runs/${id}`);
       if (page !== "execution" || itemId !== id) return;
+      state.run = run;
+      if (run.report_id) lists.delete("reports");
       draw();
       schedulePoll();
     } catch (e) {
@@ -207,31 +227,37 @@ document.addEventListener("click", (event) => {
     case "navigate":
       navigate(id);
       break;
-    case "preview-key":
-      const field = $("#preview-key");
-      field.type = field.type === "password" ? "text" : "password";
-      event.target.textContent = field.type === "text" ? "Hide key" : "Show key";
+    case "visibility": {
+      const field = document.getElementById(id);
+      const show = field.type === "password";
+      field.type = show ? "text" : "password";
+      button.textContent = (show ? "Hide " : "Show ") + button.dataset.label;
+      button.setAttribute("aria-pressed", String(show));
       break;
-    case "clear-preview":
-      $("#preview-key").value = "";
-      $("#preview-key").type = "password";
-      draw();
-      break;
+    }
     case "theme":
-      captureDraft();
-      captureCases();
-      state.preferences.theme =
-        state.preferences.theme === "dark" ? "light" : "dark";
+    case "collapse": {
+      const prefs = state.preferences;
+      if (action === "theme") prefs.theme = prefs.theme === "dark" ? "light" : "dark";
+      else prefs.collapsed = !prefs.collapsed;
       persist();
-      redrawKeepingFormValues();
+      document.body.classList.toggle("dark", prefs.theme === "dark");
+      $(".shell").classList.toggle("collapsed", prefs.collapsed);
+      const rail = $(".rail-toggle");
+      rail.title = (prefs.collapsed ? "Expand" : "Collapse") + " sidebar";
+      rail.setAttribute("aria-expanded", String(!prefs.collapsed));
+      rail.setAttribute("aria-label", rail.title);
+      const theme = $("header [data-action=theme]");
+      theme.textContent = prefs.theme === "dark" ? "☀ Light" : "☾ Dark";
+      theme.setAttribute("aria-label",theme.textContent);
+      if (page === "settings") {
+        $("#current-theme").textContent = prefs.theme;
+        const compact = $(".settings-grid [data-action=collapse]");
+        compact.textContent = prefs.collapsed ? "Expand navigation" : "Compact navigation";
+        compact.setAttribute("aria-label", compact.textContent);
+      }
       break;
-    case "collapse":
-      captureDraft();
-      captureCases();
-      state.preferences.collapsed = !state.preferences.collapsed;
-      persist();
-      redrawKeepingFormValues();
-      break;
+    }
     case "use-persona":
       navigate("deck/persona-"+id);
       break;
@@ -243,12 +269,12 @@ document.addEventListener("click", (event) => {
         expected: "Describe what should be visible in the screenshot.",
         selected: true,
       });
-      draw();
+      updateCases();
       break;
     case "remove-case":
       captureCases();
       state.plan.cases = state.plan.cases.filter((c) => c.id !== id);
-      draw();
+      updateCases();
       break;
     case "stop-session":
       busy(async () => {
@@ -259,13 +285,28 @@ document.addEventListener("click", (event) => {
     case "save-plan":
       busy(async () => {
         await savePlan();
-        draw();
         toast("Plan saved to the backend.");
       });
       break;
     case "report-tab":
       state.reportTab = id;
-      draw();
+      $("#report-panel").innerHTML = reportPanel(state.report);
+      document.querySelectorAll(".tabs [data-action=report-tab]").forEach(tab => {
+        tab.className = tab.dataset.id === id ? "primary" : "ghost";
+      });
+      if (id === "Evidence" && ["pending","error"].includes(state.evidenceStatus)) {
+        const rev = revision;
+        state.evidenceStatus = "loading";
+        api(`/reports/${encodeURIComponent(itemId)}/evidence`).then(rows => {
+          if (rev !== revision) return;
+          state.evidence = rows;
+          state.evidenceStatus = "ready";
+        }).catch(() => {
+          if (rev === revision) state.evidenceStatus = "error";
+        }).finally(() => {
+          if (rev === revision && state.reportTab === "Evidence") $("#report-panel").innerHTML = reportPanel(state.report);
+        });
+      }
       break;
     case "export-report": {
       let a = document.createElement("a");
@@ -289,7 +330,8 @@ document.addEventListener("click", (event) => {
         });
         state.draft.screenshot_id = image.id;
         persist();
-        await refresh();
+        lists.delete("screenshots");
+      await loadList("screenshots");
         draw();
         toast("Real Chrome screenshot captured. Review it before evaluation.");
       });
@@ -304,6 +346,16 @@ document.addEventListener("submit", (event) => {
   const values = Object.fromEntries(new FormData(form));
   busy(async () => {
     switch (type) {
+      case "account":
+        $("#account-status").textContent = "Account service unavailable. Open the local workspace to continue.";
+        break;
+      case "provider":
+        if ($("#provider").value !== "Gemini") break;
+        nextGeminiKey = $("#provider-key").value.trim();
+        if (!nextGeminiKey) throw new Error("Enter a Gemini API key.");
+        resetKeyField();
+        $("#provider-note").textContent = "Key ready for one Gemini run in this tab.";
+        break;
       case "deck":
         captureDraft();
         const condition = document.querySelector("#endpoint")?.value.trim();
@@ -312,7 +364,8 @@ document.addEventListener("submit", (event) => {
           try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
-        state.plan = await api("/plans", { method: "POST", body: {...state.draft, task_contract} });
+        const {endpoint, ...brief} = state.draft;
+        state.plan = await api("/plans", { method: "POST", body: {...brief, task_contract} });
         navigate(`plan/${state.plan.id}`);
         break;
       case "engineer-feedback": {
@@ -325,9 +378,17 @@ document.addEventListener("submit", (event) => {
       }
       case "plan":
         await savePlan();
+        const field = $("#run-key");
+        const key = field ? field.value.trim() || nextGeminiKey : undefined;
+        if (field) {
+          nextGeminiKey = "";
+          field.value = "";
+          field.required = !state.health.gemini_configured;
+          $("#run-key-help").textContent = "Leave empty to use a configured backend key.";
+        }
         state.run = await api("/runs", {
           method: "POST",
-          geminiKey: document.querySelector("#run-key")?.value.trim(),
+          geminiKey: key,
           body: { plan_id: state.plan.id },
         });
         navigate(`execution/${state.run.id}`);
@@ -346,12 +407,14 @@ document.addEventListener("submit", (event) => {
             : `/personas/${form.dataset.id}`,
           { method: form.dataset.id === "new" ? "POST" : "PUT", body },
         );
+        lists.delete("personas");
         navigate("personas");
         toast("Persona saved.");
         break;
       }
       case "project": {
         let p = await api("/projects", { method: "POST", body: values });
+        lists.delete("projects");
         navigate(`project/${p.id}`);
         toast("Project created.");
         break;
@@ -359,7 +422,8 @@ document.addEventListener("submit", (event) => {
       case "settings":
         state.preferences.name = values.name.trim() || "Alex";
         persist();
-        draw();
+        $(".profile .hide").firstChild.textContent = state.preferences.name;
+        document.querySelectorAll(".profile .avatar,header .avatar").forEach(el => el.textContent = state.preferences.name[0]);
         toast("Preferences saved.");
         break;
       case "welcome":
@@ -370,11 +434,22 @@ document.addEventListener("submit", (event) => {
     }
   });
 });
+function resetKeyField() {
+  const input = $("#provider-key");
+  input.value = "";
+  input.type = "password";
+  const toggle = $('[aria-controls="provider-key"]');
+  toggle.textContent = "Show key";
+  toggle.setAttribute("aria-pressed", "false");
+}
 document.addEventListener("change", (event) => {
-  if (event.target.id === "preview-provider") {
-    const key = $("#preview-key");
-    key.value = ""; key.type = "password"; key.disabled = event.target.value === "Ollama";
-    document.querySelector('[data-action="preview-key"]').textContent = "Show key";
+  if (event.target.id === "provider") {
+    const local = event.target.value === "Ollama";
+    nextGeminiKey = "";
+    resetKeyField();
+    $("#key-fields").hidden = local;
+    $("#provider-key").required = !local;
+    $("#provider-note").textContent = local ? "Ollama runs locally without a key. The workspace determines the live provider." : "The key stays in this tab until the next Gemini run or reload.";
   }
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
     captureDraft();
@@ -403,13 +478,17 @@ document.addEventListener("change", (event) => {
       });
       state.draft.screenshot_id = image.id;
       persist();
-      await refresh();
+      lists.delete("screenshots");
+      await loadList("screenshots");
       draw();
       toast("Screenshot uploaded.");
     });
   }
 });
 document.addEventListener("input", (event) => {
+  if (["account-password","account-confirm"].includes(event.target.id) && $("#account-confirm")) {
+    $("#account-confirm").setCustomValidity($("#account-password").value === $("#account-confirm").value ? "" : "Passwords must match.");
+  }
   if (event.target.id === "reportsearch") {
     state.search = event.target.value;
     $("#reportrows").innerHTML = filteredRows();
