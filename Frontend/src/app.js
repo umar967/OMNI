@@ -18,6 +18,7 @@ const $ = (s) => document.querySelector(s);
 export function navigate(to) {
   captureDraft();
   captureCases();
+  if (to === "deck" && location.hash === "#deck") { state.draft = {}; draw(); return; }
   location.hash = to;
 }
 async function refresh() {
@@ -51,8 +52,8 @@ function draw({ preserveScroll = true } = {}) {
     settings,
   };
   $("#app").innerHTML =
-    page === "login"
-      ? login()
+    ["login","signup","forgot","verify"].includes(page)
+      ? login(page)
       : page === "onboarding"
         ? onboarding()
         : layout((views[page] || dashboard)(), page);
@@ -88,10 +89,16 @@ async function route() {
   try {
     await refresh();
     if (rev !== revision) return;
+    if (page === "deck") state.draft = {};
+    if (page === "deck" && itemId?.startsWith("persona-")) state.draft.persona_id = itemId.slice(8);
     if (page === "deck" && itemId) {
       let p = state.projects.find((p) => p.id === itemId);
       if (p) state.draft = { ...state.draft, url: p.url, project_id: p.id };
+      // Consume the explicit launch selection once. Reload opens a new brief.
+      history.replaceState(history.state, "", "#deck");
+      itemId = "";
     }
+    if (page === "builder" && !state.formSpec) state.formSpec = await api("/personas/form-spec");
     if (page === "plan")
       state.plan = await api(`/plans/${encodeURIComponent(itemId)}`);
     if (page === "execution") {
@@ -126,7 +133,7 @@ function captureDraft() {
     ...state.draft,
     ...values,
     project_id: values.project_id || null,
-    mode: "UX",
+
   };
   persist();
 }
@@ -200,6 +207,16 @@ document.addEventListener("click", (event) => {
     case "navigate":
       navigate(id);
       break;
+    case "preview-key":
+      const field = $("#preview-key");
+      field.type = field.type === "password" ? "text" : "password";
+      event.target.textContent = field.type === "text" ? "Hide key" : "Show key";
+      break;
+    case "clear-preview":
+      $("#preview-key").value = "";
+      $("#preview-key").type = "password";
+      draw();
+      break;
     case "theme":
       captureDraft();
       captureCases();
@@ -216,9 +233,7 @@ document.addEventListener("click", (event) => {
       redrawKeepingFormValues();
       break;
     case "use-persona":
-      state.draft.persona_id = id;
-      persist();
-      navigate("deck");
+      navigate("deck/persona-"+id);
       break;
     case "add-case":
       captureCases();
@@ -356,6 +371,11 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.id === "preview-provider") {
+    const key = $("#preview-key");
+    key.value = ""; key.type = "password"; key.disabled = event.target.value === "Ollama";
+    document.querySelector('[data-action="preview-key"]').textContent = "Show key";
+  }
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
     captureDraft();
     draw();
