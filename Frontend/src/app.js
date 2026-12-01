@@ -5,7 +5,7 @@ import { layout, pageNames } from "./components/layout.js";
 import { dashboard } from "./pages/dashboard.js";
 import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
-import { deck, plan, execution } from "./pages/testing.js";
+import { deck, plan, execution, credentialControls } from "./pages/testing.js";
 import { reports, report, reportPanel, filteredRows } from "./pages/reports.js";
 import { settings, login, onboarding } from "./pages/settings.js";
 import { captureScroll } from "./scroll.js";
@@ -42,15 +42,25 @@ async function loadList(key) {
   }).finally(() => { entry.pending = null; });
   return entry.pending;
 }
-let nextGeminiKey = "";
-window.addEventListener("pagehide", () => {
-  nextGeminiKey = "";
-  for (const field of document.querySelectorAll("#provider-key, #run-key")) {
-    field.value = "";
-    field.type = "password";
-  }
-  if ($("#run-key")) $("#run-key").required = true;
-});
+// Private to this document. Only the nonsecret model preference is persisted.
+const sessionLifetime = 30 * 60 * 1000;
+let credentials = null;
+let expiryTimer;
+function clearCredentials() {
+  credentials = null;
+  clearTimeout(expiryTimer);
+  const input = $("#provider-key");
+  if (input) input.value = "";
+  if ($("#provider-note")) $("#provider-note").textContent = "Configure a Gemini key for this tab.";
+  if ($("#remove-key")) $("#remove-key").disabled = true;
+  if ($("#plan-credentials")) $("#plan-credentials").innerHTML = credentialControls(false);
+}
+function sessionCredentials() {
+  // Timers may be suspended in a background tab. Check again at dispatch.
+  if (credentials && Date.now() >= credentials.expiresAt) clearCredentials();
+  return credentials;
+}
+window.addEventListener("pagehide", clearCredentials);
 function draw({ preserveScroll = true } = {}) {
   const restoreScroll = preserveScroll ? captureScroll($("#app")) : null;
   document.body.classList.toggle("dark", state.preferences.theme === "dark");
@@ -62,11 +72,11 @@ function draw({ preserveScroll = true } = {}) {
     personas,
     builder: () => builder(itemId),
     deck,
-    plan: () => plan(Boolean(nextGeminiKey)),
+    plan: () => plan(Boolean(sessionCredentials())),
     execution,
     reports,
     report,
-    settings,
+    settings: () => settings(Boolean(sessionCredentials()), itemId),
   };
   if (["login","signup","forgot","verify"].includes(page)) $("#app").innerHTML = login(page);
   else if (page === "onboarding") $("#app").innerHTML = onboarding();
@@ -92,7 +102,7 @@ async function route() {
   let rev = ++revision;
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
-  if (["login","signup","forgot","verify"].includes(page)) nextGeminiKey = "";
+  if (["login","signup","forgot","verify"].includes(page)) clearCredentials();
   try {
     const loading = setTimeout(() => {
       if (rev !== revision) return;
@@ -169,7 +179,7 @@ function captureCases() {
 }
 function updateCases() {
   const template = document.createElement("template");
-  template.innerHTML = plan(Boolean(nextGeminiKey));
+  template.innerHTML = plan(Boolean(sessionCredentials()));
   $("#plan-cases").replaceWith(template.content.querySelector("#plan-cases"));
   $("#selected-count").textContent = template.content.querySelector("#selected-count").textContent;
 }
@@ -234,6 +244,16 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "navigate":
       navigate(id);
+      break;
+    case "remove-key":
+      clearCredentials();
+      toast("Session key removed.");
+      break;
+    case "configure-key":
+      busy(async () => {
+        await savePlan();
+        navigate("settings/" + state.plan.id);
+      });
       break;
     case "visibility": {
       const field = document.getElementById(id);
@@ -364,11 +384,18 @@ document.addEventListener("submit", (event) => {
           throw new Error("Enter a Gemini model ID in AI Model.");
         if (supplied && !/^[A-Za-z0-9_-]{1,512}$/.test(supplied))
           throw new Error("Paste the Gemini API key without spaces.");
+        const keyForSession = supplied || sessionCredentials()?.key;
+        if (!keyForSession) throw new Error("Enter your Gemini API key to configure this session.");
+        if (model === keyForSession) throw new Error("Enter a Gemini model ID in AI Model.");
+        clearTimeout(expiryTimer);
+        credentials = {key: keyForSession, model, expiresAt: Date.now() + sessionLifetime};
+        expiryTimer = setTimeout(clearCredentials, sessionLifetime);
         state.preferences.model = model;
         persist();
-        if (supplied) nextGeminiKey = supplied;
         $("#provider-key").value = "";
-        $("#provider-note").textContent = nextGeminiKey ? "Model saved. Key ready for one Gemini run." : "Model saved. Enter your key before starting the evaluation.";
+        $("#provider-note").textContent = "Session configured for 30 minutes in this tab.";
+        $("#remove-key").disabled = false;
+        if (itemId) navigate("plan/" + itemId);
         break;
       case "deck":
         captureDraft();
@@ -392,19 +419,15 @@ document.addEventListener("submit", (event) => {
       }
       case "plan":
         await savePlan();
-        const field = $("#run-key");
-        const key = field ? field.value.trim() || nextGeminiKey : undefined;
-        if (!key) throw new Error("Enter your Gemini API key before starting.");
-        if (field) {
-          nextGeminiKey = "";
-          field.value = "";
-          field.required = true;
-          $("#run-key-help").textContent = "Enter your Gemini API key for this evaluation.";
+        const active = sessionCredentials();
+        if (!active) {
+          navigate("settings/" + state.plan.id);
+          break;
         }
         state.run = await api("/runs", {
           method: "POST",
-          geminiKey: key,
-          body: { plan_id: state.plan.id, model: state.preferences.model || state.health.model },
+          geminiKey: active.key,
+          body: { plan_id: state.plan.id, model: active.model },
         });
         navigate(`execution/${state.run.id}`);
         break;

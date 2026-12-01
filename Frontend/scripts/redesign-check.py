@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as tmp:
             except OSError: time.sleep(.1)
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel='chrome')
-            page=browser.new_page()
+            context=browser.new_context()
+            page=context.new_page()
             if '--timings' in sys.argv:
                 page.add_init_script("""window.readyAt = selector => new Promise(resolve => {
                     const check = () => {
@@ -135,17 +136,55 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator('#screenshot').select_option(index=1)
             page.locator('#persona').select_option('first_time_user')
             page.get_by_text('Prepare review plan').click()
-            assert page.locator('#run-key').input_value()==''
-            assert 'one-use' in page.locator('#run-key-help').inner_text()
+            page.locator('#planform').wait_for()
+            plan_url = page.url
+            assert page.locator('#planform input[type=password]').count()==0
             page.get_by_text('Add case').click()
-            # Observe only the synthetic header. No model request leaves the fixture.
-            page.route('**/api/runs', lambda route: route.fulfill(
-                status=400, json={'detail':'Fixture stopped before model dispatch.'}))
-            with page.expect_request(lambda req: req.url.endswith('/api/runs')) as outbound:
-                page.get_by_text('Start evaluation').click()
-            assert outbound.value.headers.get('x-omni-gemini-key') == 'synthetic-preview'
-            assert 'one-use' not in page.locator('#run-key-help').inner_text()
-            assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
+
+            def failed_request(tab, expected_key, expected_model):
+                with tab.expect_request(lambda req: req.url.endswith('/api/runs')) as outbound:
+                    tab.get_by_text('Start evaluation').click()
+                assert outbound.value.headers.get('x-omni-gemini-key') == expected_key
+                assert outbound.value.post_data_json['model'] == expected_model
+                tab.locator('.busy').wait_for(state='detached')
+
+            page.context.route('**/api/runs', lambda route: route.fulfill(
+                status=400, json={'detail':'Mocked provider unavailable'}))
+            failed_request(page, 'synthetic-preview', 'gemini-2.5-flash')
+            failed_request(page, 'synthetic-preview', 'gemini-2.5-flash')
+            other = page.context.new_page()
+            other.goto(plan_url)
+            other.get_by_text('Configure Gemini in Settings').click()
+            other.locator('#ai-model').fill('gemini-fixture-two')
+            other.locator('#provider-key').fill('synthetic-two')
+            other.get_by_text('Save and return to plan').click()
+            failed_request(other, 'synthetic-two', 'gemini-fixture-two')
+            failed_request(page, 'synthetic-preview', 'gemini-2.5-flash')
+            other.goto(base+'/#settings')
+            other.locator('#provider-key').fill('synthetic-replacement')
+            other.get_by_text('Save configuration').click()
+            other.goto(plan_url)
+            failed_request(other, 'synthetic-replacement', 'gemini-fixture-two')
+            other.goto(base+'/#settings')
+            other.get_by_text('Remove session key').click()
+            other.goto(plan_url)
+            other.get_by_text('Configure Gemini in Settings').wait_for()
+            other.close()
+
+            page.goto(base+'/#settings')
+            page.clock.install()
+            page.locator('#provider-key').fill('synthetic-expiring')
+            page.get_by_text('Save configuration').click()
+            page.goto(plan_url)
+            page.get_by_text('Start evaluation').wait_for()
+            page.clock.fast_forward(30*60*1000+1)
+            page.get_by_text('Configure Gemini in Settings').click()
+            page.locator('#provider-key').fill('synthetic-reload')
+            page.get_by_text('Save and return to plan').click()
+            page.get_by_text('Start evaluation').wait_for()
+            page.reload()
+            page.get_by_text('Configure Gemini in Settings').wait_for()
+            assert 'synthetic-' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
             browser.close()
             print('Passed four viewport widths, eight routes, deck reset and credential controls.')
     finally:

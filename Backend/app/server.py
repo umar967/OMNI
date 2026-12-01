@@ -319,7 +319,7 @@ def create_run(body:RunInput, request:Request):
         raise HTTPException(400,'Select at least one review case.')
     key = request.headers.get('x-omni-gemini-key')
     if not key:
-        raise HTTPException(400, 'Enter your Gemini API key in Settings or on the review plan.')
+        raise HTTPException(400, 'Configure your Gemini API key in Settings before starting an evaluation.')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,512}', key):
         raise HTTPException(400, 'Invalid Gemini API key format. Paste the key without spaces.')
     model = configured_model() if body.model is None else body.model

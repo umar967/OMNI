@@ -19,7 +19,7 @@ http://127.0.0.1:5173 for a synthetic app already running on that port. Open
 http://127.0.0.1:8000. FastAPI serves the frontend directly; there is no separate
 frontend build or service. The server binds loopback. Set the staging origin before
 startup; an unset origin preserves the existing general local workflow. Each engineer
-runs their own backend. Choose the Gemini model in Settings and supply your own key for each evaluation.
+runs their own backend. Choose the Gemini model in Settings and supply your own key once per tab session.
 
 ## First engineer session
 
@@ -35,8 +35,7 @@ runs their own backend. Choose the Gemini model in Settings and supply your own 
    [fixture examples](Backend/tests/fixtures/testlab_outcomes.json). Without a
    supported contract the task outcome remains unknown even if Chrome clicks
    successfully or the model says it finished.
-4. Prepare the plan, review its cases, confirm staging authorization, enter your own
-   Gemini key in the password field and start. Settings can also hold a one-use key for this run. Follow Chrome and the activity log. Stop session requests a
+4. Prepare the plan, review its cases, confirm staging authorization and start. If the session needs a key, the plan links to Settings and returns after saving. Follow Chrome and the activity log. Stop session requests a
    cooperative stop at an action boundary. Already dispatched actions can finish.
 5. Open the report. Compare the task outcome with the expected result. Check the
    observed event, reproduction steps and before/after evidence for each proposed
@@ -76,7 +75,7 @@ runs their own backend. Choose the Gemini model in Settings and supply your own 
   search and third-party assets. Record resulting coverage gaps. Browser routing
   is an application guard, not a network sandbox. Same-origin GET endpoints or
   arbitrary JavaScript may still cause side effects.
-- Credentials entered for one run stay in transient request/worker memory.
+- Settings holds credentials in tab memory for up to 30 minutes after saving. Each run gets its own transient worker context.
   Operator-provided environment credentials and Backend/.env remain available as
   CLI-only key sources. Backend/.env.example is the tracked template.
   A pattern scan of reachable Git history found no common Gemini/OpenAI/AWS key

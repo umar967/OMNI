@@ -147,7 +147,7 @@ remain outside the current runner's scope. Select enough interactions for the
 route; the limit is not a guarantee of task completion.
 
 For dashboard evaluations, open Settings, enter a Gemini model ID enabled for your key,
-and save the configuration. Enter your key there for one run or on the review plan.
+and save the configuration. Enter your key there once per tab session. Evaluations reuse the key for 30 minutes after saving. Reloading, closing the tab, opening the account screens, or removing the key ends that credential session.
 CLI evaluations use your local process environment (`GEMINI_API_KEY` and optionally
 `GEMINI_MODEL`). To repeat a completed run's review without replaying actions,
 run `python -m Backend.review_saved_run --run Backend/results/exploration_<timestamp>`.

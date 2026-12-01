@@ -50,7 +50,7 @@ class PilotTests(unittest.TestCase):
                        dict(action='stop',target=-1,value='',reason='Details visible',area='Details'),
                        dict(findings=[],persona_feedback={})]
             factory.return_value.__enter__.return_value.models.generate_content.side_effect=[
-                SimpleNamespace(text=json.dumps(v)) for v in responses]
+                SimpleNamespace(text=json.dumps(v)) for v in responses * 2]
             sock=stack.enter_context(socket.socket())
             sock.bind(('127.0.0.1',0))
             port=sock.getsockname()[1]
@@ -89,10 +89,16 @@ class PilotTests(unittest.TestCase):
             page.locator('#instructions').fill('Open the product details')
             page.locator('#persona').select_option('first_time_user')
             page.get_by_text('Prepare review plan →').click()
-            self.assertEqual(page.locator('#run-key').input_value(),'')
-            page.locator('#planform input[required][type=checkbox]').check()
-            page.get_by_text('Start evaluation →').click()
-            page.get_by_text('View report →',exact=True).click(timeout=35000)
+            page.locator('#planform').wait_for()
+            plan_url = page.url
+            for number in range(2):
+                if number:
+                    page.goto(plan_url)
+                page.locator('#planform').wait_for()
+                self.assertEqual(page.locator('#planform input[type=password]').count(), 0)
+                page.locator('#planform input[required][type=checkbox]').check()
+                page.get_by_text('Start evaluation →').click()
+                page.get_by_text('View report →',exact=True).click(timeout=35000)
             feedback=page.locator('[data-form=engineer-feedback]')
             feedback.locator('[name=disposition]').select_option('missed')
             feedback.locator('textarea').fill('Fixture feedback')
@@ -102,10 +108,13 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('missed · Report Fixture feedback').wait_for()
             self.assertFalse(leaked)
             self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
-            self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*3, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
-            run,=db.records('runs')
+            self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*6, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
+            runs = db.records('runs')
+            self.assertEqual(len(runs), 2)
+            self.assertTrue(all(r['status'] == 'completed' for r in runs))
+            run = runs[-1]
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
-            self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 3)
+            self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 6)
             self.assertEqual(run['status'],'completed')
             report=db.read(root/'results'/run['report_id']/'report.json')
             self.assertEqual(report['task_outcome'],'unknown')
