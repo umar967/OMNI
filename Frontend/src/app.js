@@ -411,14 +411,16 @@ document.addEventListener("submit", (event) => {
         break;
       case "provider":
         const model = $("#ai-model").value.trim();
-        const supplied = $("#provider-key").value.trim();
+        // Whitespace is outside the credential alphabet and may wrap a copied key.
+        const supplied = $("#provider-key").value.replace(/\s+/gu, "");
         if (!/^gemini-[a-z0-9][a-z0-9.-]{0,78}$/.test(model) || model === supplied)
           throw new Error("Enter a Gemini model ID in AI Model.");
-        if (supplied && !/^[A-Za-z0-9_-]{1,512}$/.test(supplied))
-          throw new Error("Paste the Gemini API key without spaces.");
         const keyForSession = supplied || sessionCredentials()?.key;
         if (!keyForSession) throw new Error("Enter your Gemini API key to configure this session.");
         if (model === keyForSession) throw new Error("Enter a Gemini model ID in AI Model.");
+        const saveRevision = revision;
+        await api("/gemini/verify", {method:"POST", geminiKey:keyForSession, body:{model}});
+        if (revision !== saveRevision || !form.isConnected) return;
         clearTimeout(expiryTimer);
         credentials = {key: keyForSession, model, expiresAt: Date.now() + sessionLifetime};
         expiryTimer = setTimeout(clearCredentials, sessionLifetime);

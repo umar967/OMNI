@@ -18,7 +18,7 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
-from Backend.agents.gemini_requests import run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
+from Backend.agents.gemini_requests import verify_access, run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -305,6 +305,21 @@ def stop_run(item_id:str):
     return {'stop_requested':True}
 
 
+@app.post('/api/gemini/verify')
+def verify_settings(body:dict, request:Request):
+    key = (request.headers.get('x-omni-gemini-key') or '').strip()
+    if not key:
+        raise HTTPException(400, 'Enter your Gemini API key in Settings.')
+    model = body.get('model')
+    if not isinstance(model, str) or not valid_model(model) or model == key:
+        raise HTTPException(400, 'Choose a valid Gemini model ID.')
+    try:
+        verify_access(key, model)
+    except ModelRequestError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {'verified':True}
+
+
 @app.post('/api/runs',status_code=202)
 def create_run(body:RunInput, request:Request):
     plan = get_record('plans',body.plan_id)
@@ -317,11 +332,9 @@ def create_run(body:RunInput, request:Request):
         raise HTTPException(422, str(exc))
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
-    key = request.headers.get('x-omni-gemini-key')
+    key = (request.headers.get('x-omni-gemini-key') or '').strip()
     if not key:
         raise HTTPException(400, 'Configure your Gemini API key in Settings before starting an evaluation.')
-    if not re.fullmatch(r'[A-Za-z0-9_-]{1,512}', key):
-        raise HTTPException(400, 'Invalid Gemini API key format. Paste the key without spaces.')
     model = configured_model() if body.model is None else body.model
     if not valid_model(model) or key == model:
         raise HTTPException(400, 'Choose a valid Gemini model ID.')

@@ -67,7 +67,7 @@ class PilotTests(unittest.TestCase):
             browser=pw.chromium.launch(channel='chrome',headless=True)
             stack.callback(browser.close)
             page=browser.new_page()
-            key='fixture-key-pilot-374'
+            key='fixture+key/pilot=374'
             leaked=[]
             page.on('console',lambda msg: leaked.append('console') if key in msg.text else None)
             page.on('pageerror',lambda exc: leaked.append('pageerror') if key in str(exc) else None)
@@ -79,8 +79,12 @@ class PilotTests(unittest.TestCase):
             page.set_default_timeout(12000)
             page.goto(f'http://127.0.0.1:{port}/#settings')
             page.locator('#ai-model').fill('gemini-fixture-model')
-            page.locator('#provider-key').fill(key)
+            page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=f'http://127.0.0.1:{port}')
+            page.evaluate("text => navigator.clipboard.writeText(text)", '  fixture+key/\r\n pilot=\t374  ')
+            page.locator('#provider-key').press('Control+v')
             page.get_by_text('Save configuration').click()
+            page.locator('#remove-key:enabled').wait_for()
+            factory.return_value.__enter__.return_value.models.get.assert_called_once_with(model='gemini-fixture-model')
             page.goto(f'http://127.0.0.1:{port}/#project-new')
             page.locator('#projname').fill('Pilot fixture')
             page.locator('#projurl').fill(url)
@@ -108,7 +112,7 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('missed · Report Fixture feedback').wait_for()
             self.assertFalse(leaked)
             self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
-            self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*6, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
+            self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*7, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
             runs = db.records('runs')
             self.assertEqual(len(runs), 2)
             self.assertTrue(all(r['status'] == 'completed' for r in runs))
@@ -163,7 +167,7 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(len(c.get(url).json()['engineer_feedback']),5)
             plan=c.post('/api/plans',headers=headers,json=dict(method='live',url='https://staging.example/',
                         instructions='Inspect help',persona_id='first_time_user')).json()
-            bad='test key invalid'
+            bad='   '
             r=c.post('/api/runs',headers={**headers,'x-omni-gemini-key':bad},json={'plan_id':plan['id']})
             self.assertEqual(r.status_code,400)
-            self.assertNotIn(bad,r.text)
+            self.assertIn("Configure your Gemini API key",r.text)

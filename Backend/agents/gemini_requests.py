@@ -37,6 +37,28 @@ class GeminiRequestError(ModelRequestError):
     pass
 
 
+def verify_access(key, model):
+    """Authenticated model metadata lookup, without generating content."""
+    options = types.HttpOptions(base_url='https://generativelanguage.googleapis.com', timeout=10000,
+                                retry_options=types.HttpRetryOptions(attempts=1))
+    try:
+        with genai.Client(vertexai=False, api_key=key, http_options=options) as client:
+            client.models.get(model=model)
+    except Exception as exc:
+        code = getattr(exc, 'code', None)
+        if code in (401, 403) or (code == 400 and ('API_KEY_INVALID' in str(exc) or 'api key' in str(exc).lower())):
+            message = 'Gemini denied access. Check your API key and its permissions.'
+        elif code == 404:
+            message = 'Gemini model not found. Check the model ID in Settings.'
+        elif code == 429:
+            message = 'Gemini quota exceeded. Check your quota and retry later.'
+        elif isinstance(exc, (httpx.TransportError, TimeoutError)):
+            message = 'Network failure while contacting Gemini. Check your connection and retry.'
+        else:
+            message = 'Gemini could not verify this configuration. Check the model and retry.'
+        raise GeminiRequestError(message) from None
+
+
 def notify(message):
     callback = status_callback.get()
     if callback:

@@ -31,6 +31,21 @@ class GeminiRequestTests(unittest.TestCase):
         self.addCleanup(self.client_patch.stop)
         self.addCleanup(self.sleep_patch.stop)
 
+    def test_verify_accepts_opaque_keys_and_sanitizes_failures(self):
+        from Backend.agents.gemini_requests import verify_access
+        key = 'fixture.+/=' * 60
+        verify_access(key, 'gemini-fixture')
+        self.assertEqual(self.factory.call_args.kwargs['api_key'], key)
+        self.client.models.get.assert_called_once_with(model='gemini-fixture')
+        self.client.models.generate_content.assert_not_called()
+        for exc, expected in [(APIError(400, 'API_KEY_INVALID '+key), 'denied access'),
+                              (APIError(403, key), 'denied access'), (APIError(404,key), 'model not found'),
+                              (APIError(429,key), 'quota exceeded'), (httpx.ConnectError(key), 'Network failure')]:
+            self.client.models.get.side_effect = exc
+            with self.assertRaisesRegex(GeminiRequestError, expected) as error:
+                verify_access(key, 'gemini-fixture')
+            self.assertNotIn(key, str(error.exception))
+
     def test_success_has_no_spacing_and_disables_sdk_retries(self):
         self.client.models.generate_content.return_value = SimpleNamespace(text='{"action":"stop"}')
         self.assertEqual(generate_json('prompt', decision=True)['action'], 'stop')

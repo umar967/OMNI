@@ -127,6 +127,13 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(base+'/#settings')
             page.locator('#ai-model').fill('gemini-2.5-flash')
             page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)
+            page.context.route('**/api/gemini/verify', lambda route: route.fulfill(json={'verified':True}))
+            for raw, message in [('', 'Enter your Gemini API key'), (' \t ', 'Enter your Gemini API key')]:
+                page.locator('#provider-key').fill(raw)
+                page.get_by_role('button',name='Save configuration').click()
+                page.locator('#toast').filter(has_text=message).wait_for()
+                assert page.locator('#remove-key').is_disabled()
+            page.locator('#provider-key').fill('')
             page.evaluate("navigator.clipboard.writeText('synthetic-preview')")
             page.locator('#provider-key').press('Control+v')
             assert page.locator('#provider-key').input_value()=='synthetic-preview'
@@ -134,6 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('[data-form=provider] input, [data-form=provider] select').count()==2
             assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
             page.get_by_role('button',name='Save configuration').click()
+            page.locator('#remove-key:enabled').wait_for()
             assert page.locator('#provider-key').input_value()==''
             page.goto(base+'/#personas')
             names = page.locator('.personaCard h2')
@@ -182,6 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
             other.goto(base+'/#settings')
             other.locator('#provider-key').fill('synthetic-replacement')
             other.get_by_text('Save configuration').click()
+            other.locator('.busy').wait_for(state='detached')
             other.goto(plan_url)
             failed_request(other, 'synthetic-replacement', 'gemini-fixture-two')
             other.goto(base+'/#settings')
@@ -194,6 +203,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.clock.install()
             page.locator('#provider-key').fill('synthetic-expiring')
             page.get_by_text('Save configuration').click()
+            page.locator('.busy').wait_for(state='detached')
             page.goto(plan_url)
             page.get_by_text('Start evaluation').wait_for()
             page.clock.fast_forward(30*60*1000+1)
