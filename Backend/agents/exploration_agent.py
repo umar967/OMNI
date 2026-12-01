@@ -1,15 +1,10 @@
 """Model decisions for live exploration; existing screenshot agents stay intact."""
 import json
-import socket
-import os
 import re
-import time
-from urllib import error as url_error
-from urllib import request as url_request
 from dotenv import load_dotenv
 from pathlib import Path
 
-from Backend.agents.gemini_requests import generate_json, ModelRequestError, notify
+from Backend.agents.gemini_requests import generate_json
 
 
 def compact_history(history):
@@ -77,71 +72,8 @@ def apply_review(report, review):
                              if not item.startswith('Review failed;')]
 
 
-def local_schema(value):
-    """Convert the small Gemini schema subset used here to JSON Schema."""
-    if isinstance(value, list):
-        return [local_schema(item) for item in value]
-    if isinstance(value, dict):
-        return {key: (item.lower() if key == 'type' and isinstance(item, str)
-                      else local_schema(item)) for key, item in value.items()}
-    return value
-
-
-def request_ollama(prompt, schema):
-    model = os.getenv('OLLAMA_MODEL', 'qwen3:4b')
-    is_decision = 'action' in schema.get('properties', {})
-    timeout = max(1, min(180, float(os.getenv('OLLAMA_TIMEOUT_SECONDS', '120'))))
-    attempts = max(1, min(2, int(os.getenv('OLLAMA_MAX_ATTEMPTS', '1'))))
-    for attempt in range(attempts):
-        payload = json.dumps({
-            'model': model,
-            'prompt': prompt + ('\nReturn one complete, concise JSON object now. '
-                                  + ('Keep reason and area under 12 words each.'
-                                     if is_decision else
-                                     'Use short comments and few feedback items.')
-                                  if attempt else ''),
-            'stream': False, 'format': local_schema(schema), 'think': False,
-            'keep_alive': '15m',
-            'options': {'temperature': 0.1,
-                        'num_predict': 140 if is_decision else 1600},
-        }).encode('utf-8')
-        request = url_request.Request(
-            'http://127.0.0.1:11434/api/generate', data=payload,
-            headers={'Content-Type': 'application/json'}, method='POST')
-        notify(f'Local {model}: request {attempt + 1}/{attempts}; timeout {timeout:g}s.')
-        started = time.monotonic()
-        try:
-            with url_request.urlopen(request, timeout=timeout) as response:
-                result = json.load(response)
-            answer = json.loads(result['response'])
-            if not isinstance(answer, dict):
-                raise ValueError('Expected a JSON object')
-            notify(f'Local model responded in {time.monotonic() - started:.1f}s.')
-            notify(f'Local inference: {result.get("prompt_eval_count", 0)} input tokens, '
-                   f'{result.get("eval_count", 0)} output tokens.')
-            return answer
-        except (TimeoutError, socket.timeout, url_error.URLError, KeyError, ValueError) as exc:
-            if isinstance(exc, url_error.HTTPError):
-                reason = f'Ollama returned HTTP {exc.code}. Check that the configured model is installed.'
-            elif isinstance(exc, (TimeoutError, socket.timeout)):
-                reason = f'Local {model} did not respond within {timeout:g}s.'
-            elif isinstance(exc, url_error.URLError):
-                reason = 'Cannot reach Ollama. Start Ollama and check port 11434.'
-            else:
-                reason = 'Ollama returned an invalid response.'
-            if attempt + 1 >= attempts or isinstance(exc, url_error.HTTPError):
-                raise ModelRequestError(reason + ' Any recorded interactions are preserved.') from exc
-            notify(reason + ' Retrying once in 2s.')
-            time.sleep(2)
-
-
 def request_json(prompt, schema):
     load_dotenv(Path(__file__).resolve().parents[1] / '.env')
-    provider = os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower()
-    if provider == 'ollama':
-        return request_ollama(prompt, schema)
-    if provider != 'gemini':
-        raise ValueError(f'Unsupported model provider: {provider}')
     return generate_json(prompt, schema, decision='action' in schema.get('properties', {}))
 
 
@@ -151,37 +83,13 @@ def explore_next(persona, observation, history):
     observation = {**observation, 'controls': [
         {k: v for k, v in control.items() if k != 'target_snapshot'}
         for control in observation['controls']]}
-    if os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() == 'ollama':
-        from .local_persona import next_action
-        return next_action(persona, observation, history, request_json)
     schema = {'type': 'OBJECT', 'properties': {
         'action': {'type': 'STRING', 'enum': ['click', 'fill', 'select', 'check',
                     'hover', 'press', 'scroll', 'back', 'home', 'wait', 'stop', 'scan']},
         'target': {'type': 'INTEGER'}, 'value': {'type': 'STRING'},
         'reason': {'type': 'STRING'}, 'area': {'type': 'STRING'}},
         'required': ['action', 'target', 'value', 'reason', 'area']}
-    if os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() == 'ollama':
-        # Stay well within the 4096-token context shown by `ollama ps`.
-        ignored = set()
-        for row in history[-6:]:
-            if (row['before']['url'] == observation['url'] and
-                row['result'] == 'executed' and
-                not any(row['observed_change'].values())):
-                prior = next((c for c in row['before']['controls']
-                              if c['id'] == row['decision'].get('target')), None)
-                if prior:
-                    ignored.add((prior['tag'], prior['name']))
-        observation = {**observation,
-            'visible_text': observation['visible_text'][:2500],
-            'controls': [{**c, 'name': c['name'][:100]}
-                         for c in observation['controls'][:50]
-                         if (c['tag'], c['name']) not in ignored]}
-        recent_history = compact_history(history)[-6:]
-        for item in recent_history:
-            item['before_text'] = item['before_text'][:300]
-            item['after_text'] = item['after_text'][:300]
-    else:
-        recent_history = compact_history(history)[-25:]
+    recent_history = compact_history(history)[-25:]
     return request_json(f"""
 You are the selected persona using a live website. If PERSONA contains a task,
 that task is the current objective and overrides any default persona goal.
@@ -223,8 +131,5 @@ Keep reason and area short. Return exactly one complete JSON object.
 
 
 def review_run(persona, history, verification=None):
-    if os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() == 'ollama':
-        from .local_persona import experience
-        return experience(persona, history, request_json, verification=verification)
     from .review_protocol import request_review
     return request_review(persona, history, request_json, verification)

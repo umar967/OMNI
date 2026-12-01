@@ -31,7 +31,10 @@ class WorkspaceTests(unittest.TestCase):
         self.temp.cleanup()
 
     def post(self,path,data):
-        return self.client.post(path,json=data,headers=HEADERS)
+        headers = dict(HEADERS)
+        if path == "/api/runs":
+            headers["X-OMNI-Gemini-Key"] = "fixture-workspace"
+        return self.client.post(path,json=data,headers=headers)
 
     def plan(self):
         return self.post('/api/plans',{'url':'http://127.0.0.1:5173/login?mode=signup','instructions':'Create an account','persona_id':'older_user','screenshot_id':'signup.png','mode':'UX'}).json()
@@ -135,8 +138,10 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_missing_key_and_model_failure_are_not_mocked(self):
         plan=self.plan()
-        with patch.dict(os.environ,{'GEMINI_API_KEY':''}):
-            self.assertEqual(self.post('/api/runs',{'plan_id':plan['id']}).status_code,503)
+        with patch.dict(os.environ,{'GEMINI_API_KEY':'server-key-must-not-be-used'}):
+            missing = self.client.post('/api/runs',json={'plan_id':plan['id']},headers=HEADERS)
+            self.assertEqual(missing.status_code,400)
+            self.assertIn('your Gemini API key',missing.text)
         with patch.dict(os.environ,{'GEMINI_API_KEY':'unit-test-placeholder'}),patch('Backend.app.server.EXECUTOR.submit'):
             run=self.post('/api/runs',{'plan_id':plan['id']}).json()
             with patch('Backend.app.server.evaluate_ux',side_effect=Exception('SDK failure')):

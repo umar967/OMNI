@@ -18,7 +18,7 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
-from Backend.agents.gemini_requests import run_key, ModelRequestError
+from Backend.agents.gemini_requests import run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -77,8 +77,7 @@ def screenshot_path(item_id):
 
 @app.get('/api/health')
 def health():
-    provider = os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower()
-    return {'status':'ok','workspace':str(Path(__file__).resolve().parents[2]),'gemini_configured':bool(os.getenv('GEMINI_API_KEY')), 'provider':provider, 'model':os.getenv('OLLAMA_MODEL','qwen3:4b') if provider == 'ollama' else os.getenv('GEMINI_MODEL','gemini-3.8-flash'), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
+    return {'status':'ok','workspace':str(Path(__file__).resolve().parents[2]),'gemini_configured':False, 'provider':'gemini', 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
 
 @app.get('/api/personas')
 def list_personas():
@@ -262,21 +261,16 @@ def evaluate_run(item_id,plan):
     try:
         if plan.get('method') == 'live':
             from .live import run_live
-            from Backend.agents.gemini_requests import status_callback
             progress(item_id,'Opening Chrome for the selected persona.',status='running',stage='preparing')
-            token = status_callback.set(lambda message: progress(item_id, message))
-            try:
-                run_live(item_id, plan, progress)
-            finally:
-                status_callback.reset(token)
+            run_live(item_id, plan, progress)
             return
         progress(item_id,'Preparing the selected screenshot and persona.',status='running',stage='preparing')
         path = screenshot_path(plan['screenshot_id'])
         selected = [c for c in plan['cases'] if c['selected']]
         task = plan['instructions']+'\n\nSelected screenshot review criteria:\n'+'\n'.join(c['title']+': '+c['expected'] for c in selected)
-        progress(item_id,'Sent screenshot to Gemini. Waiting for evidence-based findings.',stage='analyzing')
+        progress(item_id,'Preparing Gemini screenshot review.',stage='analyzing')
         result = evaluate_ux(agent_persona(plan['persona'], plan['instructions']),task,path)
-        result.update(id=item_id,run_id=item_id,created_at=db.now(),persona_id=plan['persona_id'],persona_snapshot=plan['persona'],task=plan['instructions'],url=plan['url'],mode='UX',project_id=plan['project_id'],screenshot_id=plan['screenshot_id'],cases=selected,model=os.getenv('GEMINI_MODEL','gemini-3.8-flash'),method='Gemini screenshot UX evaluation')
+        result.update(id=item_id,run_id=item_id,created_at=db.now(),persona_id=plan['persona_id'],persona_snapshot=plan['persona'],task=plan['instructions'],url=plan['url'],mode='UX',project_id=plan['project_id'],screenshot_id=plan['screenshot_id'],cases=selected,model=configured_model(),method='Gemini screenshot UX evaluation')
         contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
         attach_verification(result, contract, unverified('Screenshot review does not inspect a live endpoint.', unsupported=contract.endpoint is not None))
         result.update(execution_status='finished', review_status='completed')
@@ -285,16 +279,20 @@ def evaluate_run(item_id,plan):
     except Exception as error:
         # SDK errors may contain sensitive request context: never return their raw text.
         message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
-        if os.getenv('GEMINI_API_KEY'):
-            message = message.replace(os.environ['GEMINI_API_KEY'],'[redacted]')
+        if run_key.get():
+            message = message.replace(run_key.get(),'[redacted]')
         progress(item_id,message,status='failed',stage='failed',error=message)
 
-def evaluate_with_key(item_id,plan,key):
+def evaluate_with_key(item_id,plan,key,model):
+    model_token = run_model.set(model)
+    callback_token = status_callback.set(lambda message: progress(item_id, message))
     token = run_key.set(key)
     try:
         evaluate_run(item_id,plan)
     finally:
         run_key.reset(token)
+        run_model.reset(model_token)
+        status_callback.reset(callback_token)
 
 
 @app.post('/api/runs/{item_id}/stop')
@@ -319,21 +317,20 @@ def create_run(body:RunInput, request:Request):
         raise HTTPException(422, str(exc))
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
-    needs_gemini = plan.get('method') != 'live' or os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() != 'ollama'
-    provider = os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower()
-    if plan.get('method') == 'live' and provider not in ('ollama', 'gemini'):
-        raise HTTPException(400, 'Supported live providers are Gemini and Ollama.')
-    key = request.headers.get('x-omni-gemini-key') or None
-    if key and (not needs_gemini or len(key) > 512 or not key.isascii() or not re.fullmatch(r'[A-Za-z0-9_-]+',key)):
-        raise HTTPException(400, 'Invalid Gemini credential or provider selection.')
-    if needs_gemini and not key and not os.getenv('GEMINI_API_KEY'):
-        raise HTTPException(503,'Add GEMINI_API_KEY to Backend/.env and restart the backend. Your saved reports remain available.')
+    key = request.headers.get('x-omni-gemini-key')
+    if not key:
+        raise HTTPException(400, 'Enter your Gemini API key in Settings or on the review plan.')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,512}', key):
+        raise HTTPException(400, 'Invalid Gemini API key format. Paste the key without spaces.')
+    model = configured_model() if body.model is None else body.model
+    if not valid_model(model) or key == model:
+        raise HTTPException(400, 'Choose a valid Gemini model ID.')
     with db.LOCK:
         if any(r['status'] in ('queued','running') for r in db.records('runs')):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
-        item = {'id':db.identifier(),'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
+        item = {'id':db.identifier(),'provider':'gemini','model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
         db.write(db.safe_file('runs',item['id']),item)
-        EXECUTOR.submit(evaluate_with_key,item['id'],plan,key)
+        EXECUTOR.submit(evaluate_with_key,item['id'],plan,key,model)
     return item
 
 @app.get('/api/reports')

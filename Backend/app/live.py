@@ -7,7 +7,7 @@ from Backend.action_safety import install_navigation_guard
 from playwright.sync_api import sync_playwright
 from Backend.explore_website import observe, execute, release
 from Backend.agents.exploration_agent import explore_next, review_run, clean_review, apply_review
-from Backend.agents.gemini_requests import ModelRequestError
+from Backend.agents.gemini_requests import ModelRequestError, configured_model
 from . import storage as db
 from .visual_evidence import capture_step
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
@@ -34,8 +34,7 @@ def run_live(item_id, plan, progress):
     report = dict(persona=persona['name'], run_id=item_id, created_at=db.now(),
                   task=plan['instructions'], url=plan['url'], project_id=plan['project_id'],
                   persona_id=plan['persona_id'], findings=[], persona_feedback=None,
-                  provider=os.getenv('OMNI_MODEL_PROVIDER', 'gemini'),
-                  model=os.getenv('OLLAMA_MODEL', 'qwen3:4b') if os.getenv('OMNI_MODEL_PROVIDER', 'gemini').lower() == 'ollama' else os.getenv('GEMINI_MODEL', 'gemini-3.8-flash'),
+                  provider='gemini', model=configured_model(),
                   feedback_type='simulated_persona_experience', review_status='unavailable',
                   execution_status='partial',
                   run_status='running', actions_recorded=0,

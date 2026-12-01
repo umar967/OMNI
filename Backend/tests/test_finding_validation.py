@@ -297,7 +297,8 @@ class FindingValidationTests(unittest.TestCase):
                         'url':row['before']['url'], 'project_id':None,'persona_id':'visitor','max_actions':1}, Mock())
                 else:
                     stack.enter_context(patch('sys.argv', ['explore','--url',row['before']['url'], '--max-actions','1','--flows',str(root/'flows.json')]))
-                    cli.main()
+                    with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                        cli.main()
                 report = db.read(next((root/'results').glob('*/report.json')))
                 self.assertEqual(report['finding_validation_version'], '1.0')
                 self.assertEqual(report['task_outcome'], 'unknown')

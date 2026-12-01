@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for width in (1440,1024,768,390):
                 page.set_viewport_size(dict(width=width,height=900))
                 for route,selector in [('login','#account-password'),('signup','#account-confirm'),('dashboard','.perspective-hero'),('deck','#target'),
-                        ('personas','.personaCard'),('builder/new','#pname'),('settings','#provider'),
+                        ('personas','.personaCard'),('builder/new','#pname'),('settings','#ai-model'),
                         ('report/first_time_user_report','[data-form=engineer-feedback]')]:
                     page.goto(base+'/#'+route)
                     page.locator(selector).first.wait_for()
@@ -92,17 +92,6 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#target').input_value()==''
             assert page.locator('#persona').input_value()==''
             assert page.locator('#persona option:disabled,#max-actions').count()==0
-            page.goto(base+'/#settings')
-            page.locator('#provider').select_option('Gemini')
-            page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)
-            page.evaluate("navigator.clipboard.writeText('synthetic-preview')")
-            page.locator('#provider-key').press('Control+v')
-            assert page.locator('#provider-key').input_value()=='synthetic-preview'
-            page.locator('[aria-controls=provider-key]').click()
-            assert page.locator('#provider-key').get_attribute('type')=='text'
-            assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
-            page.get_by_role('button',name='Use for next Gemini run').click()
-            assert page.locator('#provider-key').input_value()==''
             page.goto(base+'/#signup')
             page.locator('#account-email').fill('engineer@example.invalid')
             page.locator('#account-email').press('Tab')
@@ -115,6 +104,17 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#account-password').get_attribute('type')=='text'
             page.locator('[data-form=account] button.primary').click()
             assert 'unavailable' in page.locator('#account-status').inner_text()
+            page.goto(base+'/#settings')
+            page.locator('#ai-model').fill('gemini-2.5-flash')
+            page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)
+            page.evaluate("navigator.clipboard.writeText('synthetic-preview')")
+            page.locator('#provider-key').press('Control+v')
+            assert page.locator('#provider-key').input_value()=='synthetic-preview'
+            assert page.locator('#provider-key').get_attribute('type')=='password'
+            assert page.locator('[data-form=provider] input, [data-form=provider] select').count()==2
+            assert 'synthetic-preview' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
+            page.get_by_role('button',name='Save configuration').click()
+            assert page.locator('#provider-key').input_value()==''
             page.goto(base+'/#personas')
             names = page.locator('.personaCard h2')
             names.first.wait_for()

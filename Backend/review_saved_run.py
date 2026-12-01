@@ -13,14 +13,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True, type=Path,
                         help='Path to an exploration_* results folder')
-    parser.add_argument('--provider', choices=['gemini', 'ollama'], default='ollama')
-    parser.add_argument('--model', help='Model name (default qwen3:4b for Ollama)')
+    parser.add_argument('--provider', choices=['gemini'], default='gemini')
+    parser.add_argument('--model', help='Gemini model ID')
     args = parser.parse_args()
     if not args.run.is_dir():
         parser.error('Run folder does not exist')
-    os.environ['OMNI_MODEL_PROVIDER'] = args.provider
     if args.model:
-        os.environ['OLLAMA_MODEL' if args.provider == 'ollama' else 'GEMINI_MODEL'] = args.model
+        os.environ['GEMINI_MODEL'] = args.model
     persona = json.loads((args.run / 'persona.json').read_text(encoding='utf-8'))
     history = json.loads((args.run / 'history.json').read_text(encoding='utf-8'))
     if not history:

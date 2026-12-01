@@ -1,13 +1,9 @@
-import io
-import json
 import os
 import unittest
 from unittest.mock import patch
-from Backend.agents.exploration_agent import request_ollama
-from Backend.agents.gemini_requests import ModelRequestError
 
 
-class OllamaRequestTests(unittest.TestCase):
+class CompactPromptTests(unittest.TestCase):
     def test_local_action_prompt_is_small_and_keeps_observed_ids(self):
         from Backend.agents.local_persona import next_action
         from unittest.mock import Mock
@@ -44,22 +40,11 @@ class OllamaRequestTests(unittest.TestCase):
         next_action({'name':'Visitor'},state,history,request)
         self.assertEqual(request.call_args.args[1]['properties']['target']['enum'], [-1])
 
-    def test_structured_response_and_non_thinking_payload(self):
-        response = io.BytesIO(json.dumps({'response':'{"action":"stop"}'}).encode())
-        with patch.dict(os.environ, {'OLLAMA_MAX_ATTEMPTS':'1', 'OLLAMA_TIMEOUT_SECONDS':'120'}), \
-             patch('Backend.agents.exploration_agent.url_request.urlopen', return_value=response) as call:
-            result = request_ollama('Choose action', {'type':'OBJECT', 'properties':{'action':{'type':'STRING'}}})
-        self.assertEqual(result, {'action':'stop'})
-        payload = json.loads(call.call_args.args[0].data)
-        self.assertFalse(payload['think'])
-        self.assertEqual(payload['format']['type'], 'object')
-        self.assertEqual(call.call_args.kwargs['timeout'], 120)
-
-    def test_timeout_does_not_retry_forever(self):
-        with patch.dict(os.environ, {'OLLAMA_MAX_ATTEMPTS':'1'}), \
-             patch('Backend.agents.exploration_agent.url_request.urlopen', side_effect=TimeoutError) as call, \
-             patch('Backend.agents.exploration_agent.time.sleep') as sleep:
-            with self.assertRaisesRegex(ModelRequestError, 'did not respond'):
-                request_ollama('Choose action', {})
-        self.assertEqual(call.call_count, 1)
-        sleep.assert_not_called()
+    def test_legacy_provider_setting_cannot_select_network_transport(self):
+        from Backend.agents.exploration_agent import request_json
+        with patch.dict(os.environ, {'OMNI_MODEL_PROVIDER':'ollama'}), patch(
+            'Backend.agents.exploration_agent.generate_json', return_value={'action':'stop'}
+        ) as gemini, patch('urllib.request.urlopen') as local:
+            self.assertEqual(request_json('prompt', {}), {'action':'stop'})
+            gemini.assert_called_once()
+            local.assert_not_called()

@@ -43,7 +43,14 @@ async function loadList(key) {
   return entry.pending;
 }
 let nextGeminiKey = "";
-window.addEventListener("pagehide", () => { nextGeminiKey = ""; });
+window.addEventListener("pagehide", () => {
+  nextGeminiKey = "";
+  for (const field of document.querySelectorAll("#provider-key, #run-key")) {
+    field.value = "";
+    field.type = "password";
+  }
+  if ($("#run-key")) $("#run-key").required = true;
+});
 function draw({ preserveScroll = true } = {}) {
   const restoreScroll = preserveScroll ? captureScroll($("#app")) : null;
   document.body.classList.toggle("dark", state.preferences.theme === "dark");
@@ -85,6 +92,7 @@ async function route() {
   let rev = ++revision;
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
+  if (["login","signup","forgot","verify"].includes(page)) nextGeminiKey = "";
   try {
     const loading = setTimeout(() => {
       if (rev !== revision) return;
@@ -350,11 +358,17 @@ document.addEventListener("submit", (event) => {
         $("#account-status").textContent = "Account service unavailable. Open the local workspace to continue.";
         break;
       case "provider":
-        if ($("#provider").value !== "Gemini") break;
-        nextGeminiKey = $("#provider-key").value.trim();
-        if (!nextGeminiKey) throw new Error("Enter a Gemini API key.");
-        resetKeyField();
-        $("#provider-note").textContent = "Key ready for one Gemini run in this tab.";
+        const model = $("#ai-model").value.trim();
+        const supplied = $("#provider-key").value.trim();
+        if (!/^gemini-[a-z0-9][a-z0-9.-]{0,78}$/.test(model) || model === supplied)
+          throw new Error("Enter a Gemini model ID in AI Model.");
+        if (supplied && !/^[A-Za-z0-9_-]{1,512}$/.test(supplied))
+          throw new Error("Paste the Gemini API key without spaces.");
+        state.preferences.model = model;
+        persist();
+        if (supplied) nextGeminiKey = supplied;
+        $("#provider-key").value = "";
+        $("#provider-note").textContent = nextGeminiKey ? "Model saved. Key ready for one Gemini run." : "Model saved. Enter your key before starting the evaluation.";
         break;
       case "deck":
         captureDraft();
@@ -380,16 +394,17 @@ document.addEventListener("submit", (event) => {
         await savePlan();
         const field = $("#run-key");
         const key = field ? field.value.trim() || nextGeminiKey : undefined;
+        if (!key) throw new Error("Enter your Gemini API key before starting.");
         if (field) {
           nextGeminiKey = "";
           field.value = "";
-          field.required = !state.health.gemini_configured;
-          $("#run-key-help").textContent = "Leave empty to use a configured backend key.";
+          field.required = true;
+          $("#run-key-help").textContent = "Enter your Gemini API key for this evaluation.";
         }
         state.run = await api("/runs", {
           method: "POST",
           geminiKey: key,
-          body: { plan_id: state.plan.id },
+          body: { plan_id: state.plan.id, model: state.preferences.model || state.health.model },
         });
         navigate(`execution/${state.run.id}`);
         break;
@@ -434,23 +449,7 @@ document.addEventListener("submit", (event) => {
     }
   });
 });
-function resetKeyField() {
-  const input = $("#provider-key");
-  input.value = "";
-  input.type = "password";
-  const toggle = $('[aria-controls="provider-key"]');
-  toggle.textContent = "Show key";
-  toggle.setAttribute("aria-pressed", "false");
-}
 document.addEventListener("change", (event) => {
-  if (event.target.id === "provider") {
-    const local = event.target.value === "Ollama";
-    nextGeminiKey = "";
-    resetKeyField();
-    $("#key-fields").hidden = local;
-    $("#provider-key").required = !local;
-    $("#provider-note").textContent = local ? "Ollama runs locally without a key. The workspace determines the live provider." : "The key stays in this tab until the next Gemini run or reload.";
-  }
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
     captureDraft();
     draw();

@@ -39,6 +39,35 @@ class GeminiRequestTests(unittest.TestCase):
         self.assertEqual(options.retry_options.attempts, 1)
         self.sleep.assert_not_called()
 
+    def test_invalid_key_error_omits_sdk_details_and_does_not_retry(self):
+        secret = 'private-fixture-token'
+        self.client.models.generate_content.side_effect = APIError(400, 'API_KEY_INVALID ' + secret)
+        with patch('builtins.print') as log, self.assertRaisesRegex(GeminiRequestError, 'Check the API key') as error:
+            generate_json('test')
+        self.assertNotIn(secret, str(error.exception))
+        self.assertNotIn(secret, str(log.call_args_list))
+        self.assertEqual(self.client.models.generate_content.call_count, 1)
+
+    def test_cli_stops_before_browser_when_key_missing(self):
+        from Backend import explore_website as cli
+        with patch.dict(os.environ, {'GEMINI_API_KEY':''}), patch.object(cli, 'load_dotenv'), \
+             patch('sys.argv', ['explore']), patch.object(cli, 'sync_playwright') as browser:
+            with self.assertRaises(SystemExit):
+                cli.main()
+            browser.assert_not_called()
+
+    def test_worker_releases_key_and_model_after_failure(self):
+        from Backend.app.server import evaluate_with_key
+        from Backend.agents.gemini_requests import run_key, run_model
+        def fail(*_):
+            self.assertEqual(run_key.get(), 'fixture-token')
+            self.assertEqual(run_model.get(), 'gemini-fixture')
+            raise RuntimeError('interrupted')
+        with patch('Backend.app.server.evaluate_run', side_effect=fail), self.assertRaises(RuntimeError):
+            evaluate_with_key('id', {}, 'fixture-token', 'gemini-fixture')
+        self.assertIsNone(run_key.get())
+        self.assertIsNone(run_model.get())
+
     def test_transient_failure_retries_once_and_recovers(self):
         self.client.models.generate_content.side_effect = [APIError(503), SimpleNamespace(text='{}')]
         self.assertEqual(generate_json('prompt'), {})

@@ -1,4 +1,4 @@
-"""One finding proposal protocol for Gemini and Ollama; validation is separate."""
+"""Finding proposal protocol shared by decision and review callers."""
 import json
 from Backend.finding_validation import observations, proposal_schema
 

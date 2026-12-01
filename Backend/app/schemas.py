@@ -90,6 +90,7 @@ class FeedbackInput(BaseModel):
 
 class RunInput(BaseModel):
     plan_id: str
+    model: str | None = None
 
 class ScreenshotInput(BaseModel):
     name: str = Field(default='Screenshot', max_length=100)

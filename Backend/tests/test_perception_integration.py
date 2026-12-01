@@ -191,7 +191,8 @@ class RunnerPerceptionTests(unittest.TestCase):
                     else:
                         stack.enter_context(patch('sys.argv', ['explore','--url',raw['url'],'--max-actions','2',
                             '--persona',str(root/'custom.json'),'--flows',str(root/'flows.json')]))
-                        cli.main()
+                        with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                            cli.main()
                     directory = next((root/'results').glob('exploration_*'))
                     rows = db.read(directory/'history.json')
                     report = db.read(directory/'report.json')

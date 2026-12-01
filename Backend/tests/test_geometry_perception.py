@@ -365,7 +365,8 @@ class ScanningContractTests(unittest.TestCase):
                 else:
                     stack.enter_context(patch('sys.argv',['explore','--url','http://example.invalid/test','--max-actions','2',
                         '--flows',str(root/'flow_catalog.json')]))
-                    cli.main()
+                    with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                        cli.main()
                 self.assertEqual(len(choose.call_args_list[0].args[1]['controls']),16)
                 self.assertEqual(len(choose.call_args_list[1].args[1]['controls']),32)
                 executor.assert_not_called()

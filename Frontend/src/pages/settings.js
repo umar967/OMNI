@@ -1,16 +1,14 @@
 import { state } from "../state.js";
 import { esc, btn, link, heading, landscape } from "../components/ui.js";
 export function settings() {
- const provider = state.health.provider === "ollama" ? "Ollama" : "Gemini";
  return heading("Workspace settings","Manage your local profile, appearance and evaluation preferences.") + `
  <div class="settings-grid"><form class="panel" data-form="settings"><h2>Profile &amp; account</h2><label for="displayname">Display name</label><input id="displayname" name="name" required maxlength="80" value="${esc(state.preferences.name)}"><div class="foot">${link("Password management","forgot")}<button class="primary">Save profile</button></div></form>
  <section class="panel"><h2>Appearance</h2><p class="muted spacer">Current theme · <span id="current-theme">${esc(state.preferences.theme)}</span></p>${btn("Switch theme","theme","ghost spacer")}<h3 class="spacer">Workspace preferences</h3>${btn(state.preferences.collapsed?"Expand navigation":"Compact navigation","collapse","ghost")} ${link("Return to welcome","login")}</section>
- <form class="panel" data-form="provider"><h2>AI provider</h2>
- <label for="provider">Provider</label><select id="provider">${["Gemini","Ollama"].map(v=>`<option ${v===provider?"selected":""}>${v}</option>`).join("")}</select>
- <div id="key-fields" ${provider==="Ollama"?"hidden":""}><label for="provider-key">Gemini API key</label>
- <input id="provider-key" type="password" autocomplete="off" spellcheck="false" ${provider==="Gemini"?"required":""}>
- ${visibility("provider-key","key")} <button class="primary spacer">Use for next Gemini run</button></div>
- <p id="provider-note" role="status" class="muted spacer">${provider==="Ollama"?"Ollama runs locally without a key.":"The key stays in this tab until the next Gemini run or reload."}</p></form>
+ <form class="panel" data-form="provider"><h2>Gemini AI</h2>
+ <label for="ai-model">AI Model</label><input id="ai-model" required pattern="gemini-[a-z0-9][a-z0-9.\\-]{0,78}" maxlength="85" spellcheck="false" value="${esc(state.preferences.model || state.health.model)}">
+ <label for="provider-key">API Key</label><input id="provider-key" type="password" autocomplete="off" spellcheck="false">
+ <button class="primary spacer">Save configuration</button>
+ <p id="provider-note" role="status" class="muted spacer">Your model is saved on this device. A key entered here is held for one evaluation in this tab.</p></form>
  <section class="panel"><h2>Privacy &amp; security</h2><p class="spacer">Reports and evidence stay in your local workspace. During evaluations, selected observations are sent to your configured provider.</p><p class="muted spacer">Use authorized staging sites with synthetic data.</p><h3 class="spacer">Local access</h3><p>Account sign-out is unavailable in this local workspace.</p>${link("View sign-in screen","login","ghost spacer")}</section></div>`;
 }
 function visibility(id, label) {

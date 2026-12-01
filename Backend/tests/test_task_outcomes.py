@@ -193,7 +193,8 @@ class OutcomeIntegrationTests(unittest.TestCase):
                  patch.dict('os.environ', {}), \
                  patch('sys.argv', ['explore', '--url', 'https://shop.test/cart', '--max-actions', '1',
                                     '--flows', str(root / 'flows.json'), '--task-contract', str(root / 'contract.json')]):
-                cli.main()
+                with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                    cli.main()
             result = json.loads(next((root / 'results').glob('*/report.json')).read_text())
             self.assertEqual(result['task_outcome'], 'verified_incomplete')
             self.assertEqual(result['execution_status'], 'finished')

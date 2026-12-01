@@ -43,7 +43,7 @@ class PilotTests(unittest.TestCase):
             stack.callback(target.server_close)
             stack.callback(target.shutdown)
             url=f'http://127.0.0.1:{target.server_port}/'
-            stack.enter_context(patch.dict(os.environ,dict(OMNI_PILOT_ORIGIN=url, OMNI_MODEL_PROVIDER='gemini',
+            stack.enter_context(patch.dict(os.environ,dict(OMNI_PILOT_ORIGIN=url, OMNI_MODEL_PROVIDER='ollama',
                                                          OMNI_PERSONA_POLICY='neutral_passthrough', GEMINI_API_KEY='')))
             factory=stack.enter_context(patch('Backend.agents.gemini_requests.genai.Client'))
             responses=[dict(action='click',target=0,value='',reason='Open details',area='Details'),
@@ -77,6 +77,10 @@ class PilotTests(unittest.TestCase):
                         leaked.append('response')
             page.on('response',inspect_response)
             page.set_default_timeout(12000)
+            page.goto(f'http://127.0.0.1:{port}/#settings')
+            page.locator('#ai-model').fill('gemini-fixture-model')
+            page.locator('#provider-key').fill(key)
+            page.get_by_text('Save configuration').click()
             page.goto(f'http://127.0.0.1:{port}/#project-new')
             page.locator('#projname').fill('Pilot fixture')
             page.locator('#projurl').fill(url)
@@ -85,7 +89,7 @@ class PilotTests(unittest.TestCase):
             page.locator('#instructions').fill('Open the product details')
             page.locator('#persona').select_option('first_time_user')
             page.get_by_text('Prepare review plan →').click()
-            page.locator('#run-key').fill(key)
+            self.assertEqual(page.locator('#run-key').input_value(),'')
             page.locator('#planform input[required][type=checkbox]').check()
             page.get_by_text('Start evaluation →').click()
             page.get_by_text('View report →',exact=True).click(timeout=35000)
@@ -97,12 +101,15 @@ class PilotTests(unittest.TestCase):
             page.reload()
             page.get_by_text('missed · Report Fixture feedback').wait_for()
             self.assertFalse(leaked)
-            self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)'))
+            self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
             self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*3, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])
             run,=db.records('runs')
+            calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
+            self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 3)
             self.assertEqual(run['status'],'completed')
             report=db.read(root/'results'/run['report_id']/'report.json')
             self.assertEqual(report['task_outcome'],'unknown')
+            self.assertEqual((report['provider'],report['model']), ('gemini','gemini-fixture-model'))
             row=db.report_evidence(run['report_id'])[0]
             self.assertEqual(row['result'],'executed')
             self.assertEqual(set(row['screenshots']),{'before','after'})

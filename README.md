@@ -2,7 +2,7 @@
 
 For a controlled engineering pilot, start with the [local setup, readiness audit and first-session guide](PILOT_READINESS.md).
 
-OMNI is an AI-powered UX testing prototype. It evaluates screenshots using Gemini and explores live websites with a first-time-user persona using Playwright and either Gemini or a local Ollama model.
+OMNI is an AI-powered UX testing prototype. It evaluates screenshots using Gemini and explores live websites with a first-time-user persona using Playwright and Gemini BYOK.
 
 ## Features
 
@@ -65,13 +65,9 @@ OMNI/
    python -m pip install -r requirements.txt
    ```
 
-4. Copy `Backend/.env.example` to `Backend/.env` and add your Gemini API key:
-
-   ```env
-   GEMINI_API_KEY=your_api_key_here
-   ```
-
-   The `Backend/.env` file is ignored by Git and should never be committed.
+4. For dashboard use, save your Gemini model in Settings and supply your API key
+   for the evaluation. For CLI use, supply your own `GEMINI_API_KEY` via the
+   local process environment. `Backend/.env.example` documents optional settings.
 
 ## Usage
 
@@ -150,29 +146,11 @@ actions are supported. Account submissions, payments and external navigation
 remain outside the current runner's scope. Select enough interactions for the
 route; the limit is not a guarantee of task completion.
 
-To avoid cloud API quotas, install [Ollama](https://ollama.com/download/windows)
-on Windows, download a local model once, and run:
-
-```powershell
-ollama pull qwen3:4b
-python -m Backend.explore_website --provider ollama --model qwen3:4b --max-actions 40
-```
-
-The Ollama option uses only its local endpoint at `127.0.0.1:11434` for model
-decisions and review, so it requires no Gemini API key or per-request cloud
-quota. It does require enough local memory and may be slower or less reliable
-than a cloud model. Review actions and findings against the saved history.
-To use it from Testing Deck, set `OMNI_MODEL_PROVIDER=ollama` and
-`OLLAMA_MODEL=qwen3:4b` in `Backend/.env`, then restart the backend. Ollama
-must be running with that model installed. Live sessions do not require a Gemini
-key in this mode; screenshot reviews still use Gemini. Local requests default to
-one attempt with a 120-second timeout (`OLLAMA_MAX_ATTEMPTS` and
-`OLLAMA_TIMEOUT_SECONDS`), and request progress appears in the session log.
-If only the final review times out, retry it without replaying the browser:
-
-```powershell
-python -m Backend.review_saved_run --provider ollama --run Backend/results/exploration_<timestamp>
-```
+For dashboard evaluations, open Settings, enter a Gemini model ID enabled for your key,
+and save the configuration. Enter your key there for one run or on the review plan.
+CLI evaluations use your local process environment (`GEMINI_API_KEY` and optionally
+`GEMINI_MODEL`). To repeat a completed run's review without replaying actions,
+run `python -m Backend.review_saved_run --run Backend/results/exploration_<timestamp>`.
 
 Every run creates a separate `Backend/results/exploration_<timestamp>/` folder containing
 `persona.json`, `history.json` (before/after observations, decisions, execution
@@ -221,7 +199,7 @@ All Python features, configuration, tests, and saved data live under `Backend/`.
 
 Reports Library includes both screenshot evaluations and Backend/results/exploration_*/report.json. Exploration reports show recorded persona feedback, candidate observations, flow coverage and sanitized before/after history. Failed or incomplete reviews are labeled accordingly. Browser cookies, browser_state.json and entered field values are not served to the frontend.
 
-`Backend/.env` is the single local environment file and is loaded without exposing its key to the frontend. A configured key does not establish that the model is currently available or its quota is sufficient. Testing Deck defaults to **Live persona session**: enter the target URL and task, select a persona and interaction limit, review the criteria, then start. Chrome opens a fresh session, the persona chooses real actions from the live DOM, and Reports Library shows first-person experience feedback with recorded evidence. Screenshot review remains available as a separate method. Google Chrome must be installed. Sessions cannot currently be paused. Account submissions, password entry, payments and external navigation remain blocked, so a signup task can inspect and interact with safe form fields but cannot complete account creation. Feedback is a simulated persona perspective, not a human participant's testimony.
+`Backend/.env` is the single local environment file and is loaded without exposing its key to the frontend. Dashboard runs require an engineer-supplied key even when a CLI key exists. A configured key does not establish that the model is currently available or its quota is sufficient. Testing Deck defaults to **Live persona session**: enter the target URL and task, select a persona and interaction limit, review the criteria, then start. Chrome opens a fresh session, the persona chooses real actions from the live DOM, and Reports Library shows first-person experience feedback with recorded evidence. Screenshot review remains available as a separate method. Google Chrome must be installed. Sessions cannot currently be paused. Account submissions, password entry, payments and external navigation remain blocked, so a signup task can inspect and interact with safe form fields but cannot complete account creation. Feedback is a simulated persona perspective, not a human participant's testimony.
 
 Run all Python tests from the repository root with `.venv/Scripts/python.exe -m unittest discover -s Backend/tests -t . -v`. The API uses `Backend.app.server:app`; `start.ps1` sets the correct working directory.
 

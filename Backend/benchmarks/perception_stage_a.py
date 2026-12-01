@@ -1,8 +1,4 @@
-"""Small matched Stage A comparison: real Chrome + installed local Ollama only.
-
-Not a human calibration or pilot-readiness benchmark. No model downloads, paid
-API calls, or review-model calls. All tested pages are fulfilled from local HTML.
-"""
+"""Matched Stage A Chrome fixture. Gemini calls require explicit opt-in and may incur charges."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -13,8 +9,8 @@ import time
 from playwright.sync_api import sync_playwright
 from Backend.action_journal import ActionJournal, atomic_json
 from Backend.action_safety import install_navigation_guard
-from Backend.agents.local_persona import next_action
-from Backend.agents.exploration_agent import request_ollama
+from Backend.agents.gemini_requests import configured_model, configured_key
+from Backend.agents.exploration_agent import explore_next
 from Backend.app.visual_evidence import capture_step
 from Backend.explore_website import observe, execute, release
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
@@ -35,18 +31,21 @@ def fixture_html(peripheral=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--model', default='qwen3:4b')
+    parser.add_argument('--model', default=configured_model())
     parser.add_argument('--max-actions', type=int, default=2, choices=range(1,4))
     parser.add_argument('--timeout-seconds', type=int, default=60)
+    parser.add_argument('--allow-gemini-requests', action='store_true')
     args = parser.parse_args()
-    os.environ.update(OLLAMA_MODEL=args.model, OLLAMA_TIMEOUT_SECONDS=str(args.timeout_seconds), OLLAMA_MAX_ATTEMPTS='1')
+    if not args.allow_gemini_requests or not configured_key():
+        parser.error('Set GEMINI_API_KEY and pass --allow-gemini-requests to run this model benchmark.')
+    os.environ.update(GEMINI_MODEL=args.model, GEMINI_ACTION_TIMEOUT_SECONDS=str(args.timeout_seconds), GEMINI_MAX_ATTEMPTS='1')
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     root = ROOT/'results'/('exploration_stage_a_' + stamp)
     root.mkdir(parents=True)
     contract = TaskContract(description='Open the product listing and observe products.', endpoint={
         'strategy':'product_listing', 'expected_url':URL, 'container_selector':'#products',
         'ready_selector':'#ready', 'item_selector':'.product', 'name_selector':'.name', 'complete_collection':True})
-    summary = {'at':datetime.now(timezone.utc).isoformat(), 'provider':'local_ollama', 'model':args.model,
+    summary = {'at':datetime.now(timezone.utc).isoformat(), 'provider':'gemini', 'model':args.model,
                'human_calibrated':False, 'max_actions':args.max_actions, 'timeout_seconds':args.timeout_seconds,
                'limitations':['One run per scenario/mode; stochastic decisions and cold/warm inference times are not controlled.',
                    'Local synthetic UI, shared runner infrastructure; no dashboard UI automation or model review benchmark.',
@@ -84,7 +83,7 @@ def main():
                                     metrics.update(target_retained=0 in perceived.allowed_targets, **perceived.diagnostics)
                                 started = time.perf_counter()
                                 try:
-                                    decision = session.decide(lambda persona, view, history: next_action(persona, view, history, request_ollama),
+                                    decision = session.decide(explore_next,
                                                               agent_persona(runtime), perceived, journal.history)
                                 finally:
                                     metrics['model_seconds'].append(round(time.perf_counter()-started, 3))

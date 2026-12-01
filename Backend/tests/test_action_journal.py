@@ -296,7 +296,8 @@ class JournalTests(unittest.TestCase):
         with patch.object(cli, 'ROOT', root), patch.object(cli, 'sync_playwright') as browser, \
              patch('sys.argv', ['explore','--resume',str(folder),'--max-actions','2']):
             with self.assertRaises(SystemExit):
-                cli.main()
+                with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                    cli.main()
             browser.assert_not_called()
         self.assertEqual({p.name:p.read_bytes() for p in folder.glob('*.json')}, originals)
 
@@ -337,7 +338,8 @@ class RunnerJournalTests(unittest.TestCase):
                     'url':state['url'], 'project_id':None, 'persona_id':'visitor', 'max_actions':2}, Mock())
             else:
                 stack.enter_context(patch('sys.argv', ['explore','--url',state['url'],'--max-actions','2','--flows',str(root/'flows.json')]))
-                cli.main()
+                with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
+                    cli.main()
             directory = next((root/'results').glob('exploration_*'))
             report = db.read(directory/'report.json')
             history = db.read(directory/'history.json')

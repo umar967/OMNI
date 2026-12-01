@@ -10,7 +10,6 @@ Use a workstation with Python 3.11+, Google Chrome and a graphical desktop. From
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:OMNI_PILOT_ORIGIN = Read-Host 'Exact staging origin (scheme, host, and optional port)'
-$env:OMNI_MODEL_PROVIDER = 'gemini'
 $env:GEMINI_MODEL = Read-Host 'Gemini model ID enabled for your API key'
 .\start.ps1
 ~~~
@@ -20,9 +19,7 @@ http://127.0.0.1:5173 for a synthetic app already running on that port. Open
 http://127.0.0.1:8000. FastAPI serves the frontend directly; there is no separate
 frontend build or service. The server binds loopback. Set the staging origin before
 startup; an unset origin preserves the existing general local workflow. Each engineer
-runs their own backend. For local Ollama live execution set OMNI_MODEL_PROVIDER to
-ollama and OLLAMA_MODEL to an installed model and start Ollama on loopback port
-11434. Screenshot-only evaluations use Gemini.
+runs their own backend. Choose the Gemini model in Settings and supply your own key for each evaluation.
 
 ## First engineer session
 
@@ -39,8 +36,7 @@ ollama and OLLAMA_MODEL to an installed model and start Ollama on loopback port
    supported contract the task outcome remains unknown even if Chrome clicks
    successfully or the model says it finished.
 4. Prepare the plan, review its cases, confirm staging authorization, enter your own
-   Gemini key in the password field and start. A backend environment key is an
-   optional fallback. Follow Chrome and the activity log. Stop session requests a
+   Gemini key in the password field and start. Settings can also hold a one-use key for this run. Follow Chrome and the activity log. Stop session requests a
    cooperative stop at an action boundary. Already dispatched actions can finish.
 5. Open the report. Compare the task outcome with the expected result. Check the
    observed event, reproduction steps and before/after evidence for each proposed
@@ -61,7 +57,7 @@ ollama and OLLAMA_MODEL to an installed model and start Ollama on loopback port
 | Custom persona builder | PARTIALLY WORKING | Basic profile/criteria form and canonical validation API; full schema-driven editor absent |
 | Advanced execution capabilities | PARTIALLY WORKING | Desktop mouse/keyboard supported; unsupported profiles rejected; provisional artifacts inactive |
 | Per-run Gemini BYOK | WORKING | Password field, same-origin header to the local server, ContextVar in the single worker, SDK client construction and reset; console, JSON responses, browser storage and persisted workspace JSON checked with a sentinel |
-| Real provider operation | PARTIALLY WORKING | Gemini and local Ollama adapters and mocked responses, retries, quotas and timeouts tested. Live model access, cost, validity of model ID and account quota require an engineer's smoke run |
+| Real provider operation | PARTIALLY WORKING | Gemini adapter and mocked responses, retries, quotas and timeouts tested. Live model access, cost, validity of model ID and account quota require an engineer's smoke run |
 | Chrome execution and evidence | WORKING | Headed target browser, real click, changed visible text, before/after captures, durable action journal, stale-target and crash regressions |
 | Independent verification | PARTIALLY WORKING | Exact configured listing, search and cart conditions covered by verifier tests. Arbitrary objectives remain unknown |
 | Execution controls | WORKING | Action budget, stop request, queued cancellation, unsupported target restrictions and partial evidence; in-flight SDK calls wait for their timeout |
@@ -82,7 +78,7 @@ ollama and OLLAMA_MODEL to an installed model and start Ollama on loopback port
   arbitrary JavaScript may still cause side effects.
 - Credentials entered for one run stay in transient request/worker memory.
   Operator-provided environment credentials and Backend/.env remain available as
-  legacy local configuration. Backend/.env.example is the tracked template.
+  CLI-only key sources. Backend/.env.example is the tracked template.
   A pattern scan of reachable Git history found no common Gemini/OpenAI/AWS key
   or private-key-marker matches; that scan cannot certify the absence of all secrets.
   Avoid header logging, proxies, browser traces and network exports containing keys.
