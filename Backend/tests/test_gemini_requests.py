@@ -96,6 +96,14 @@ class GeminiRequestTests(unittest.TestCase):
         self.assertEqual(self.client.models.generate_content.call_count, 2)
         self.sleep.assert_called_once_with(2)
 
+    def test_execution_rejects_unavailable_model_separately_from_authentication(self):
+        for code, message in [(404, 'Choose a model'), (401, 'access denied')]:
+            self.client.models.generate_content.side_effect = APIError(code, 'sensitive fixture')
+            with self.assertRaisesRegex(GeminiRequestError, message) as error:
+                generate_json('test', decision=True)
+            self.assertNotIn('sensitive fixture', str(error.exception))
+        self.sleep.assert_not_called()
+
     def test_long_or_unknown_quota_wait_stops_immediately(self):
         for message in ('retryDelay: 60s', ''):
             with self.subTest(message=message):

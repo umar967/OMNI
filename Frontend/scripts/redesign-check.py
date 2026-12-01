@@ -127,7 +127,15 @@ with tempfile.TemporaryDirectory() as tmp:
             page.goto(base+'/#settings')
             page.locator('#ai-model').fill('gemini-2.5-flash')
             page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)
-            page.context.route('**/api/gemini/verify', lambda route: route.fulfill(json={'verified':True}))
+            unexpected = []
+            def guard_credentials(route):
+                req = route.request
+                if req.method != 'POST' or not req.url.endswith('/api/runs'):
+                    if 'x-omni-gemini-key' in req.headers or req.url.endswith('/api/gemini/verify'):
+                        unexpected.append(req.method)
+                        return route.abort()
+                return route.fallback()
+            page.context.route('**/api/**', guard_credentials)
             for raw, message in [('', 'Enter your Gemini API key'), (' \t ', 'Enter your Gemini API key')]:
                 page.locator('#provider-key').fill(raw)
                 page.get_by_role('button',name='Save configuration').click()
@@ -199,6 +207,20 @@ with tempfile.TemporaryDirectory() as tmp:
             other.get_by_text('Configure Gemini in Settings').wait_for()
             other.close()
 
+            legacy = page.context.new_page()
+            legacy.route('**/api/health', lambda route: route.fulfill(json={'provider':'ollama','model':'qwen3:4b'}))
+            dispatched = []
+            legacy.on('request', lambda req: dispatched.append(True) if req.url.endswith('/api/runs') else None)
+            legacy.goto(plan_url)
+            legacy.get_by_text('Configure Gemini in Settings').click()
+            legacy.locator('#ai-model').fill('gemini-fixture')
+            legacy.locator('#provider-key').fill('synthetic-legacy')
+            legacy.get_by_text('Save and return to plan').click()
+            legacy.get_by_text('Start evaluation').click()
+            legacy.locator('#toast').filter(has_text='Restart OMNI').wait_for()
+            assert not dispatched
+            legacy.close()
+
             page.goto(base+'/#settings')
             page.clock.install()
             page.locator('#provider-key').fill('synthetic-expiring')
@@ -214,6 +236,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.reload()
             page.get_by_text('Configure Gemini in Settings').wait_for()
             assert 'synthetic-' not in page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
+            assert not unexpected, 'Credential configuration unexpectedly contacted the API'
             browser.close()
             print('Passed four viewport widths, eight routes, deck reset and credential controls.')
     finally:

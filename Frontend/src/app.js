@@ -418,16 +418,13 @@ document.addEventListener("submit", (event) => {
         const keyForSession = supplied || sessionCredentials()?.key;
         if (!keyForSession) throw new Error("Enter your Gemini API key to configure this session.");
         if (model === keyForSession) throw new Error("Enter a Gemini model ID in AI Model.");
-        const saveRevision = revision;
-        await api("/gemini/verify", {method:"POST", geminiKey:keyForSession, body:{model}});
-        if (revision !== saveRevision || !form.isConnected) return;
         clearTimeout(expiryTimer);
         credentials = {key: keyForSession, model, expiresAt: Date.now() + sessionLifetime};
         expiryTimer = setTimeout(clearCredentials, sessionLifetime);
         state.preferences.model = model;
         persist();
         $("#provider-key").value = "";
-        $("#provider-note").textContent = "Session configured for 30 minutes in this tab.";
+        $("#provider-note").textContent = "Configuration saved for 30 minutes in this tab. Gemini checks access when you start an evaluation.";
         $("#remove-key").disabled = false;
         if (itemId) navigate("plan/" + itemId);
         break;
@@ -452,6 +449,9 @@ document.addEventListener("submit", (event) => {
         break;
       }
       case "plan":
+        if (state.health?.provider !== "gemini") {
+          throw new Error("This backend does not support Gemini BYOK evaluations. Restart OMNI with start.ps1 from the current checkout, then reopen the review plan.");
+        }
         await savePlan();
         const active = sessionCredentials();
         if (!active) {
