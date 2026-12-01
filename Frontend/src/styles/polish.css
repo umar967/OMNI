@@ -183,3 +183,9 @@ form[data-form="engineer-feedback"] {margin-top:26px;padding-top:20px;border-top
   border:solid currentColor; border-width:0 2px 2px 0; transform:translateX(1px) rotate(135deg);
 }
 .rail-toggle[aria-expanded="false"]::before { transform:translateX(-1px) rotate(-45deg); }
+
+.header-path {display:flex;align-items:center;gap:.25rem;min-width:0}
+.history-arrow {padding:0;width:28px;height:28px;flex:none;line-height:1;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px}
+.history-arrow:disabled {opacity:.4}
+.header-path .crumb {margin-left:.35rem}
+.crumb a {color:inherit;text-decoration:underline;text-underline-offset:2px}

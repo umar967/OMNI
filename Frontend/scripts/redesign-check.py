@@ -30,6 +30,25 @@ with tempfile.TemporaryDirectory() as tmp:
             browser=pw.chromium.launch(channel='chrome')
             context=browser.new_context()
             page=context.new_page()
+            if '--timings' not in sys.argv:
+                page.goto(base+'/#builder/new')
+                back = page.get_by_role('button', name='Back', exact=True)
+                forward = page.get_by_role('button', name='Forward', exact=True)
+                page.locator('#pname').wait_for()
+                assert back.is_disabled() and forward.is_disabled()
+                page.locator('.crumb a[href="#personas"]').click()
+                page.locator('.personaCard').first.wait_for()
+                back.click()
+                page.locator('#pname').wait_for()
+                assert back.is_disabled() and forward.is_enabled()
+                page.locator('body').press('Alt+ArrowRight')
+                page.locator('.personaCard').first.wait_for()
+                assert forward.is_disabled()
+                page.go_back()
+                page.locator('#pname').wait_for()
+                page.locator('.crumb a[href="#dashboard"]').click()
+                page.locator('.perspective-hero').wait_for()
+                assert forward.is_disabled()
             if '--timings' in sys.argv:
                 page.add_init_script("""window.readyAt = selector => new Promise(resolve => {
                     const check = () => {

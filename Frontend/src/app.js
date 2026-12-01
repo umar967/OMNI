@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { state, persist } from "./state.js";
 import { toast, empty, link } from "./components/ui.js";
-import { layout, pageNames } from "./components/layout.js";
+import { layout, breadcrumb } from "./components/layout.js";
 import { dashboard } from "./pages/dashboard.js";
 import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
@@ -85,19 +85,50 @@ function draw({ preserveScroll = true } = {}) {
     const view = $("#page-view");
     if (view) {
       view.innerHTML = content;
-      $("#page-name").textContent = pageNames[page] || "Overview";
+      $(".crumb").innerHTML = breadcrumb(page);
       const section = {plan:"deck",execution:"deck",report:"reports",builder:"personas"}[page] || page;
       document.querySelectorAll(".sidebar [data-action=navigate]").forEach(button => {
         button.classList.toggle("active", button.dataset.id === section);
       });
     } else $("#app").innerHTML = layout(content, page);
   }
+  syncArrows();
   restoreScroll?.();
   if (!preserveScroll) {
     $(".content")?.classList.add("page-enter");
   }
 }
+let entry = history.state?.omniHistory || {group: crypto.randomUUID(), index: 0};
+history.replaceState({...history.state, omniHistory: entry}, "");
+function canMove(direction) {
+  const last = Number(sessionStorage.getItem("omni:history:" + entry.group));
+  return direction < 0 ? entry.index > 0 : entry.index < last;
+}
+function syncArrows() {
+  for (const button of document.querySelectorAll(".history-arrow"))
+    button.disabled = !canMove(Number(button.dataset.direction));
+}
+document.addEventListener("click", event => {
+  const button = event.target.closest(".history-arrow");
+  if (button && !button.disabled) history.go(Number(button.dataset.direction));
+});
+document.addEventListener("keydown", event => {
+  if (!event.altKey || event.ctrlKey || event.shiftKey || event.metaKey || event.defaultPrevented ||
+      event.target.isContentEditable || event.target.closest?.("input, textarea, select, [role=textbox]")) return;
+  const direction = {ArrowLeft:-1, ArrowRight:1}[event.key];
+  if (direction && $(".history-arrow")) {
+    event.preventDefault();
+    if (!event.repeat && canMove(direction)) history.go(direction);
+  }
+});
 async function route() {
+  if (history.state?.omniHistory) entry = history.state.omniHistory;
+  else {
+    entry = {group:entry.group, index:entry.index + 1};
+    history.replaceState({...history.state, omniHistory:entry}, "");
+    sessionStorage.setItem("omni:history:" + entry.group, String(entry.index));
+  }
+  syncArrows();
   clearTimeout(poll);
   let rev = ++revision;
   [page, itemId] = location.hash.slice(1).split("/");
@@ -154,6 +185,7 @@ async function route() {
       empty(error.message, link("Back to overview", "dashboard")),
       page,
     );
+    syncArrows();
   }
 }
 function captureDraft() {
