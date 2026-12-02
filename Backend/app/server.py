@@ -18,7 +18,7 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
-from Backend.agents.gemini_requests import verify_access, run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
+from Backend.agents.gemini_requests import GeminiTemporaryError, verify_access, run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -281,7 +281,7 @@ def evaluate_run(item_id,plan):
         message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
         if run_key.get():
             message = message.replace(run_key.get(),'[redacted]')
-        progress(item_id,message,status='failed',stage='failed',error=message)
+        progress(item_id,message,status='failed',stage='failed',retryable=isinstance(error,GeminiTemporaryError),error=message)
 
 def evaluate_with_key(item_id,plan,key,model):
     model_token = run_model.set(model)

@@ -112,7 +112,7 @@ A model failure skips the final review to avoid immediately hitting the same
 failure again. Use the saved-run reviewer later to review preserved interactions.
 Set `GEMINI_MODEL` to a model available to your key. Optional settings are
 `GEMINI_ACTION_TIMEOUT_SECONDS`, `GEMINI_REVIEW_TIMEOUT_SECONDS`, and
-`GEMINI_MAX_ATTEMPTS` (total attempts, default 2, capped at 3). The old
+`GEMINI_MAX_RETRIES` (retries after the first attempt, default and maximum 3; replaces GEMINI_MAX_ATTEMPTS). The old
 `GEMINI_REQUEST_SPACING_SECONDS` setting is no longer used. Testing Deck activity
 logs show Gemini attempts and retry waits. These are per-request HTTP timeouts,
 not a guaranteed deadline for the entire browser session.

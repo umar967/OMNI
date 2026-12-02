@@ -7,7 +7,7 @@ from Backend.action_safety import install_navigation_guard
 from playwright.sync_api import sync_playwright
 from Backend.explore_website import observe, execute, release
 from Backend.agents.exploration_agent import explore_next, review_run, clean_review, apply_review
-from Backend.agents.gemini_requests import ModelRequestError, configured_model
+from Backend.agents.gemini_requests import GeminiTemporaryError, ModelRequestError, configured_model
 from . import storage as db
 from .visual_evidence import capture_step
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
@@ -46,6 +46,7 @@ def run_live(item_id, plan, progress):
     db.write(folder / 'report.json', report)
     started = journal.started
     stop_reason = 'Action limit reached; remaining areas are untested.'
+    retryable = False
     model_failed = False
     def check_stop():
         run_path = db.safe_file('runs',item_id)
@@ -138,6 +139,7 @@ def run_live(item_id, plan, progress):
         report['run_status'] = 'failed'
         attach_verification(report, contract, unverified('Session cancelled before final endpoint inspection.'))
     except ModelRequestError as exc:
+        retryable = isinstance(exc, GeminiTemporaryError)
         stop_reason = str(exc)
         model_failed = True
         report['run_status'] = 'failed'
@@ -159,6 +161,7 @@ def run_live(item_id, plan, progress):
         try:
             apply_review(report, clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], folder))
         except ModelRequestError as exc:
+            retryable = isinstance(exc, GeminiTemporaryError)
             report['review_error'] = str(exc)
         except Exception:
             report['review_error'] = 'Experience review failed. Recorded interactions remain available.'
@@ -167,4 +170,4 @@ def run_live(item_id, plan, progress):
     progress(item_id, 'Persona session saved.' if complete else 'Partial session saved; inspect the report for limitations.',
              status='completed' if complete else 'failed', stage='completed' if complete else 'failed',
              report_id=folder.name,
-             error=None if complete else report.get('review_error', stop_reason))
+             retryable=retryable, error=None if complete else report.get('review_error', stop_reason))

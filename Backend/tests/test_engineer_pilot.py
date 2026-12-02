@@ -49,8 +49,11 @@ class PilotTests(unittest.TestCase):
             responses=[dict(action='click',target=0,value='',reason='Open details',area='Details'),
                        dict(action='stop',target=-1,value='',reason='Details visible',area='Details'),
                        dict(findings=[],persona_feedback={})]
-            factory.return_value.__enter__.return_value.models.generate_content.side_effect=[
-                SimpleNamespace(text=json.dumps(v)) for v in responses * 2]
+            replies = [SimpleNamespace(text=json.dumps(v)) for v in responses * 2]
+            unavailable = RuntimeError('temporary service failure')
+            unavailable.code = 503
+            replies.insert(1, unavailable)  # Fail the decision following an executed click.
+            factory.return_value.__enter__.return_value.models.generate_content.side_effect = replies
             sock=stack.enter_context(socket.socket())
             sock.bind(('127.0.0.1',0))
             port=sock.getsockname()[1]
@@ -118,7 +121,11 @@ class PilotTests(unittest.TestCase):
             self.assertTrue(all(r['status'] == 'completed' for r in runs))
             run = runs[-1]
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
-            self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 6)
+            self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 7)
+            for saved in runs:
+                rows = db.report_evidence(saved['report_id'])
+                clicks = [r for r in rows if r['action'] == 'click' and r['result'] == 'executed']
+                self.assertEqual(len(clicks), 1)
             self.assertEqual(run['status'],'completed')
             report=db.read(root/'results'/run['report_id']/'report.json')
             self.assertEqual(report['task_outcome'],'unknown')

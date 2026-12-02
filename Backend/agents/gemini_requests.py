@@ -1,9 +1,11 @@
 """One bounded retry policy shared by Gemini evaluations and browser decisions."""
 import json
 import os
+import random
 import re
 import time
 from contextvars import ContextVar
+from email.utils import parsedate_to_datetime
 
 import httpx
 from google import genai
@@ -67,6 +69,27 @@ def notify(message):
         print(message, flush=True)
 
 
+class GeminiTemporaryError(GeminiRequestError):
+    """A fresh evaluation may succeed after the provider recovers."""
+
+
+def retry_after(exc):
+    headers = getattr(getattr(exc, 'response', None), 'headers', {}) or {}
+    value = str(headers.get('retry-after') or headers.get('Retry-After') or '').strip()
+    if re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', value):
+        return float(value)
+    if value:
+        try:
+            return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError):
+            pass
+    if getattr(exc, 'code', None) == 429:
+        match = re.search(r'retry(?:Delay| in)\D*(\d+(?:\.\d+)?)\s*s', str(exc), re.I)
+        if match:
+            return float(match.group(1))
+    return None
+
+
 def generate_json(contents, schema=None, decision=False):
     key = configured_key()
     if not key:
@@ -74,7 +97,7 @@ def generate_json(contents, schema=None, decision=False):
     model = configured_model()
     setting = 'GEMINI_ACTION_TIMEOUT_SECONDS' if decision else 'GEMINI_REVIEW_TIMEOUT_SECONDS'
     timeout = max(1, min(120, float(os.getenv(setting, '30' if decision else '60'))))
-    attempts = max(1, min(3, int(os.getenv('GEMINI_MAX_ATTEMPTS', '2'))))
+    attempts = 1 + max(0, min(3, int(os.getenv('GEMINI_MAX_RETRIES', '3'))))
     options = types.HttpOptions(base_url='https://generativelanguage.googleapis.com', timeout=int(timeout * 1000),
                                 retry_options=types.HttpRetryOptions(attempts=1))
     try:
@@ -92,7 +115,7 @@ def generate_json(contents, schema=None, decision=False):
                 result = json.loads(response.text)
                 if not isinstance(result, dict):
                     raise ValueError('Expected a JSON object')
-                notify('Gemini request successful.')
+                notify(f'Gemini request {attempt + 1}/{attempts} successful.')
                 return result
             except Exception as exc:
                 code = getattr(exc, 'code', None)
@@ -102,6 +125,8 @@ def generate_json(contents, schema=None, decision=False):
                     cause = 'Could not connect reliably to Gemini (network or TLS connection error)'
                 else:
                     cause = f'Gemini returned HTTP {code}'
+                label = cause if code or isinstance(exc, (httpx.TransportError, TimeoutError)) else 'invalid response'
+                notify(f'Gemini request {attempt + 1}/{attempts} failed: {label}.')
                 transient = isinstance(exc, (httpx.TransportError, TimeoutError)) or code in (408, 429, 500, 502, 503, 504)
                 if code in (401, 403) or (code == 400 and ('API_KEY_INVALID' in str(exc) or 'API key' in str(exc))):
                     raise GeminiRequestError('Gemini request failed: access denied. Check the API key and its model permissions.') from None
@@ -109,17 +134,14 @@ def generate_json(contents, schema=None, decision=False):
                     raise GeminiRequestError('Gemini request failed. Choose a model available to your key in Settings.') from None
                 if not transient:
                     raise GeminiRequestError('Gemini rejected the request or returned invalid JSON. Check the model and API configuration.') from None
-                delay = 2.0 * (attempt + 1)
-                if code == 429:
-                    # Respect server retry hints, but never park a browser for minutes.
-                    response = getattr(exc, 'response', None)
-                    header = getattr(response, 'headers', {}).get('retry-after', '')
-                    match = re.search(r'retry(?:Delay| in)\D*(\d+(?:\.\d+)?)\s*s', str(exc), re.I)
-                    hint = float(header) if re.fullmatch(r'\d+(?:\.\d+)?', str(header)) else float(match.group(1)) if match else None
-                    if hint is None or hint > 10:
-                        raise GeminiRequestError('Gemini quota reached. Stopped without a long wait; recorded interactions are preserved. Check quota in AI Studio before retrying.') from None
-                    delay = max(delay, hint)
-                if attempt + 1 >= attempts:
-                    raise GeminiRequestError(f'{cause} after {attempts} attempts. Any recorded interactions are preserved. Check connectivity and model availability before retrying.') from None
-                notify(f'{cause}; retrying in {delay:g}s.')
+                hint = retry_after(exc)
+                if code == 429 and (hint is None or hint > 10 or attempt + 1 == attempts):
+                    raise GeminiTemporaryError('Gemini quota reached. Check quota and rate limits in AI Studio before retrying.') from None
+                if hint is not None and hint > 30:
+                    raise GeminiTemporaryError(f'{cause}. Gemini requested a wait of {hint:g}s. Retry after that interval.') from None
+                if attempt + 1 == attempts:
+                    raise GeminiTemporaryError(f'{cause} after {attempts} attempts. Recorded interactions are preserved. Retry when the service is available.') from None
+                base = 2 ** (attempt + 1)
+                delay = max(hint or 0, base + random.uniform(0, base / 2))
+                notify(f'Retrying the Gemini request in {delay:.2f}s.')
                 time.sleep(delay)

@@ -19,7 +19,7 @@ class GeminiRequestTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {'GEMINI_API_KEY':'test',
             'GEMINI_ACTION_TIMEOUT_SECONDS':'30', 'GEMINI_REVIEW_TIMEOUT_SECONDS':'60',
-            'GEMINI_MAX_ATTEMPTS':'2', 'GEMINI_REQUEST_SPACING_SECONDS':'15'})
+            'GEMINI_MAX_RETRIES':'1', 'GEMINI_REQUEST_SPACING_SECONDS':'15'})
         self.env.start()
         self.client_patch = patch('Backend.agents.gemini_requests.genai.Client')
         self.factory = self.client_patch.start()
@@ -86,15 +86,38 @@ class GeminiRequestTests(unittest.TestCase):
     def test_transient_failure_retries_once_and_recovers(self):
         self.client.models.generate_content.side_effect = [APIError(503), SimpleNamespace(text='{}')]
         self.assertEqual(generate_json('prompt'), {})
-        self.sleep.assert_called_once_with(2)
+        self.assertTrue(2 <= self.sleep.call_args.args[0] <= 3)
         self.assertEqual(self.factory.call_args.kwargs['http_options'].timeout, 60000)
+
+    def test_repeated_service_failure_logs_four_attempts_with_bounded_backoff(self):
+        from Backend.agents.gemini_requests import GeminiTemporaryError
+        for code in (500, 502, 503, 504):
+            self.client.models.generate_content.side_effect = APIError(code, 'private-value')
+            self.sleep.reset_mock()
+            with patch.dict(os.environ, {'GEMINI_MAX_RETRIES':'99','GEMINI_MAX_ATTEMPTS':'1'}), patch(
+                'Backend.agents.gemini_requests.notify') as log, self.assertRaisesRegex(GeminiTemporaryError, '4 attempts'):
+                generate_json('decision', decision=True)
+            delays = [call.args[0] for call in self.sleep.call_args_list]
+            self.assertEqual(len(delays), 3)
+            for base, delay in zip((2,4,8), delays):
+                self.assertTrue(base <= delay <= base * 1.5)
+            messages = [c.args[0] for c in log.call_args_list]
+            self.assertEqual(sum('failed:' in message for message in messages), 4)
+            self.assertNotIn('private-value', str(messages))
+
+    def test_service_retry_after_http_date(self):
+        self.client.models.generate_content.side_effect = [
+            APIError(503, headers={'Retry-After':'Thu, 01 Jan 1970 00:00:08 GMT'}), SimpleNamespace(text='{}')]
+        with patch('Backend.agents.gemini_requests.time.time', return_value=0):
+            generate_json('prompt')
+        self.sleep.assert_called_once_with(8)
 
     def test_timeout_stops_after_two_attempts(self):
         self.client.models.generate_content.side_effect = httpx.ReadTimeout('private request data')
         with self.assertRaisesRegex(GeminiRequestError, 'timed out.*after 2 attempts'):
             generate_json('prompt')
         self.assertEqual(self.client.models.generate_content.call_count, 2)
-        self.sleep.assert_called_once_with(2)
+        self.assertTrue(2 <= self.sleep.call_args.args[0] <= 3)
 
     def test_execution_rejects_unavailable_model_separately_from_authentication(self):
         for code, message in [(404, 'Choose a model'), (401, 'access denied')]:

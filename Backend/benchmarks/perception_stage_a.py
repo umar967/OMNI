@@ -38,7 +38,7 @@ def main():
     args = parser.parse_args()
     if not args.allow_gemini_requests or not configured_key():
         parser.error('Set GEMINI_API_KEY and pass --allow-gemini-requests to run this model benchmark.')
-    os.environ.update(GEMINI_MODEL=args.model, GEMINI_ACTION_TIMEOUT_SECONDS=str(args.timeout_seconds), GEMINI_MAX_ATTEMPTS='1')
+    os.environ.update(GEMINI_MODEL=args.model, GEMINI_ACTION_TIMEOUT_SECONDS=str(args.timeout_seconds), GEMINI_MAX_RETRIES='0')
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     root = ROOT/'results'/('exploration_stage_a_' + stamp)
     root.mkdir(parents=True)
