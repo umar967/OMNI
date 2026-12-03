@@ -1,7 +1,7 @@
 """Run the selected persona against a real page and retain its interaction journal."""
 import time
 import os
-from Backend.objectives import objective_report
+from Backend.objectives import objective_report, record_navigation
 from Backend.action_journal import ActionJournal
 from Backend.action_safety import install_navigation_guard
 
@@ -75,7 +75,7 @@ def run_live(item_id, plan, progress):
                 page = context.new_page()
                 context.on('page', lambda popup: popup.close())
                 page.on('dialog', lambda dialog: dialog.dismiss())
-                page.goto(plan['url'], wait_until='domcontentloaded')
+                record_navigation(page, plan['url'], report)
                 page.wait_for_timeout(1000)
                 for step in range(1, plan['max_actions'] + 1):
                     check_stop()

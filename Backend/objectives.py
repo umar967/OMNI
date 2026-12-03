@@ -4,6 +4,17 @@ import re
 from Backend.task_outcomes import TaskContract, evaluate_sample
 
 
+def record_navigation(page, url, report):
+    """Capture the main document outcome without persisting browser error text."""
+    try:
+        response = page.goto(url, wait_until='domcontentloaded')
+    except Exception:
+        report['initial_navigation'] = {'status': 'navigation_error'}
+        raise
+    if response is not None and type(response.status) is int:
+        report['initial_navigation'] = {'status': 'response', 'http_status': response.status}
+
+
 def stages(instruction):
     yield 'open', 'Open the starting website', None
     for clause in re.split(r'\s+(?:and then|then|and)\s+(?=(?:search|find|add|open|play|watch|inspect|verify|select)\b)|[.;]\s+(?=[A-Z])', instruction, flags=re.I):
@@ -11,6 +22,8 @@ def stages(instruction):
         search = re.fullmatch(r'(?:search for|find) (.+)', clause, re.I)
         cart = re.fullmatch(r'add (.+?) to (?:the |my )?cart', clause, re.I)
         video = re.fullmatch(r'(?:play|watch) (.+)', clause, re.I)
+        if re.fullmatch(r'open the (?:starting )?(?:website|site)', clause, re.I):
+            continue
         if search:
             yield 'search', clause, search[1]
         elif cart:
@@ -63,11 +76,25 @@ def objective_report(report, history):
             row = matches[-1]
             refs = [r['step'] for r in matches]
             actual = f"Recorded {row['decision']['action']} on {row['target_label']}. Endpoint confirmation is unavailable."
-            if row.get('action_status') == 'blocked' and row.get('dispatch_state') == 'not_dispatched':
+            if row.get('action_status') == 'executed':
+                actual = f"The browser executed {row['decision']['action']} on {row['target_label']}. The requested result was not independently confirmed."
+            elif row.get('action_status') == 'outcome_unknown':
+                actual = 'Dispatch began, but the journal has no acknowledgement. The resulting state is unknown.'
+            if (kind != 'cart' and row.get('action_status') == 'blocked'
+                    and row.get('dispatch_state') == 'not_dispatched'
+                    and not any(r.get('action_status') == 'executed' for r in matches)):
                 status, actual, certainty = 'Blocked', f"The latest matching action was withheld: {row.get('result')}.", 'Confirmed'
-        elif kind in ('add','search','video') and history and all(r.get('journal_version') == 1 and r.get('decision',{}).get('action') == 'stop' for r in history):
-            status, actual, certainty = 'Not attempted', 'The recorded session stopped before any browser interaction.', 'Confirmed'
-            refs = [history[-1]['step']]
+            elif row.get('action_status') == 'blocked':
+                actual = 'The latest related action was blocked. The objective itself has no independent confirmation.'
+        elif kind in ('add','search','video') and history:
+            actions = [r.get('decision', {}).get('action') for r in history]
+            complete_trace = all(r.get('journal_version') == 1 and r.get('step') == i
+                                 for i, r in enumerate(history, 1))
+            possible = {'add': {'click','press'}, 'search': {'fill','press','click'},
+                        'video': {'click','press','home','back'}}[kind]
+            if complete_trace and actions[-1] == 'stop' and not possible.intersection(actions):
+                status, actual, certainty = 'Not attempted', 'The journal ends with stop before a matching interaction was attempted.', 'Confirmed'
+                refs = [history[-1]['step']]
         strategy = endpoint.get('strategy')
         binding = {'video':('video_playback','expected_title'), 'search':('product_search','query_value'),
                    'cart':('cart_product','product_name')}.get(kind)
@@ -77,11 +104,32 @@ def objective_report(report, history):
                 sample = evidence['observed']
                 if outcome == 'verified_complete':
                     status, actual, certainty = 'Completed', 'The independent browser inspection matched the requested endpoint.', 'Confirmed'
+                    if kind == 'video':
+                        actual = f"The requested title matched and the player clock advanced from {sample['start']:.2f} to {sample['end']:.2f} seconds."
+                    elif kind == 'search':
+                        actual = 'The verifier observed the requested query and a matching product in the ready results.'
+                    elif kind == 'cart':
+                        actual = 'The complete cart inspection matched the requested product and quantity.'
                 elif outcome == 'verified_incomplete':
                     status, actual, certainty = 'Not completed', 'The final inspection contradicted the expected endpoint.', 'Confirmed'
-                if sample.get('status') in ('signin','consent','unavailable','media_error'):
+                if sample.get('status') in ('signin','consent') or (
+                        outcome == 'verified_incomplete' and sample.get('status') in ('unavailable','media_error')):
                     status = 'Blocked' if sample['status'] in ('signin','consent') else 'Not completed'
                     actual, certainty = 'Player inspection recorded ' + sample['status'] + '.', 'Confirmed'
+        if kind == 'compare':
+            actual = 'No verified comparison covers prices for the full set of relevant products.'
+        if kind == 'inspect':
+            actual = 'The evidence does not establish which relevant products the persona inspected.'
+        if kind == 'product':
+            actual = 'No independently matched product detail page establishes which version was opened.'
+        if kind == 'open' and status == 'Unable to verify':
+            actual = 'A content observation at the requested starting URL is missing. The cause is unknown.'
+        if kind == 'open':
+            navigation = report.get('initial_navigation') or {}
+            if navigation.get('status') == 'navigation_error':
+                status, actual, certainty = 'Unable to verify', 'Initial navigation raised a browser error before a document response was confirmed.', 'Confirmed'
+            elif navigation.get('http_status', 0) >= 400:
+                status, actual, certainty = 'Not completed', f"The starting document returned HTTP {navigation['http_status']}.", 'Confirmed'
         objectives.append(dict(expected=expected, status=status, actual=actual, reason_certainty=certainty, steps=refs))
     complete = all(item['status']=='Completed' for item in objectives)
     return dict(verdict='Task Completed' if complete else 'Task Not Completed', objectives=objectives,

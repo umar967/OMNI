@@ -116,3 +116,13 @@ html = report();
 assert.ok(html.includes('Review received · all claims rejected by evidence validation'));
 assert.ok(html.includes('The provider responded.'));
 console.log('Evidence-validation review disposition rendering passed.');
+
+state.report.objective_report = {
+  verdict: "Task Not Completed", explanation: "Confirmation missing.",
+  objectives: [{expected: "Search <catalog>", status: "Unable to verify", actual: "Search was filled.",
+    reason_certainty: "Unknown", steps: [2]}]
+};
+html = report();
+for (const text of ["Task Not Completed", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
+  assert.ok(html.includes(text));
+console.log("Objective verdict, uncertainty, evidence and escaping checks passed.");

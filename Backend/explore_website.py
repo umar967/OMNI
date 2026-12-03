@@ -8,7 +8,7 @@ import time
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
-from Backend.objectives import objective_report
+from Backend.objectives import objective_report, record_navigation
 from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
 from Backend.action_safety import snapshot, execute_validated, install_navigation_guard
@@ -269,7 +269,10 @@ def main():
         page.on('dialog', dismiss_dialog)
         try:
             resume_url = (history[-1].get('after') or history[-1]['before'])['url'] if args.resume else args.url
-            page.goto(resume_url, wait_until='domcontentloaded')
+            if args.resume:
+                page.goto(resume_url, wait_until='domcontentloaded')
+            else:
+                record_navigation(page, resume_url, initial_report)
             page.wait_for_timeout(1000)
             for step in range(len(history) + 1, args.max_actions + 1):
                 before, handles = observe(page)
@@ -348,7 +351,7 @@ def main():
                 pass
     report = {'persona': persona['name'], 'provider': 'gemini', 'model': model, 'stop_reason': stop_reason,
               'run_status': 'failed' if execution_status in ('failed', 'cancelled') or model_failed else 'finished',
-              'execution_status': execution_status, 'task': contract.description,
+              'execution_status': execution_status, 'task': contract.description, 'url': args.url,
               'actions_recorded': len(history), 'coverage': coverage(history, catalog),
               'events': events, 'findings': [], 'persona_feedback': None,
               'feedback_type': 'simulated_persona_experience',
@@ -358,6 +361,8 @@ def main():
                   'Viewport DOM only: no visual analysis, human behavior measurement, iframe or shadow-DOM traversal.',
                   'Account submissions, payments, external pages and popup flows are untested.',
                   'One-second observations can miss delayed responses; no-change is not proof of a defect.']}
+    if 'initial_navigation' in initial_report:
+        report['initial_navigation'] = initial_report['initial_navigation']
     if model_failed:
         report['review_disposition'] = failure_disposition
     report['perception_policy'] = perception.report(history)
