@@ -49,11 +49,28 @@ class Endpoint(BaseModel):
         return self
 
 
+class VideoEndpoint(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    strategy: Literal['video_playback']
+    expected_url: Text
+    player_selector: Text = 'video'
+    title_selector: Text
+    expected_title: Text
+    consent_selector: Text | None = None
+    signin_selector: Text | None = None
+    unavailable_selector: Text | None = None
+
+    @field_validator('expected_url')
+    @classmethod
+    def http_url(cls, value):
+        return Endpoint.http_url(value)
+
+
 class TaskContract(BaseModel):
     model_config = ConfigDict(extra='forbid')
     version: Literal['1.0'] = '1.0'
     description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10000)]
-    endpoint: Endpoint | None = None
+    endpoint: Endpoint | VideoEndpoint | None = None
     limitations: list[Text] = Field(default_factory=list)
 
 
@@ -110,11 +127,62 @@ SAMPLE = r"""c => {
 }"""
 
 
+VIDEO_SAMPLE = """async c => {
+    const visible = el => el.checkVisibility({opacityProperty:true, visibilityProperty:true})
+        && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+    const matches = selector => selector ? [...document.querySelectorAll(selector)].filter(visible) : [];
+    const sample = {url_matches:location.href === c.expected_url, url:location.href === c.expected_url ? c.expected_url : null};
+    const boundary = () => ['consent', 'signin', 'unavailable'].find(k => matches(c[k+'_selector']).length);
+    const state = status => ({...sample,status});
+    if (boundary()) return state(boundary());
+    if (!sample.url_matches) return state('different_page');
+    const titles = matches(c.title_selector);
+    const players = matches(c.player_selector);
+    if (titles.length !== 1 || titles[0].innerText.trim() !== c.expected_title) return state('title_unconfirmed');
+    sample.title = titles[0].innerText.trim();
+    if (players.length !== 1 || !(players[0] instanceof HTMLVideoElement)) return state('player_unavailable');
+    const v = players[0], src = v.currentSrc;
+    if (v.error) return state('media_error');
+    if (v.paused || v.ended) return state('paused');
+    sample.start = v.currentTime;
+    let interrupted = false;
+    const interrupt = () => { interrupted = true; };
+    const events = ['seeking','emptied','pause','ended'];
+    events.forEach(e => v.addEventListener(e,interrupt));
+    await new Promise(resolve => setTimeout(resolve,350));
+    events.forEach(e => v.removeEventListener(e,interrupt));
+    sample.end = v.currentTime;
+    if (boundary()) return state(boundary());
+    const current = matches(c.player_selector), labels = matches(c.title_selector);
+    return state(!interrupted && current.length === 1 && current[0] === v && labels.length === 1
+        && labels[0].innerText.trim() === c.expected_title && location.href === c.expected_url
+        && src === v.currentSrc && !v.paused && !v.seeking && !v.error && v.readyState >= 2
+        && sample.end > sample.start ? 'playing' : 'progress_unconfirmed');
+}"""
+
+
+def evaluate_video(endpoint, sample, step, final, limitations):
+    status = sample['status']
+    outcome = 'unknown'
+    if (status == 'playing' and sample.get('url') == endpoint.expected_url
+            and sample.get('title') == endpoint.expected_title and sample['end'] > sample['start'] >= 0):
+        outcome = 'verified_complete'
+    elif final and sample['url_matches'] and status in ('unavailable', 'media_error', 'paused'):
+        outcome = 'verified_incomplete'
+    return VerificationResult(task_outcome=outcome, reason=f'Video playback inspection: {status}.',
+        evidence=[dict(id=uuid4().hex, at=datetime.now(timezone.utc).isoformat(), step=step,
+                       phase='endpoint_inspection', final=final, conditions=endpoint.model_dump(), observed=sample)],
+        limitations=LIMITATIONS + limitations + ['The configured player must identify the requested content, excluding ads and previews.'])
+
+
 def verify(page, contract: TaskContract, *, step=None, final=False):
     if contract.endpoint is None:
         return unverified()
     endpoint = contract.endpoint
     try:
+        if isinstance(endpoint, VideoEndpoint):
+            sample = page.evaluate(VIDEO_SAMPLE, endpoint.model_dump())
+            return evaluate_sample(contract, sample, step=step, final=final)
         sample = page.evaluate(SAMPLE, endpoint.model_dump())
         return evaluate_sample(contract, sample, step=step, final=final)
     except Exception:
@@ -127,6 +195,8 @@ def evaluate_sample(contract, sample, *, step=None, final=False):
     c = contract.endpoint
     if c is None:
         return unverified()
+    if isinstance(c, VideoEndpoint):
+        return evaluate_video(c, sample, step, final, contract.limitations)
     evidence = {'id': uuid4().hex, 'at': datetime.now(timezone.utc).isoformat(),
                 'step': step, 'phase': 'endpoint_inspection', 'final': final,
                 'conditions': c.model_dump(), 'observed': sample}

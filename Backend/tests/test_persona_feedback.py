@@ -89,6 +89,55 @@ class PersonaFeedbackTests(unittest.TestCase):
         self.assertIn('I want to see the products.', prompt)
         json.dumps(schema)
 
+    def test_feedback_catalog_and_dispositions(self):
+        from Backend.finding_validation import feedback_catalog
+        history = [interaction()]
+        anchor = next(v for v in feedback_catalog(history).values() if v['control_id'] == 0)
+        item = dict(comment='The website loaded successfully.', steps=[1],
+                    evidence=anchor['excerpt'], evidence_id=anchor['id'])
+        def check(items):
+            raw = {'findings':[], 'persona_feedback':{'what_worked_well':items}}
+            with patch('Backend.agents.exploration_agent.request_json', return_value=raw) as request:
+                response = review_run({}, history)
+            self.assertIn(anchor['id'], request.call_args.args[0])
+            result = {}
+            apply_review(result, clean_review(response, history))
+            return result
+        accepted = check([item])
+        self.assertEqual(accepted['review_disposition'], 'accepted')
+        self.assertEqual(accepted['persona_feedback']['what_worked_well'][0]['evidence_id'], anchor['id'])
+        for changes in [dict(evidence='Invented'), dict(evidence_id='unknown'), dict(steps=[2]), dict(steps=[True]),
+                        dict(comment='Search and menu buttons were clearly labeled.'),
+                        dict(comment='The menu was present.'), dict(comment='The purchase succeeded.'),
+                        dict(comment="The user's goal was achieved."),dict(comment='The requested task was completed successfully.')]:
+            invalid = {**item, **changes}
+            rejected = check([invalid])
+            self.assertEqual(rejected['review_disposition'], 'all_rejected')
+            self.assertTrue(rejected['unsupported_claims'])
+            self.assertEqual(check([item,invalid])['review_disposition'], 'partially_accepted')
+        result = {}
+        apply_review(result, clean_review({'findings':'broken'}, history))
+        self.assertEqual(result['review_disposition'], 'invalid_response')
+
+    def test_decision_memory_after_fill_is_safe_and_actionable(self):
+        from Backend.agents.exploration_agent import compact_history, explore_next
+        before = dict(url='https://shop.test', visible_text='Search', controls=[
+            dict(id=2, name='Search', tag='input', type='search', filled=False)])
+        after = {**before, 'controls':[{**before['controls'][0], 'filled':True}]}
+        row = dict(step=1, before=before, after=after, result='executed', action_status='executed',
+                   decision=dict(action='fill',target=2,value='private-fixture'), observed_change={})
+        memory = compact_history([row])[0]
+        self.assertFalse(memory['target_before']['filled'])
+        self.assertTrue(memory['matching_controls_after'][0]['filled'])
+        self.assertNotIn('private-fixture',json.dumps(memory))
+        for status in ('executed','blocked','outcome_unknown'):
+            with patch('Backend.agents.exploration_agent.request_json',return_value={'action':'press','target':2,'value':'Enter'}) as request:
+                explore_next({}, after, [{**row,'action_status':status}])
+            prompt = request.call_args.args[0]
+            self.assertIn('"action_status": "'+status+'"',prompt)
+            self.assertIn('Currently populated search inputs (consider Enter if appropriate): [2]',prompt)
+            self.assertNotIn('private-fixture',prompt)
+
     def test_saved_run_reviewer_persists_feedback_without_browser_actions(self):
         from Backend.review_saved_run import main
         with tempfile.TemporaryDirectory() as folder:

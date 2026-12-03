@@ -39,6 +39,10 @@ class GeminiRequestError(ModelRequestError):
     pass
 
 
+class InvalidModelResponse(GeminiRequestError):
+    review_disposition = 'invalid_response'
+
+
 def verify_access(key, model):
     """Authenticated model metadata lookup, without generating content."""
     options = types.HttpOptions(base_url='https://generativelanguage.googleapis.com', timeout=10000,
@@ -112,11 +116,17 @@ def generate_json(contents, schema=None, decision=False):
                     model=model, contents=contents,
                     config=types.GenerateContentConfig(response_mime_type='application/json',
                                                        response_schema=schema, temperature=0.2))
-                result = json.loads(response.text)
+                try:
+                    result = json.loads(response.text)
+                except (TypeError, ValueError):
+                    raise InvalidModelResponse('Gemini returned an invalid JSON response.') from None
                 if not isinstance(result, dict):
-                    raise ValueError('Expected a JSON object')
+                    raise InvalidModelResponse('Gemini returned an invalid response structure.')
                 notify(f'Gemini request {attempt + 1}/{attempts} successful.')
                 return result
+            except InvalidModelResponse:
+                notify(f'Gemini request {attempt + 1}/{attempts} returned an invalid response.')
+                raise
             except Exception as exc:
                 code = getattr(exc, 'code', None)
                 if isinstance(exc, (httpx.TimeoutException, TimeoutError)):

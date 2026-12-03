@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from Backend.agents.exploration_agent import apply_review, clean_review, review_run
+from Backend.agents.gemini_requests import ModelRequestError
 from Backend.persona_engine.perception_v1 import project_history
 
 
@@ -32,6 +33,7 @@ def main():
         projected = project_history(history, (report.get('perception_policy') or {}).get('policy_key'))
         review = clean_review(review_run(persona, projected, None), history, report.get('outcome_verification'), args.run)
     except Exception as exc:
+        report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure' if isinstance(exc, ModelRequestError) else 'processing_failure')
         report['review_status'] = 'unavailable'
         report['review_error'] = str(exc)
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf-8')

@@ -8,6 +8,7 @@ import time
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
+from Backend.objectives import objective_report
 from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
 from Backend.action_safety import snapshot, execute_validated, install_navigation_guard
@@ -306,6 +307,8 @@ def main():
                         break
                     if row.get('perception_rejection') or result == 'perception_scanned' or result.startswith('refresh_required:'):
                         continue  # Observe anew; never rebind the old ID.
+                    if row.get('duplicate_block') and not any(r.get('duplicate_block') for r in history[:-1]) and verification.task_outcome != 'verified_complete':
+                        continue  # One fresh decision after a known, undispatched duplicate.
                     if result.startswith('blocked:') or result == 'automation_error':
                         stop_reason = 'Execution boundary: ' + result
                         break
@@ -331,6 +334,8 @@ def main():
             execution_status = 'partial' if history else 'failed'
             verification = unverified('Execution failure prevented final endpoint inspection.')
             model_failed = isinstance(exc, ModelRequestError)
+            if model_failed:
+                failure_disposition = getattr(exc, 'review_disposition', 'provider_failure')
             stop_reason = f'Execution/model error: {exc}'
         finally:
             try:
@@ -353,6 +358,8 @@ def main():
                   'Viewport DOM only: no visual analysis, human behavior measurement, iframe or shadow-DOM traversal.',
                   'Account submissions, payments, external pages and popup flows are untested.',
                   'One-second observations can miss delayed responses; no-change is not proof of a defect.']}
+    if model_failed:
+        report['review_disposition'] = failure_disposition
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, verification)
     save(run_dir / 'history.json', history)
@@ -363,8 +370,10 @@ def main():
             review = clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], run_dir)
             apply_review(report, review)
         except (Exception, KeyboardInterrupt) as exc:
+            report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure' if isinstance(exc, ModelRequestError) else 'processing_failure')
             report['review_error'] = str(exc) or 'Review interrupted'
             report['limitations'].append('Review failed; empty findings does not mean no issues.')
+    report['objective_report'] = objective_report(report, history)
     save(run_dir / 'report.json', report)
     print(f"\n{stop_reason}\nRecorded {len(history)} steps; "
           f"persona experience review: {report['review_status']}; "

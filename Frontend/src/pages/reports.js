@@ -7,14 +7,15 @@ const feedbackCount = (r) => {
   const f = r.persona_feedback || {};
   return (f.overall_impression ? 1 : 0) + ["what_worked_well", "difficult_moments", "suggested_improvements"].reduce((n, key) => n + (f[key]?.length || 0), 0);
 };
-const reviewLabel = (value) => value === "completed" ? "Reviewed" : ["partial", "not_completed"].includes(value) ? "Review incomplete" : value === "unavailable" ? "Review unavailable" : value || "Not recorded";
+const reviewDetails = {all_rejected:"Review received · all claims rejected by evidence validation", partially_accepted:"Review partially accepted", accepted:"Reviewed", invalid_response:"Invalid review response", provider_failure:"Provider failure", processing_failure:"Review processing failed"};
+const reviewLabel = (value, detail) => reviewDetails[detail] || (value === "completed" ? "Reviewed" : ["partial", "not_completed"].includes(value) ? "Review incomplete" : value === "unavailable" ? "Review unavailable" : value || "Not recorded");
 const title = (r) => exploration(r) ? `Browser exploration · ${r.actions_recorded || 0} recorded actions` : r.task || r.id;
 
 export function reportRows(records) {
   return records.length ? records.map((r) => `
     <div class="listrow"><div class="row"><span class="avatar">↗</span><div>
       <h3>${esc(title(r))}</h3><small>${esc(r.persona)} · ${exploration(r) ? feedbackCount(r) : r.findings.length} ${exploration(r) ? "persona comments" : "findings"}
-      · ${exploration(r) ? esc(reviewLabel(r.review_status)) : r.imported ? "Existing report" : esc(date(r.created_at))}</small>
+      · ${exploration(r) ? esc(reviewLabel(r.review_status,r.review_disposition)) : r.imported ? "Existing report" : esc(date(r.created_at))}</small>
     ${exploration(r) && r.evidence_incomplete ? '<span class="badge warn">Incomplete evidence</span>' : ""}</div></div><div class="row"><span class="badge">${exploration(r) ? "Exploration" : "Screenshot UX"}</span>${link("View report ↗", `report/${r.id}`)}</div></div>
   `).join("") : empty("No reports in this view. Start an evaluation or choose another filter.");
 }
@@ -85,10 +86,12 @@ function recommendations(r) {
 
 function feedback(r) {
   const data = r.persona_feedback;
+  if (r.review_disposition === "all_rejected" || r.review_disposition === "invalid_response")
+    return `<div class="hint warning spacer"><strong>${esc(reviewLabel(r.review_status,r.review_disposition))}</strong><p>${esc(r.review_error)}</p></div>`;
   if (!data) return exploration(r) ? `<div class="hint warning spacer"><strong>Persona feedback is unavailable</strong><p>${esc(r.review_error || r.stop_reason || "The model review did not finish.")}</p><p>${r.actions_recorded || 0} actions were recorded. Open Evidence to inspect them. No usability verdict was produced.</p></div>` : "";
   return `<section class="spacer"><span class="evidence-label interpretation">PERSONA INTERPRETATION</span><h2>Persona-specific perspective</h2><p class="muted spacer">${esc(r.feedback_note || "AI-inferred reactions from recorded interactions, not measured human feelings.")}</p>
     ${[["Overall impression", data.overall_impression ? [data.overall_impression] : []], ["What worked well", data.what_worked_well], ["Difficult moments", data.difficult_moments], ["Suggested improvements", data.suggested_improvements]].map(([label, items]) =>
-      items?.length ? `<div class="finding"><h3>${label}</h3>${items.map((item) => `<p class="spacer">${esc(item.comment)}</p><small>${item.classification === "ux_hypothesis" ? "Hypothesis — developer review required" : "Historical assertion — unverified"}. Quotation is contextual support only.<br>Steps ${esc((item.steps || []).join(", "))} · ${esc(item.evidence)}</small>`).join("")}</div>` : "").join("")}</section>`;
+      items?.length ? `<div class="finding"><h3>${label}</h3>${items.map((item) => `<p class="spacer">${esc(item.comment)}</p><small>${item.classification === "ux_hypothesis" ? "Hypothesis — developer review required" : "Historical assertion — unverified"}. Quotation is contextual support only.<br>Steps ${esc((item.steps || []).join(", "))} · ${esc(item.evidence)}${item.evidence_id ? ` · ${esc(item.evidence_id)}` : ""}</small>`).join("")}</div>` : "").join("")}</section>`;
 }
 
 function scope(r) {
@@ -121,7 +124,8 @@ function experienceSummary(r) {
   const trace = r.journey_summary;
   return `<section class="experience-summary"><div class="sectionhead"><h2>Task outcome and recorded journey</h2><span class="badge">Recorded evidence</span></div>
     ${r.evidence_incomplete ? '<p class="hint warning">Incomplete evidence: inspect the action journal and missing captures in Journey evidence.</p>' : ""}
-    <div class="journey-outcome"><div><small>Task completion assessment</small><h3>${esc(trace?.outcome || "Completion not verified")}</h3></div><div><small>Session ending</small><p>${esc(trace?.stop_reason || r.stop_reason || "Not recorded")}</p></div></div>
+    <div class="journey-outcome"><div><small>Task completion assessment</small><h3>${esc(r.objective_report?.verdict || trace?.outcome || "Completion not verified")}</h3></div><div><small>Session ending</small><p>${esc(trace?.stop_reason || r.stop_reason || "Not recorded")}</p></div></div>
+    ${r.objective_report ? `<p>${esc(r.objective_report.explanation)}</p><ol>${r.objective_report.objectives.map(o => `<li><strong>${esc(o.expected)}</strong> · ${esc(o.status)}<p>${esc(o.actual)}</p><small>Reason certainty: ${esc(o.reason_certainty)}${o.steps.length ? " · Journey evidence, steps " + esc(o.steps.join(", ")) : ""}</small></li>`).join("")}</ol>` : ""}
     <p class="spacer">${esc(trace?.text || "No execution summary is available for this report.")}</p>
     ${r.outcome_verification ? `<details class="hint spacer"><summary>Independent endpoint verification</summary><p>${esc(r.outcome_verification.reason)}</p><p>Execution: ${esc(r.execution_status || "Not recorded")}</p>${(r.outcome_verification.evidence || []).map(e => `<div id="verification-${esc(e.id)}"><small>Evidence ${esc(e.id)} · ${esc(e.at)} · ${e.step ? `step ${esc(e.step)}` : "endpoint inspection"}</small><pre>${esc(JSON.stringify({conditions: e.conditions, observed: e.observed}, null, 2))}</pre></div>`).join("")}${(r.outcome_verification.limitations || []).map(x => `<p>${esc(x)}</p>`).join("")}</details>` : ""}</section>`;
 }
@@ -180,7 +184,7 @@ export function report() {
     <div class="tabs spacer">${(exploration(r) ? [["Experience & findings", "Overview"], ["Evidence and interaction timeline", "Evidence"]] : [["Overview", "Overview"], ["Review cases", "Review cases"], ["Evidence", "Evidence"]]).map(([label, key]) => btn(label, "report-tab", key === state.reportTab ? "primary" : "ghost", key)).join("")}</div>
     <div class="deck"><section class="panel" id="report-panel">${reportPanel(r)}</section>
     <aside class="panel" style="align-self:start"><div class="eyebrow">Selected persona</div><h3>${esc(r.persona)}</h3>
-      ${[["Goal", r.task || "Not recorded"], ["Technical familiarity", r.persona_snapshot?.technical_skill || r.persona_snapshot?.technical_level || "Not recorded"], ["URL", r.url || "Not recorded"], ["Mode", exploration(r) ? "Browser exploration" : "Screenshot UX"], ["Review", exploration(r) ? reviewLabel(r.review_status) : "Screenshot analysis"], ["Project", project?.name || "Ungrouped"], ["Model", r.model || "Not recorded"], ["Run date", r.imported ? "Not recorded" : date(r.created_at)]].map(([label, value]) => `<div class="listrow"><small>${label}</small><span class="context-value">${esc(value)}</span></div>`).join("")}
+      ${[["Goal", r.task || "Not recorded"], ["Technical familiarity", r.persona_snapshot?.technical_skill || r.persona_snapshot?.technical_level || "Not recorded"], ["URL", r.url || "Not recorded"], ["Mode", exploration(r) ? "Browser exploration" : "Screenshot UX"], ["Review", exploration(r) ? reviewLabel(r.review_status,r.review_disposition) : "Screenshot analysis"], ["Project", project?.name || "Ungrouped"], ["Model", r.model || "Not recorded"], ["Run date", r.imported ? "Not recorded" : date(r.created_at)]].map(([label, value]) => `<div class="listrow"><small>${label}</small><span class="context-value">${esc(value)}</span></div>`).join("")}
       <form data-form="engineer-feedback"><h3>Engineer feedback</h3><label>Finding<select name="finding_index"><option value="">Report overall</option>${r.findings.map((f,i)=>`<option value="${i}">${esc(f.issue || "Finding "+(i+1))}</option>`).join("")}</select></label><label>Assessment<select name="disposition">${Object.entries({comment:"Comment",accepted:"Accept finding",rejected:"Reject finding",duplicate:"Duplicate",incorrect:"Incorrect observation",missed:"Missed issue"}).map(([v,label])=>`<option value="${v}">${label}</option>`).join("")}</select></label><label>Engineer-assessed severity<select name="severity"><option value="">Unassessed</option><option>Low</option><option>Medium</option><option>High</option></select></label><label>Comment<textarea name="comment" maxlength="2000"></textarea></label><button class="primary">Save feedback</button></form>
       ${(r.engineer_feedback || []).map(f=>`<p>${esc(f.disposition)} · ${esc(f.finding || "Report")} ${esc(f.comment)}${f.severity ? " · Severity: "+esc(f.severity) : ""}</p>`).join("")}
       ${link("← Reports Library", "reports", "ghost spacer")}${project ? link("Open project ↗", `project/${project.id}`, "ghost spacer") : ""}

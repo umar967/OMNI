@@ -1,10 +1,11 @@
 """Run the selected persona against a real page and retain its interaction journal."""
 import time
 import os
+from Backend.objectives import objective_report
 from Backend.action_journal import ActionJournal
 from Backend.action_safety import install_navigation_guard
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 from Backend.explore_website import observe, execute, release
 from Backend.agents.exploration_agent import explore_next, review_run, clean_review, apply_review
 from Backend.agents.gemini_requests import GeminiTemporaryError, ModelRequestError, configured_model
@@ -78,6 +79,14 @@ def run_live(item_id, plan, progress):
                 page.wait_for_timeout(1000)
                 for step in range(1, plan['max_actions'] + 1):
                     check_stop()
+                    video = getattr(contract.endpoint, 'strategy', None) == 'video_playback'
+                    if video:
+                        inspection = verify(page, contract, step=step)
+                        sample = inspection.evidence[0]['observed'] if inspection.evidence else {}
+                        if sample.get('status') in ('consent', 'signin', 'unavailable', 'media_error'):
+                            stop_reason = inspection.reason
+                            progress(item_id, stop_reason, stage='exploring')
+                            break
                     before, handles = observe(page)
                     try:
                         perceived = perception.perceive(before)
@@ -90,6 +99,12 @@ def run_live(item_id, plan, progress):
                         journal.capture(row, page, folder, 'before', capture_step, target)
                         check_stop()
                         result = perception.execute(journal, row, perceived, execute, page, handles, plan['url'])
+                        if result == 'executed' and decision.get('action') == 'press' and decision.get('value') == 'Enter':
+                            # Search can replace results in place or navigate. Reobserve even on timeout.
+                            try:
+                                page.wait_for_function("url => location.href !== url", arg=before['url'], timeout=3000)
+                            except BrowserTimeout:
+                                pass
                         page.wait_for_timeout(1000)
                         journal.observe_after(row, page, observe, release)
                         perception.record_after(journal, row)
@@ -100,6 +115,13 @@ def run_live(item_id, plan, progress):
                         report['perception_policy'] = perception.report(history)
                         db.write(folder / 'report.json', report)
                         progress(item_id, f'Step {step}: {decision.get("action")} — {result}.', stage='exploring')
+                        if video:
+                            journal.update(row, playback_inspection=verification.model_dump())
+                            progress(item_id, verification.reason, stage='exploring')
+                            sample = verification.evidence[0]['observed'] if verification.evidence else {}
+                            if sample.get('status') in ('consent', 'signin', 'unavailable', 'media_error'):
+                                stop_reason = verification.reason
+                                break
                         check_stop()
                         if result == 'outcome_unknown':
                             stop_reason = 'Uncertain action dispatch; automatic retries disabled.'
@@ -111,9 +133,12 @@ def run_live(item_id, plan, progress):
                             stop_reason = 'Configured observable endpoint independently verified.'
                             break
                         if decision.get('action') == 'stop':
-                            report['execution_status'] = 'finished'
+                            report['execution_status'] = 'partial' if video else 'finished'
                             stop_reason = 'Persona stopped: ' + decision.get('reason', '')
                             break
+                        if row.get('duplicate_block') and not any(r.get('duplicate_block') for r in history[:-1]):
+                            progress(item_id, 'Duplicate withheld before dispatch. Requesting one alternative from a fresh observation.', stage='exploring')
+                            continue  # One fresh decision after a known, undispatched duplicate.
                         if result.startswith('blocked:') or result == 'automation_error':
                             stop_reason = 'Reached an exploration boundary: ' + result
                             report['limitations'].append(stop_reason)
@@ -131,6 +156,17 @@ def run_live(item_id, plan, progress):
                     finally:
                         release(handles)
                 attach_verification(report, contract, verify(page, contract, step=len(history) or None, final=True))
+                if report['task_outcome'] != 'verified_complete':
+                    seconds = os.getenv('OMNI_FINAL_INSPECTION_SECONDS', '0')
+                    hold = min(120, int(seconds)) if seconds.isascii() and seconds.isdigit() and len(seconds) <= 3 else 0
+                    if hold:
+                        db.write(folder / 'report.json', report)
+                        progress(item_id, f'Execution stopped. Final state available for inspection for {hold}s.', stage='exploring')
+                        for _ in range(hold):
+                            check_stop()
+                            if page.is_closed():
+                                break
+                            page.wait_for_timeout(1000)
             finally:
                 browser.close()
     except (KeyboardInterrupt, SessionStopped):
@@ -141,6 +177,7 @@ def run_live(item_id, plan, progress):
     except ModelRequestError as exc:
         retryable = isinstance(exc, GeminiTemporaryError)
         stop_reason = str(exc)
+        report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure')
         model_failed = True
         report['run_status'] = 'failed'
         report['execution_status'] = 'partial' if history else 'failed'
@@ -162,11 +199,14 @@ def run_live(item_id, plan, progress):
             apply_review(report, clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], folder))
         except ModelRequestError as exc:
             retryable = isinstance(exc, GeminiTemporaryError)
+            report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure')
             report['review_error'] = str(exc)
         except Exception:
+            report['review_disposition'] = 'processing_failure'
             report['review_error'] = 'Experience review failed. Recorded interactions remain available.'
+    report['objective_report'] = objective_report(report, history)
     db.write(folder / 'report.json', report)
-    complete = report['run_status'] == 'finished' and report['review_status'] == 'completed'
+    complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')
     progress(item_id, 'Persona session saved.' if complete else 'Partial session saved; inspect the report for limitations.',
              status='completed' if complete else 'failed', stage='completed' if complete else 'failed',
              report_id=folder.name,

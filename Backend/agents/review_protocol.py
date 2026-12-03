@@ -1,6 +1,6 @@
 """Finding proposal protocol shared by decision and review callers."""
 import json
-from Backend.finding_validation import observations, proposal_schema
+from Backend.finding_validation import feedback_catalog, observations, proposal_schema
 
 
 def request_review(persona, history, request, verification=None, local=False):
@@ -11,9 +11,10 @@ def request_review(persona, history, request, verification=None, local=False):
                         key=lambda f: (priority[f['kind']], f.get('step') or 0), reverse=True)
     compact = [{k:f[k] for k in ('id','kind','affected_page','control_id','statement')}
                for f in candidates[:(24 if local else 80)]]
+    excerpts = list(feedback_catalog(history).values())[-(48 if local else 160):]
     comment = {'type':'OBJECT', 'properties':{'comment':{'type':'STRING'},
-        'steps':{'type':'ARRAY','items':{'type':'INTEGER'}}, 'evidence':{'type':'STRING'}},
-        'required':['comment','steps','evidence']}
+        'evidence_id':{'type':'STRING'}, 'steps':{'type':'ARRAY','items':{'type':'INTEGER'}}, 'evidence':{'type':'STRING'}},
+        'required':['comment','steps','evidence','evidence_id']}
     feedback = {'type':'OBJECT', 'properties':{
         'overall_impression':comment,
         **{key:{'type':'ARRAY','items':comment} for key in
@@ -23,7 +24,7 @@ def request_review(persona, history, request, verification=None, local=False):
         'required':['findings','persona_feedback']}
     intentions = [{'step':r.get('step'),'model_stated_reason':r.get('decision',{}).get('reason')}
                   for r in history[-(4 if local else 12):]]
-    return request(f'''Review only this recorded development-stage browser visit.
+    response = request(f'''Review only this recorded development-stage browser visit.
 Persona context: {json.dumps(persona)}
 Server-generated observations: {json.dumps(compact)}
 Execution limitations (not website defects): {json.dumps(limits)}
@@ -48,6 +49,14 @@ endpoint panel may state that configured conditions matched or did not match.
 No causal assertions, invented measurements, accessibility compliance, satisfaction scores,
 completion times, or factual user emotions. Hypothetical reactions are never measured emotions.
 DOM samples cannot establish pixel-level contrast or layout. Unchanged samples do not prove no response.
-Optional persona_feedback must cite executed steps and one exact excerpt from each cited step.
+Feedback excerpt catalog: {json.dumps(excerpts)}
+Each feedback item selects one evidence_id, its single step and its exact excerpt verbatim as evidence.
+Never quote the surrounding fact statement or invent a quotation. A DOM-derived name is not
+proof of visual clarity. Do not attribute menu or button characteristics to an unrelated control.
+Where evidence permits, explain what seemed easy, where the persona encountered difficulty,
+which interaction was unavailable, and what might help. Leave unsupported reactions empty.
 Keep feedback as tentative suggestions/interpretations, not factual conclusions; empty objects/lists are valid.
 No free-form experience_summary or flow completion claims. Use short sentences. Return JSON only.''', schema)
+    if isinstance(response, dict):
+        response = {**response, '_catalog_required':True, '_offered_ids':[entry['id'] for entry in excerpts]}
+    return response

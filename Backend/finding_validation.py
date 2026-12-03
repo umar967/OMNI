@@ -242,13 +242,44 @@ def observations(history, verification=None, folder=None):
     return facts, limitations
 
 
+def feedback_catalog(history):
+    """Phase-specific anchors reproducible from either permitted or original samples."""
+    items = {}
+    for step, row in unique_rows(history).items():
+        if not complete(row):
+            continue
+        for phase in ('before', 'after'):
+            state = row[phase]
+            def add(source, excerpt, control=None, tag=None):
+                if not isinstance(excerpt, str) or not excerpt.strip() or len(excerpt) > 1000:
+                    return
+                digest = hashlib.sha256(excerpt.encode()).hexdigest()[:16]
+                eid = f'step-{step}-{phase}-{source}-{digest}'
+                items[eid] = dict(id=eid, step=step, phase=phase, excerpt=excerpt,
+                                  source=source, control_id=control, tag=tag, action_status='executed')
+            controls = state.get('controls', [])
+            counts = Counter(c.get('id') for c in controls)
+            for c in controls:
+                cid = c.get('id')
+                if type(cid) is int and counts[cid] == 1 and not c.get('label_redacted') and not c.get('privacy_sensitive'):
+                    add(f'control-{cid}', c.get('name'), cid, c.get('tag'))
+            blocks = state.get('text_blocks', state.get('text_observation', {}).get('blocks'))
+            lines = (state.get('visible_text') or '').splitlines() if blocks is None else [
+                b.get('text') for b in blocks if b.get('privacy') == 'screened']
+            for line in lines:
+                add('page-text', line)
+    return items
+
+
 def prose_problem(text, role='assertion'):
     """Conservative rejection rules, NOT a semantic truth classifier."""
     text = ' '.join(str(text).split()).lower()
     proposed = (role in ('expected_behavior', 'suggested_improvement') and
                 re.match(r'^(add|show|provide|display|consider|offer|clarify|label|explain|include|indicate)\b', text) and
                 not re.search(r'\b(was|were|has|have|completed|succeeded|achieved|purchased|bought)\b', text))
-    if not proposed and re.search(r'\b(complet(?:e|ed|ion)|succeed\w*|success\w*|accomplish\w*|achieved|purchased|bought|order placed|task failed|failed the task|reached (?:their|the|my) goal|finished (?:the|my|their) task)\b|added .{0,70}\b(?:cart|bag|basket)\b', text):
+    # Exempt narrow browser events only; still scan the rest of a mixed sentence.
+    outcome_text = re.sub(r'\b(?:website|page|site) (?:has )?loaded successfully\b|\b(?:click|fill|interaction|action) (?:was )?executed successfully\b', '', text)
+    if not proposed and re.search(r'\b(complet(?:e|ed|ion)|succeed\w*|success\w*|accomplish\w*|achieved|purchased|bought|order placed|task failed|failed the task|reached (?:their|the|my) goal|finished (?:the|my|their) task)\b|added .{0,70}\b(?:cart|bag|basket)\b', outcome_text):
         return 'Task-outcome assertions are reserved for the independent verifier.'
     if re.search(r'\b(wcag|compliant|compliance|accessibility score|contrast ratio|screen reader|satisfaction|sus score)\b|\b\d+(?:\.\d+)?\s*(?:%|seconds?|minutes?|hours?)\b', text):
         return 'Human measurements, accessibility compliance and timing are not established by this evidence.'
@@ -325,6 +356,7 @@ def validate_review(review, history, verification=None, folder=None):
     findings, rejected = validate_findings(proposals if isinstance(proposals, list) else [proposals], history, facts)
     excluded = [r['reason'] for r in rejected]
     rows = unique_rows(history)
+    anchors = feedback_catalog(history)
 
     def feedback_item(item, category):
         if not isinstance(item, dict):
@@ -338,13 +370,28 @@ def validate_review(review, history, verification=None, folder=None):
                 for phase in ('before', 'after') for fragment in
                 [rows[s][phase].get('visible_text', '')] + [c.get('name','') for c in rows[s][phase].get('controls', [])]) for s in steps)
         problem = prose_problem(item.get('comment', ''))
+        eid = item.get('evidence_id')
+        anchor = anchors.get(eid) if isinstance(eid, str) else None
+        if 'evidence_id' in item or review.get('_catalog_required'):
+            valid = bool(anchor and isinstance(steps, list) and len(steps) == 1
+                         and type(steps[0]) is int and steps[0] == anchor['step']
+                         and item.get('evidence') == anchor['excerpt'])
+            if review.get('_catalog_required'):
+                valid = valid and eid in review.get('_offered_ids', [])
+        comment = str(item.get('comment', '')).lower()
+        if re.search(r'\b(visually clear|clearly label(?:l)?ed|easy to see|clearly visible)\b', comment):
+            problem = 'DOM names and quotations do not establish visual clarity.'
+        if re.search(r'\bmenus?\b', comment) and not re.search(r'\bmenus?\b', quote.lower()):
+            problem = 'The cited excerpt does not identify a menu.'
+        if anchor and re.search(r'\bbuttons?\b', comment) and anchor['tag'] != 'button' and not re.search(r'\bbuttons?\b', quote.lower()):
+            problem = 'The cited evidence does not identify a button.'
         if not valid or problem or not isinstance(item.get('comment'), str) or not item['comment'].strip():
             reason = problem or 'Missing executed evidence or mismatched quotation.'
             excluded.append(category + ': ' + reason)
             rejected.append({'classification':'unsupported_assertion', 'validation_status':'rejected',
                              'reason':reason, 'proposal':deepcopy(item)})
             return None
-        return {'comment':item['comment'], 'steps':steps, 'evidence':quote,
+        return {**({'evidence_id':eid} if anchor else {}), 'comment':item['comment'], 'steps':steps, 'evidence':anchor['excerpt'] if anchor else quote,
                 'classification':'ux_hypothesis', 'validation_status':'requires_developer_review',
                 'limitations':[SEMANTIC_LIMIT, 'Quotation anchors context only; it does not prove this interpretation or a measured feeling.']}
 
@@ -354,6 +401,13 @@ def validate_review(review, history, verification=None, folder=None):
     for category in ('what_worked_well','difficult_moments','suggested_improvements'):
         items = feedback.get(category, [])
         checked[category] = [out for item in (items if isinstance(items, list) else []) if (out := feedback_item(item, category))]
+    valid_structure = (isinstance(review.get('findings'), list) and
+                       isinstance(review.get('persona_feedback', {}), dict) and
+                       (not review.get('_catalog_required') or 'persona_feedback' in review) and
+                       isinstance(feedback.get('overall_impression'), (dict, type(None))) and
+                       all(isinstance(feedback.get(k, []), list) and
+                           all(isinstance(item, dict) for item in feedback.get(k, []))
+                           for k in ('what_worked_well','difficult_moments','suggested_improvements')))
     # Narrative/flow prose could smuggle unsupported emotions, causes or outcomes.
     # Keep the deterministic journey summary in the report instead.
     if review.get('experience_summary'):
@@ -366,13 +420,19 @@ def validate_review(review, history, verification=None, folder=None):
     return {'finding_validation_version':VERSION, 'experience_summary':None, 'persona_feedback':checked,
         'findings':findings, 'verified_observations':facts, 'execution_limitations':execution_limits,
         'unsupported_claims':rejected, 'flow_assessments':flows, 'coverage_gaps':[],
-        'review_validation':{'excluded_items':excluded, 'review_response_valid':isinstance(review.get('findings'), list),
+        'review_validation':{'excluded_items':excluded, 'review_response_valid':valid_structure,
             'note':SEMANTIC_LIMIT, 'semantic_accuracy_proven':False}}
 
 
 def report_claim_view(report, history, folder=None):
     """Read-only compatibility projection; never grant old prose verified status."""
     report = deepcopy(report)
+    if (not report.get('review_disposition') and report.get('review_status') == 'unavailable'
+            and report.get('review_validation', {}).get('review_response_valid')
+            and report['review_validation'].get('excluded_items') and not report.get('findings')
+            and not any((report.get('persona_feedback') or {}).values())):
+        report['review_disposition'] = 'all_rejected'
+        report['review_error'] = 'The provider responded. Evidence validation rejected every proposed claim.'
     if report.get('finding_validation_version') == VERSION:
         # Recompute anchors, including file availability, when a saved report is read.
         proposals = [{k:f.get(k) for k in FindingProposal.model_fields} for f in report.get('findings', [])]

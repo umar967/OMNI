@@ -117,7 +117,7 @@ class ActionJournal:
                  r['decision'].get('action') == decision.get('action') and r['decision'].get('value', '') == decision.get('value', '')))
             for r in prior)
         if uncertain or duplicate:
-            self.update(row, action_status='blocked', result='blocked: automatic retry may duplicate a side effect')
+            self.update(row, action_status='blocked', duplicate_block=not uncertain, result='blocked: automatic retry may duplicate a side effect')
             return row['result']
 
         dispatched = False

@@ -318,6 +318,8 @@ class RunnerJournalTests(unittest.TestCase):
             stack.enter_context(patch.object(module, 'sync_playwright', api))
             state = {'url':'https://shop.test/', 'visible_text':'Details',
                      'controls':[{'id':0, 'tag':'button', 'type':'button', 'name':'Details', 'disabled':False}]}
+            if failure == 'repeat':
+                state['controls'] = [dict(id=0, tag='input', type='search', name='Search', filled=True)]
             observed = Mock(return_value=(state, {}))
             if failure == 'after_observation':
                 observed.side_effect = [(state, {}), RuntimeError('closed browser')]
@@ -331,18 +333,29 @@ class RunnerJournalTests(unittest.TestCase):
             stack.enter_context(patch.object(module, 'execute', executor))
             prefix = 'Backend.app.live' if runner == 'live' else 'Backend.agents.exploration_agent'
             decisions = [{'action':'click','target':0}, ModelRequestError('Provider interrupted')]
+            if failure == 'repeat':
+                fill = dict(action='fill', target=0, value='fictional query')
+                decisions = [fill, fill, dict(action='press', target=0, value='Enter')]
             choose = stack.enter_context(patch(prefix + '.explore_next', side_effect=decisions))
             stack.enter_context(patch(prefix + '.review_run', return_value={}))
             if runner == 'live':
                 live.run_live('fixture', {'persona':{'name':'Visitor'}, 'instructions':'Find details', 'cases':[],
-                    'url':state['url'], 'project_id':None, 'persona_id':'visitor', 'max_actions':2}, Mock())
+                    'url':state['url'], 'project_id':None, 'persona_id':'visitor', 'max_actions':len(decisions)}, Mock())
+                api.return_value.__enter__.return_value.chromium.launch.return_value.close.assert_called_once()
             else:
-                stack.enter_context(patch('sys.argv', ['explore','--url',state['url'],'--max-actions','2','--flows',str(root/'flows.json')]))
+                stack.enter_context(patch('sys.argv', ['explore','--url',state['url'],'--max-actions',str(len(decisions)),'--flows',str(root/'flows.json')]))
                 with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
                     cli.main()
             directory = next((root/'results').glob('exploration_*'))
             report = db.read(directory/'report.json')
             history = db.read(directory/'history.json')
+            if failure == 'repeat':
+                self.assertEqual([r['result'] for r in history], ['executed', 'blocked: automatic retry may duplicate a side effect', 'executed'])
+                self.assertEqual(history[1]['dispatch_state'], 'not_dispatched')
+                self.assertTrue(history[1]['duplicate_block'])
+                self.assertIn('alternative', choose.call_args.args[2][-1]['result'])
+                self.assertNotIn('fictional query', str(choose.call_args.args[2]))
+                return
             self.assertEqual(len(history), 1)
             self.assertEqual(report['task_outcome'], 'unknown')
             self.assertEqual(report['execution_status'], 'partial')
@@ -352,6 +365,7 @@ class RunnerJournalTests(unittest.TestCase):
             self.assertTrue(db.report_evidence(directory.name)[0]['evidence_gaps'])
             if failure == 'provider':
                 self.assertEqual(choose.call_count, 2)
+                self.assertEqual(report['review_disposition'], 'provider_failure')
             else:
                 self.assertEqual(choose.call_count, 1)
             if failure == 'after_observation':
@@ -372,3 +386,8 @@ class RunnerJournalTests(unittest.TestCase):
         for runner in ('live','cli'):
             with self.subTest(runner=runner):
                 self.run_fixture(runner, 'dispatch')
+
+    def test_live_and_cli_can_select_enter_after_journal_blocks_duplicate_fill(self):
+        for runner in ('live','cli'):
+            with self.subTest(runner=runner):
+                self.run_fixture(runner, 'repeat')

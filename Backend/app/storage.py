@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from .journey import journey_summary
+from Backend.objectives import objective_report
 from Backend.persona_engine.resolver import compatibility_record
 from Backend.task_outcomes import outcome_view
 from Backend.action_journal import atomic_json, evidence_gaps
@@ -90,6 +91,7 @@ def reports():
             report['journal_status'] = 'durable' if history and all(r.get('journal_version') for r in history) else 'legacy_unverified'
             report['perception_policy'] = policy_report(report.get('perception_policy'), history)
             report = report_claim_view(report, history, p.parent)
+            report['objective_report'] = objective_report(report, history)
             report['journey_summary'] = journey_summary(report, history)
             report['summary'] = report['journey_summary']['text']
             snapshot=p.parent/'persona.json'

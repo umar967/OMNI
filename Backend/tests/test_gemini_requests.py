@@ -152,6 +152,8 @@ class GeminiRequestTests(unittest.TestCase):
                 self.client.models.generate_content.return_value = outcome
             with self.assertRaises(GeminiRequestError) as error:
                 generate_json('prompt')
+            expected = 'provider_failure' if isinstance(outcome, APIError) else 'invalid_response'
+            self.assertEqual(getattr(error.exception, 'review_disposition', 'provider_failure'), expected)
             self.assertNotIn('secret', str(error.exception))
             self.assertEqual(self.client.models.generate_content.call_count, 1)
         self.sleep.assert_not_called()

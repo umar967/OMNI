@@ -107,3 +107,12 @@ assert.ok(html.includes('scanning unavailable or exhausted'));
 assert.ok(html.includes('text 10 exposed / 30 observed'));
 assert.ok(html.includes('text coverage limited'));
 console.log('Geometry text and scan reporting checks passed.');
+
+state.report.review_status = 'unavailable';
+state.report.review_disposition = 'all_rejected';
+state.report.review_error = 'The provider responded. Evidence validation rejected every proposed claim.';
+state.reportTab = 'Overview';
+html = report();
+assert.ok(html.includes('Review received · all claims rejected by evidence validation'));
+assert.ok(html.includes('The provider responded.'));
+console.log('Evidence-validation review disposition rendering passed.');

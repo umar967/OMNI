@@ -112,3 +112,14 @@ Next P0: durable pre-action journaling and execution-time target revalidation.
 An action can still occur before a failing after-observation is journaled; a
 control can change meaning during model latency. Independent outcome checks do
 not fix either execution-integrity issue.
+## Video playback on a staging fixture
+
+In Testing Deck, open **Optional observable endpoint** and supply the exact watch URL, visible title and content-specific player for the staging site. For example:
+
+```json
+{"strategy":"video_playback","expected_url":"https://staging.example/watch/garden","title_selector":"main h1","expected_title":"Garden tour","player_selector":"video#content","consent_selector":"#consent-dialog","signin_selector":"#signin-required","unavailable_selector":"#video-unavailable"}
+```
+
+The dashboard journals each inspection. Verification requires an advancing media clock on the same visible HTML video, URL and title. Selectors must distinguish the content player from ads. Cross-origin embedded players and unconfigured objectives have no playback guarantee. A visible configured consent or sign-in boundary ends exploration.
+
+For supervised inspection, set `$env:OMNI_FINAL_INSPECTION_SECONDS='30'` before starting the backend. After a normal incomplete loop exit, Chrome remains open for the configured interval (0 by default, capped at 120 seconds). The independent final sample is taken before inspection. Cancellation and exceptions proceed to cleanup. Restart the backend after code updates; the default launcher does not hot-reload.
