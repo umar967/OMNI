@@ -336,6 +336,10 @@ class RunnerJournalTests(unittest.TestCase):
             if failure == 'repeat':
                 fill = dict(action='fill', target=0, value='fictional query')
                 decisions = [fill, fill, dict(action='press', target=0, value='Enter')]
+            if failure == 'multipage':
+                decisions = [dict(action='click', target=0)] * 6
+                states = [{**state, 'url':state['url'] + str(i)} for i in range(7)]
+                observed.side_effect = [(states[i+j], {}) for i in range(6) for j in (0,1)]
             choose = stack.enter_context(patch(prefix + '.explore_next', side_effect=decisions))
             stack.enter_context(patch(prefix + '.review_run', return_value={}))
             if runner == 'live':
@@ -349,6 +353,12 @@ class RunnerJournalTests(unittest.TestCase):
             directory = next((root/'results').glob('exploration_*'))
             report = db.read(directory/'report.json')
             history = db.read(directory/'history.json')
+            if failure == 'multipage':
+                budget = report['interaction_budget']
+                self.assertGreater(budget['extension_count'], 0)
+                self.assertEqual(budget['total_interactions'], 6)
+                self.assertEqual(budget['outcome'], 'Stopped — Resource Limit Reached')
+                return
             if failure == 'repeat':
                 self.assertEqual([r['result'] for r in history], ['executed', 'blocked: automatic retry may duplicate a side effect', 'executed'])
                 self.assertEqual(history[1]['dispatch_state'], 'not_dispatched')
@@ -391,3 +401,8 @@ class RunnerJournalTests(unittest.TestCase):
         for runner in ('live','cli'):
             with self.subTest(runner=runner):
                 self.run_fixture(runner, 'repeat')
+
+    def test_multipage_extension_and_ceiling(self):
+        for runner in ('live', 'cli'):
+            with self.subTest(runner=runner):
+                self.run_fixture(runner, 'multipage')

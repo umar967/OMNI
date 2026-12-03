@@ -8,6 +8,7 @@ import time
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
+from Backend.interaction_budget import BudgetExpired, InteractionBudget
 from Backend.objectives import objective_report, record_navigation
 from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
@@ -235,7 +236,9 @@ def main():
                           perception_policy=perception.report(history))
     attach_verification(initial_report, contract, verification)
     save(run_dir / 'report.json', initial_report)
-    stop_reason = 'Action limit reached; remaining areas are untested.'
+    budget = InteractionBudget(contract.description, args.max_actions, history, initial_report.get('interaction_budget'))
+    budget.ledger(initial_report, history)
+    stop_reason = 'Exploration ended.'
     model_failed = False
     journal = ActionJournal(run_dir / 'history.json', history)
     journal.flush()
@@ -274,17 +277,26 @@ def main():
             else:
                 record_navigation(page, resume_url, initial_report)
             page.wait_for_timeout(1000)
-            for step in range(len(history) + 1, args.max_actions + 1):
+            for step in budget.steps(history, print):
+                if getattr(contract.endpoint, 'strategy', None) == 'video_playback':
+                    inspection = verify(page, contract, step=step)
+                    boundary = budget.boundary(inspection)
+                    if boundary:
+                        stop_reason = boundary
+                        break
                 before, handles = observe(page)
                 try:
                     perceived = perception.perceive(before)
                     print(f'\n[{step}/{args.max_actions}] Asking persona...', flush=True)
-                    decision = perception.decide(explore_next, persona, perceived, history)
+                    decision_context = dict(persona, remaining_objectives=budget.remaining)
+                    budget.check_time()
+                    decision = perception.decide(explore_next, decision_context, perceived, history)
                     print(f"{decision.get('action')} target={decision.get('target')} | {decision.get('reason')}", flush=True)
                     row = journal.begin(step, before, decision, round(time.monotonic() - started, 2))
                     perception.record_before(journal, row, perceived)
                     target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
                     journal.capture(row, page, run_dir, 'before', capture_step, target)
+                    budget.check_time()
                     result = perception.execute(journal, row, perceived, execute, page, handles, args.url)
                     page.wait_for_timeout(1000)
                     journal.observe_after(row, page, observe, release)
@@ -293,7 +305,7 @@ def main():
                     verification = verify(page, contract, step=step)
                     save(run_dir / 'history.json', history)
                     context.storage_state(path=str(run_dir / 'browser_state.json'))
-                    progress_report = {
+                    progress_report = {'url':args.url,
                         'persona': persona['name'], 'run_status': 'running',
                         'execution_status': 'partial', 'task': contract.description,
                         'review_status': 'unavailable', 'actions_recorded': len(history),
@@ -303,10 +315,17 @@ def main():
                         'note': 'Provisional progress only; persona experience review has not run.'}
                     progress_report['perception_policy'] = perception.report(history)
                     attach_verification(progress_report, contract, verification)
+                    budget.observe(row)
+                    budget.ledger(progress_report, history)
+                    progress_report['interaction_budget'] = budget.snapshot(history, 'running')
                     save(run_dir / 'report.json', progress_report)
                     print(f"Result: {result}; changes: {row['observed_change']}", flush=True)
                     if result == 'outcome_unknown':
                         stop_reason = 'Uncertain action dispatch; automatic retries disabled.'
+                        break
+                    boundary = budget.boundary(verification)
+                    if boundary:
+                        stop_reason = boundary
                         break
                     if row.get('perception_rejection') or result == 'perception_scanned' or result.startswith('refresh_required:'):
                         continue  # Observe anew; never rebind the old ID.
@@ -315,9 +334,9 @@ def main():
                     if result.startswith('blocked:') or result == 'automation_error':
                         stop_reason = 'Execution boundary: ' + result
                         break
-                    if verification.task_outcome == 'verified_complete':
+                    if not budget.remaining:
                         execution_status = 'finished'
-                        stop_reason = 'Configured observable endpoint independently verified.'
+                        stop_reason = 'All required objectives independently verified.'
                         break
                     if decision.get('action') == 'stop':
                         execution_status = 'finished'
@@ -328,7 +347,10 @@ def main():
                         break
                 finally:
                     release(handles)
+            stop_reason = budget.reason or stop_reason
             verification = verify(page, contract, step=len(history) or None, final=True)
+        except BudgetExpired as exc:
+            stop_reason = str(exc)
         except KeyboardInterrupt:
             execution_status = 'cancelled'
             verification = unverified('Session cancelled before final endpoint inspection.')
@@ -378,6 +400,8 @@ def main():
             report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure' if isinstance(exc, ModelRequestError) else 'processing_failure')
             report['review_error'] = str(exc) or 'Review interrupted'
             report['limitations'].append('Review failed; empty findings does not mean no issues.')
+    budget.ledger(report, history)
+    report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
     report['objective_report'] = objective_report(report, history)
     save(run_dir / 'report.json', report)
     print(f"\n{stop_reason}\nRecorded {len(history)} steps; "

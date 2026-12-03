@@ -52,6 +52,8 @@ class VideoTests(unittest.TestCase):
             self.assertEqual([r['action_status'] for r in history],['executed','blocked','executed','executed'])
             self.assertEqual(history[1]['dispatch_state'],'not_dispatched')
             report=storage.read(folder/'report.json')
+            self.assertEqual(report['interaction_budget']['outcome'], 'Task Completed')
+            self.assertEqual(report['interaction_budget']['executed_interactions'], 3)
             self.assertEqual(report['task_outcome'],'verified_complete',report['outcome_verification'])
             sample=report['outcome_verification']['evidence'][0]['observed']
             self.assertGreater(sample['end'],sample['start'])
@@ -69,6 +71,12 @@ class VideoTests(unittest.TestCase):
             for state in ('paused','consent','signin','unavailable'):
                 page.evaluate("id=>{let n=document.querySelector('h1'); n.id=id;}",state)
                 result=verify(page,contract,final=True)
+                from Backend.interaction_budget import InteractionBudget
+                budget = InteractionBudget(contract.description, 6, [])
+                boundary = budget.boundary(result)
+                if state in ('consent', 'signin'):
+                    self.assertTrue(boundary)
+                    self.assertEqual(budget.snapshot([], 'partial')['outcome'], 'Blocked — User Action Required')
                 self.assertEqual(result.evidence[0]['observed']['status'],state)
                 self.assertNotEqual(result.task_outcome,'verified_complete')
             browser.close()

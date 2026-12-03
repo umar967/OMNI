@@ -64,6 +64,6 @@ export function execution() {
       )
       .join(
         "",
-      )}<div class="hint spacer">Sessions run up to the configured interaction limit and cannot currently be paused. You may navigate away and return using the latest evaluation link in Settings.</div></aside></div>`
+      )}<div class="hint spacer">Sessions adapt their interaction budget to observed progress within an absolute limit and cannot currently be paused. You may navigate away and return using the latest evaluation link in Settings.</div></aside></div>`
   );
 }

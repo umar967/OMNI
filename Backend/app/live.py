@@ -1,6 +1,7 @@
 """Run the selected persona against a real page and retain its interaction journal."""
 import time
 import os
+from Backend.interaction_budget import BudgetExpired, InteractionBudget
 from Backend.objectives import objective_report, record_navigation
 from Backend.action_journal import ActionJournal
 from Backend.action_safety import install_navigation_guard
@@ -46,7 +47,9 @@ def run_live(item_id, plan, progress):
     attach_verification(report, contract, unverified('No endpoint inspection has run yet.'))
     db.write(folder / 'report.json', report)
     started = journal.started
-    stop_reason = 'Action limit reached; remaining areas are untested.'
+    budget = InteractionBudget(contract.description, plan['max_actions'], history)
+    budget.ledger(report, history)
+    stop_reason = 'Exploration ended.'
     retryable = False
     model_failed = False
     def check_stop():
@@ -77,27 +80,30 @@ def run_live(item_id, plan, progress):
                 page.on('dialog', lambda dialog: dialog.dismiss())
                 record_navigation(page, plan['url'], report)
                 page.wait_for_timeout(1000)
-                for step in range(1, plan['max_actions'] + 1):
+                for step in budget.steps(history, lambda msg: progress(item_id, msg, stage='exploring')):
                     check_stop()
                     video = getattr(contract.endpoint, 'strategy', None) == 'video_playback'
                     if video:
                         inspection = verify(page, contract, step=step)
-                        sample = inspection.evidence[0]['observed'] if inspection.evidence else {}
-                        if sample.get('status') in ('consent', 'signin', 'unavailable', 'media_error'):
-                            stop_reason = inspection.reason
+                        boundary = budget.boundary(inspection)
+                        if boundary:
+                            stop_reason = boundary
                             progress(item_id, stop_reason, stage='exploring')
                             break
                     before, handles = observe(page)
                     try:
                         perceived = perception.perceive(before)
                         progress(item_id, f'Step {step}: persona is deciding what to do.', stage='exploring')
-                        decision = perception.decide(explore_next, persona, perceived, history)
+                        decision_context = dict(persona, remaining_objectives=budget.remaining)
+                        budget.check_time()
+                        decision = perception.decide(explore_next, decision_context, perceived, history)
                         check_stop()
                         row = journal.begin(step, before, decision, round(time.monotonic()-started, 2))
                         perception.record_before(journal, row, perceived)
                         target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
                         journal.capture(row, page, folder, 'before', capture_step, target)
                         check_stop()
+                        budget.check_time()
                         result = perception.execute(journal, row, perceived, execute, page, handles, plan['url'])
                         if result == 'executed' and decision.get('action') == 'press' and decision.get('value') == 'Enter':
                             # Search can replace results in place or navigate. Reobserve even on timeout.
@@ -111,6 +117,9 @@ def run_live(item_id, plan, progress):
                         journal.capture(row, page, folder, 'after', capture_step)
                         verification = verify(page, contract, step=step)
                         attach_verification(report, contract, verification)
+                        budget.observe(row)
+                        budget.ledger(report, history)
+                        report['interaction_budget'] = budget.snapshot(history, 'running')
                         report['actions_recorded'] = len(history)
                         report['perception_policy'] = perception.report(history)
                         db.write(folder / 'report.json', report)
@@ -118,9 +127,9 @@ def run_live(item_id, plan, progress):
                         if video:
                             journal.update(row, playback_inspection=verification.model_dump())
                             progress(item_id, verification.reason, stage='exploring')
-                            sample = verification.evidence[0]['observed'] if verification.evidence else {}
-                            if sample.get('status') in ('consent', 'signin', 'unavailable', 'media_error'):
-                                stop_reason = verification.reason
+                            boundary = budget.boundary(verification)
+                            if boundary:
+                                stop_reason = boundary
                                 break
                         check_stop()
                         if result == 'outcome_unknown':
@@ -128,9 +137,9 @@ def run_live(item_id, plan, progress):
                             break
                         if row.get('perception_rejection') or result == 'perception_scanned' or result.startswith('refresh_required:'):
                             continue  # A new observation gets new IDs and handles.
-                        if verification.task_outcome == 'verified_complete':
+                        if not budget.remaining:
                             report['execution_status'] = 'finished'
-                            stop_reason = 'Configured observable endpoint independently verified.'
+                            stop_reason = 'All required objectives independently verified.'
                             break
                         if decision.get('action') == 'stop':
                             report['execution_status'] = 'partial' if video else 'finished'
@@ -155,6 +164,7 @@ def run_live(item_id, plan, progress):
                             break
                     finally:
                         release(handles)
+                stop_reason = budget.reason or stop_reason
                 attach_verification(report, contract, verify(page, contract, step=len(history) or None, final=True))
                 if report['task_outcome'] != 'verified_complete':
                     seconds = os.getenv('OMNI_FINAL_INSPECTION_SECONDS', '0')
@@ -169,6 +179,9 @@ def run_live(item_id, plan, progress):
                             page.wait_for_timeout(1000)
             finally:
                 browser.close()
+    except BudgetExpired as exc:
+        stop_reason = str(exc)
+        report['run_status'] = 'finished'
     except (KeyboardInterrupt, SessionStopped):
         stop_reason = 'Session cancelled; partial evidence retained.'
         report['execution_status'] = 'cancelled'
@@ -204,6 +217,8 @@ def run_live(item_id, plan, progress):
         except Exception:
             report['review_disposition'] = 'processing_failure'
             report['review_error'] = 'Experience review failed. Recorded interactions remain available.'
+    budget.ledger(report, history)
+    report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
     report['objective_report'] = objective_report(report, history)
     db.write(folder / 'report.json', report)
     complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')

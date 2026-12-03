@@ -126,3 +126,13 @@ html = report();
 for (const text of ["Task Not Completed", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
   assert.ok(html.includes(text));
 console.log("Objective verdict, uncertainty, evidence and escaping checks passed.");
+
+state.report.interaction_budget = {initial_budget:3, extension_count:1, absolute_ceiling:8,
+  total_interactions:5, executed_interactions:4, completed:["Open site"], remaining:["Find tea"],
+  outcome:"Stopped — Resource Limit Reached", execution_status:"partial",
+  extensions:[{step:3, reason:"Observed new results"}]};
+html = report();
+for (const text of ["Stopped — Resource Limit Reached","Initial estimate 3","Recorded interactions 5",
+                    "Browser actions executed 4","Step 3 · Observed new results"])
+  assert.ok(html.includes(text));
+console.log("Adaptive interaction budget rendering passed.");
