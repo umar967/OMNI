@@ -7,7 +7,7 @@ const feedbackCount = (r) => {
   const f = r.persona_feedback || {};
   return (f.overall_impression ? 1 : 0) + ["what_worked_well", "difficult_moments", "suggested_improvements"].reduce((n, key) => n + (f[key]?.length || 0), 0);
 };
-const reviewDetails = {all_rejected:"Review received · all claims rejected by evidence validation", partially_accepted:"Review partially accepted", accepted:"Reviewed", invalid_response:"Invalid review response", provider_failure:"Provider failure", processing_failure:"Review processing failed"};
+const reviewDetails = {all_rejected:"No usable persona comments", partially_accepted:"Review partially accepted", accepted:"Reviewed", invalid_response:"Invalid review response", provider_failure:"Provider failure", processing_failure:"Review processing failed"};
 const reviewLabel = (value, detail) => reviewDetails[detail] || (value === "completed" ? "Reviewed" : ["partial", "not_completed"].includes(value) ? "Review incomplete" : value === "unavailable" ? "Review unavailable" : value || "Not recorded");
 const title = (r) => exploration(r) ? `Browser exploration · ${r.actions_recorded || 0} recorded actions` : r.task || r.id;
 
@@ -79,7 +79,10 @@ function findings(r) {
 }
 
 function recommendations(r) {
-  if (exploration(r)) return "";
+  if (exploration(r)) {
+    const suggestions = r.persona_feedback?.suggested_improvements || [];
+    return suggestions.length ? `<section><h2>Developer recommendations</h2>${suggestions.map(i=>`<p>${esc(i.comment)}</p>`).join("")}</section>` : "";
+  }
   const items = r.findings.map((f, i) => ({ ...f, number: i + 1 })).filter(f => f.recommendation);
   return items.length ? `<section class="spacer"><h2>Developer recommendations</h2>${items.map(f => `<div class="hint spacer"><strong>OM-${f.number} · ${esc(f.issue)}</strong><p>${esc(f.recommendation)}</p></div>`).join("")}</section>` : "";
 }
@@ -87,11 +90,12 @@ function recommendations(r) {
 function feedback(r) {
   const data = r.persona_feedback;
   if (r.review_disposition === "all_rejected" || r.review_disposition === "invalid_response")
-    return `<div class="hint warning spacer"><strong>${esc(reviewLabel(r.review_status,r.review_disposition))}</strong><p>${esc(r.review_error)}</p></div>`;
+    return `<div class="hint warning spacer"><strong>${esc(reviewLabel(r.review_status,r.review_disposition))}</strong><p>${esc(r.review_disposition === "all_rejected" ? "See the recorded visit and review limitations." : r.review_error)}</p></div>`;
   if (!data) return exploration(r) ? `<div class="hint warning spacer"><strong>Persona feedback is unavailable</strong><p>${esc(r.review_error || r.stop_reason || "The model review did not finish.")}</p><p>${r.actions_recorded || 0} actions were recorded. Open Evidence to inspect them. No usability verdict was produced.</p></div>` : "";
-  return `<section class="spacer"><span class="evidence-label interpretation">PERSONA INTERPRETATION</span><h2>Persona-specific perspective</h2><p class="muted spacer">${esc(r.feedback_note || "AI-inferred reactions from recorded interactions, not measured human feelings.")}</p>
+  return `<section class="spacer"><span class="evidence-label interpretation">PERSONA INTERPRETATION</span><h2>Persona experience</h2><p class="muted spacer">${esc(r.feedback_note || "AI-inferred reactions from recorded interactions, not measured human feelings.")}</p>
+    ${Object.values(data).flat().some(i=>i?.evidence_assessment === "unconfirmed") ? "<p>Some interpretations have no independent confirmation. See the interaction timeline for available records.</p>" : ""}
     ${[["Overall impression", data.overall_impression ? [data.overall_impression] : []], ["What worked well", data.what_worked_well], ["Difficult moments", data.difficult_moments], ["Suggested improvements", data.suggested_improvements]].map(([label, items]) =>
-      items?.length ? `<div class="finding"><h3>${label}</h3>${items.map((item) => `<p class="spacer">${esc(item.comment)}</p><small>${item.classification === "ux_hypothesis" ? "Hypothesis — developer review required" : "Historical assertion — unverified"}. Quotation is contextual support only.<br>Steps ${esc((item.steps || []).join(", "))} · ${esc(item.evidence)}${item.evidence_id ? ` · ${esc(item.evidence_id)}` : ""}</small>`).join("")}</div>` : "").join("")}</section>`;
+      items?.length ? `<div class="finding"><h3>${label}</h3>${items.map((item) => `<p class="spacer">${esc(item.comment)}</p><small>${item.classification === "ux_hypothesis" ? "Hypothesis — developer review required" : "Historical assertion — unverified"}.${item.steps?.length ? " Steps " + esc(item.steps.join(", ")) : ""} ${esc(item.evidence || "")}${item.evidence_id ? ` · ${esc(item.evidence_id)}` : ""}</small>`).join("")}</div>` : "").join("")}</section>`;
 }
 
 function scope(r) {
@@ -127,6 +131,7 @@ function experienceSummary(r) {
     <div class="journey-outcome"><div><small>Task completion assessment</small><h3>${esc(r.objective_report?.objectives?.length && r.objective_report.objectives.every(o => o.verification_status === "VERIFIED") ? "TASK COMPLETED" : "TASK NOT COMPLETED")}</h3></div><div><small>Session ending</small><p>${esc(trace?.stop_reason || r.stop_reason || "Not recorded")}</p></div></div>
     ${r.interaction_budget ? `<details class="hint spacer"><summary>Interaction budget and progress</summary><p>${r.interaction_budget.mode === "fixed_pilot" ? `Fixed pilot limit ${esc(r.interaction_budget.absolute_ceiling)} · Dispatched ${esc(r.interaction_budget.dispatched_interactions)}` : `Initial estimate ${esc(r.interaction_budget.initial_budget)}`} · Extensions ${esc(r.interaction_budget.extension_count)} · Recorded interactions ${esc(r.interaction_budget.total_interactions)} · Browser actions executed ${esc(r.interaction_budget.executed_interactions ?? "Unknown")} · Dispatched total ${esc(r.interaction_budget.dispatched_interactions ?? "Unrecorded")}${r.interaction_budget.absolute_ceiling != null ? " · Absolute ceiling " + esc(r.interaction_budget.absolute_ceiling) : ""}</p>${r.interaction_budget.decisions_generated != null ? `<p>Decisions ${esc(r.interaction_budget.decisions_generated)} · Attempts ${esc(r.interaction_budget.actions_attempted)} · Blocked before dispatch ${esc(r.interaction_budget.blocked_before_dispatch)} · Acknowledged ${esc(r.interaction_budget.actions_acknowledged)} · Independently verified action effects ${esc(r.interaction_budget.independently_verified_actions)}</p>` : ""}<p>Execution: ${esc(r.interaction_budget.execution_status)}</p><p>Completed: ${esc(r.interaction_budget.completed.join(", ") || "None")}</p><p>Remaining: ${esc(r.interaction_budget.remaining.join(", ") || "None")}</p>${r.interaction_budget.extensions.map(e=>`<p>Step ${esc(e.step)} · ${esc(e.reason)}</p>`).join("")}</details>` : ""}
     ${r.objective_report ? `<p>${esc(r.objective_report.explanation)}</p><ol>${r.objective_report.objectives.map(o => `<li><strong>${esc(o.expected)}</strong> · ${esc(o.verification_status || o.status)}<p>${esc(o.actual)}</p>${o.source ? `<small>Source: ${esc(o.source)}</small>` : ""}${(o.evidence || []).map(e=>`<p>Step ${esc(e.step)} · ${esc(e.action)} · ${esc(e.execution || "Execution unrecorded")} · ${esc(e.dispatch || "Dispatch unrecorded")} · ${esc(e.after_available ? "Observed changes: " + (e.changed_fields.join(", ") || "none recorded") : "After-observation unavailable")}</p>`).join("")}<small>Reason certainty: ${esc(o.reason_certainty)}${o.steps.length ? " · Journey evidence, steps " + esc(o.steps.join(", ")) : ""}</small></li>`).join("")}</ol>` : ""}
+    ${r.persona_feedback?.overall_impression?.classification === "ux_hypothesis" ? `<p><strong>Simulated overall impression</strong> ${esc(r.persona_feedback.overall_impression.comment)}</p>` : ""}
     <p class="spacer">${esc(trace?.text || "No execution summary is available for this report.")}</p>
     ${r.outcome_verification ? `<details class="hint spacer"><summary>Independent endpoint verification</summary><p>${esc(r.outcome_verification.reason)}</p><p>Execution: ${esc(r.execution_status || "Not recorded")}</p>${(r.outcome_verification.evidence || []).map(e => `<div id="verification-${esc(e.id)}"><small>Evidence ${esc(e.id)} · ${esc(e.at)} · ${e.step ? `step ${esc(e.step)}` : "endpoint inspection"}</small><pre>${esc(JSON.stringify({conditions: e.conditions, observed: e.observed}, null, 2))}</pre></div>`).join("")}${(r.outcome_verification.limitations || []).map(x => `<p>${esc(x)}</p>`).join("")}</details>` : ""}</section>`;
 }
@@ -157,6 +162,7 @@ function evidence(r) {
         ${row.recovery_decision ? `<p>${esc(row.recovery_decision)}</p>` : ""}
         ${objectives.map(o => `<p><small>Linked objective · ${esc(o.expected)} · ${esc(o.verification_status || o.status)}</small></p>`).join("")}
         ${row.evidence_gaps?.length ? `<div class="hint warning spacer"><strong>Incomplete evidence</strong>${row.evidence_gaps.map(g => `<p>${esc(g)}</p>`).join("")}</div>` : ""}
+        ${row.experience_note ? `<p><strong>Simulated experience:</strong> ${esc(row.experience_note)}</p>` : ""}
         ${row.reason ? `<p class="muted spacer"><strong>Agent's stated intention:</strong> ${esc(row.reason)}</p>` : ""}
         ${issues.length ? `<div class="hint spacer"><strong>Associated candidate issues</strong>${issues.map(f => `<p>OM-${f.number} · ${esc(f.issue)} <span class="badge">${f.classification === "ux_hypothesis" ? "Hypothesis — unverified" : "Historical assertion — unverified"}</span></p>`).join("")}</div>` : ""}
         ${captures}</article>`;
@@ -164,7 +170,7 @@ function evidence(r) {
 }
 
 export function reportPanel(r) {
-  return `${state.reportTab === "Overview" ? `${experienceSummary(r)}${perceptionPolicy(r)}${claimDetails(r)}<h2 class="spacer">${exploration(r) ? "Potential UX issues" : "Model observations"}</h2>${findings(r)}${recommendations(r)}${feedback(r)}${unsupportedClaims(r)}` : state.reportTab === "Review cases" ? scope(r) : ["loading","pending"].includes(state.evidenceStatus) ? '<p role="status">Loading interaction evidence…</p>' : state.evidenceStatus === "error" ? empty("Evidence could not be loaded.", btn("Retry","report-tab","ghost","Evidence")) : evidence(r)}
+  return `${state.reportTab === "Overview" ? `${experienceSummary(r)}${feedback(r)}${perceptionPolicy(r)}${claimDetails(r)}<h2 class="spacer">${exploration(r) ? "Potential UX issues" : "Model observations"}</h2>${exploration(r) && !r.findings.length && r.persona_feedback?.difficult_moments?.length ? r.persona_feedback.difficult_moments.map(i=>`<p>Simulated persona difficulty · ${esc(i.comment)}</p>`).join("") : findings(r)}${recommendations(r)}${unsupportedClaims(r)}` : state.reportTab === "Review cases" ? scope(r) : ["loading","pending"].includes(state.evidenceStatus) ? '<p role="status">Loading interaction evidence…</p>' : state.evidenceStatus === "error" ? empty("Evidence could not be loaded.", btn("Retry","report-tab","ghost","Evidence")) : evidence(r)}
     ${r.limitations?.length ? `<details class="hint spacer"><summary>Limitations and unverified observations</summary>${r.limitations.map((v) => `<p>${esc(v)}</p>`).join("")}</details>` : ""}`;
 }
 

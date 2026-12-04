@@ -215,7 +215,9 @@ class FindingValidationTests(unittest.TestCase):
         second['after']['controls'][0]['name'] = 'Unrelated'
         raw = review()
         raw['persona_feedback'] = {'overall_impression':{'comment':'This could help navigation.', 'steps':[1,2], 'evidence':'Continue'}}
-        self.assertIsNone(clean_review(raw, [record(),second])['persona_feedback']['overall_impression'])
+        item = clean_review(raw, [record(),second])['persona_feedback']['overall_impression']
+        self.assertEqual(item['evidence'], '')
+        self.assertEqual(item['evidence_assessment'], 'unconfirmed')
 
     def test_clean_interface_does_not_force_findings_or_make_review_unavailable(self):
         row = record()

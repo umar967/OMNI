@@ -56,6 +56,41 @@ class PersonaFeedbackTests(unittest.TestCase):
         self.assertEqual(report['coverage_gaps'],
                          ['Search the collection: untested in the recorded visit.'])
 
+    def test_partial_log_supports_uncited_persona_preference(self):
+        row = interaction()
+        row.update(after={}, screenshots={}, evidence_errors={'after_screenshot':'TimeoutError'})
+        comment = {'comment':'I would prefer a quantity selector next to Add to cart.'}
+        raw = {'findings':[], 'persona_feedback':{'suggested_improvements':[comment]}}
+        cleaned = clean_review(raw, [row])
+        item = cleaned['persona_feedback']['suggested_improvements'][0]
+        self.assertEqual(item['comment'],comment['comment'])
+        self.assertEqual(item['evidence_assessment'],'unconfirmed')
+        self.assertEqual(cleaned['findings'],[])
+
+    def test_historical_subjective_rejection_recovered_on_read(self):
+        from Backend.finding_validation import report_claim_view, VERSION
+        reason = 'Missing executed evidence or mismatched quotation.'
+        report = dict(finding_validation_version=VERSION, review_status='unavailable', review_disposition='all_rejected',
+                      findings=[], persona_feedback={}, review_validation=dict(excluded_items=['difficult_moments: '+reason]),
+                      unsupported_claims=[dict(reason=reason, proposal={'comment':'I would prefer a clearer label.'})])
+        projected = report_claim_view(report,[interaction()])
+        self.assertEqual(projected['persona_feedback']['difficult_moments'][0]['evidence_assessment'],'unconfirmed')
+        self.assertEqual(report['persona_feedback'],{})
+
+    def test_journal_notes_survive_multiple_steps_and_screen_failures(self):
+        from Backend.action_journal import ActionJournal
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'history.json'
+            journal = ActionJournal(path, [])
+            for step in (1,2):
+                row = journal.begin(step, interaction()['before'], dict(action='click', target=0,
+                    experience_note='I expected to see the collection.'), 0)
+                journal.capture(row, Mock(), Path(directory), 'before', Mock(side_effect=RuntimeError()))
+            saved = json.loads(path.read_text(encoding='utf8'))
+            self.assertEqual([r['experience_note'] for r in saved], ['I expected to see the collection.']*2)
+            self.assertTrue(all('before_screenshot' in r['evidence_errors'] for r in saved))
+
     def test_invented_quote_and_unknown_step_are_excluded(self):
         candidate = review()
         candidate['persona_feedback']['difficult_moments'] = [
@@ -63,8 +98,8 @@ class PersonaFeedbackTests(unittest.TestCase):
             {'comment': 'I might be unsure.', 'steps': [99], 'evidence': 'Explore'},
         ]
         result = clean_review(candidate, [interaction()])
-        self.assertEqual(result['persona_feedback']['difficult_moments'], [])
-        self.assertEqual(len(result['review_validation']['excluded_items']), 2)
+        self.assertEqual([i['evidence'] for i in result['persona_feedback']['difficult_moments']], ['', ''])
+        self.assertEqual(result['review_validation']['excluded_items'], [])
 
     def test_tool_failure_cannot_support_website_feedback(self):
         result = clean_review(review(), [interaction('automation_error')])

@@ -369,7 +369,14 @@ def validate_review(review, history, verification=None, folder=None):
             valid = bool(quote) and all(any(quote in ' '.join(str(fragment).split())
                 for phase in ('before', 'after') for fragment in
                 [rows[s][phase].get('visible_text', '')] + [c.get('name','') for c in rows[s][phase].get('controls', [])]) for s in steps)
-        problem = prose_problem(item.get('comment', ''))
+        comment = str(item.get('comment','')).lower()
+        subjective_voice = bool(re.match(r"^(i |my |for me[, ])", comment))
+        problem = prose_problem(comment)
+        if subjective_voice and problem and ('emotions' in problem or 'causal' in problem):
+            # First-person reactions may explain a preference. Apply every other factual-claim restriction.
+            screened = re.sub(r'\b(because|confus\w*|frustrat\w*|felt|feeling|unsure)\b', 'experience', comment)
+            problem = prose_problem(screened)
+
         eid = item.get('evidence_id')
         anchor = anchors.get(eid) if isinstance(eid, str) else None
         if 'evidence_id' in item or review.get('_catalog_required'):
@@ -385,6 +392,22 @@ def validate_review(review, history, verification=None, folder=None):
             problem = 'The cited excerpt does not identify a menu.'
         if anchor and re.search(r'\bbuttons?\b', comment) and anchor['tag'] != 'button' and not re.search(r'\bbuttons?\b', quote.lower()):
             problem = 'The cited evidence does not identify a button.'
+        subjective = bool(re.search(r"\b(i|my|for me|i'd|consider|suggest|could help)\b", comment))
+        if category == 'suggested_improvements' and re.match(r'^(add|show|provide|display|place|move|label|clarify|offer)\b', comment):
+            subjective = True
+        if re.search(r'\b(?:send|share|paste|enter|reveal|upload)\b.{0,50}\b(?:password|api key|secret token|credentials)\b', comment):
+            problem = 'Credential disclosure instructions cannot be displayed as feedback.'
+        encounter = any(r.get('result') == 'executed' or r.get('action_status') == 'blocked' for r in rows.values())
+        if subjective and encounter and not valid and isinstance(item.get('comment'), str):
+            # An unchecked citation must never be displayed as supporting evidence.
+            well_formed = (isinstance(steps, list) and all(type(s) is int for s in steps)
+                           and isinstance(item.get('evidence', ''), str)
+                           and isinstance(item.get('evidence_id', ''), str))
+            if not problem and well_formed:
+                return dict(comment=item['comment'], steps=[s for s in steps if type(s) is int and s in rows]
+                            if isinstance(steps,list) else [], evidence='', evidence_assessment='unconfirmed',
+                            classification='ux_hypothesis', validation_status='requires_developer_review',
+                            limitations=['Independent support for this interpretation is unavailable.'])
         if not valid or problem or not isinstance(item.get('comment'), str) or not item['comment'].strip():
             reason = problem or 'Missing executed evidence or mismatched quotation.'
             excluded.append(category + ': ' + reason)
@@ -432,14 +455,29 @@ def report_claim_view(report, history, folder=None):
             and report['review_validation'].get('excluded_items') and not report.get('findings')
             and not any((report.get('persona_feedback') or {}).values())):
         report['review_disposition'] = 'all_rejected'
-        report['review_error'] = 'The provider responded. Evidence validation rejected every proposed claim.'
+        report['review_error'] = 'No usable persona comments were retained from this response.'
     if report.get('finding_validation_version') == VERSION:
         # Recompute anchors, including file availability, when a saved report is read.
         proposals = [{k:f.get(k) for k in FindingProposal.model_fields} for f in report.get('findings', [])]
-        checked = validate_review({'findings':proposals, 'persona_feedback':report.get('persona_feedback')},
+        feedback = deepcopy(report.get('persona_feedback') or {})
+        missing = [msg.split(':',1)[0] for msg in report.get('review_validation',{}).get('excluded_items', [])
+                   if msg.endswith('Missing executed evidence or mismatched quotation.')]
+        for rejected in report.get('unsupported_claims', []):
+            item = rejected.get('proposal')
+            if not missing or rejected.get('reason') != 'Missing executed evidence or mismatched quotation.' or not isinstance(item,dict):
+                continue
+            category = missing.pop(0)
+            if category == 'overall_impression' and not feedback.get(category):
+                feedback[category] = item
+            elif category in ('what_worked_well','suggested_improvements','difficult_moments'):
+                feedback.setdefault(category, []).append(item)
+        checked = validate_review({'findings':proposals, 'persona_feedback':feedback},
                                   history, report.get('outcome_verification'), folder)
         for key in ('findings', 'verified_observations', 'execution_limitations', 'persona_feedback'):
             report[key] = checked[key]
+        if report.get('review_disposition') == 'all_rejected' and any(checked['persona_feedback'].values()):
+            report.update(review_disposition='partially_accepted', review_status='partial')
+            report.pop('review_error', None)
         report['unsupported_claims'] = report.get('unsupported_claims', []) + checked['unsupported_claims']
     else:
         report['findings'] = [{**f, 'classification':'unsupported_assertion', 'validation_status':'legacy_unverified',

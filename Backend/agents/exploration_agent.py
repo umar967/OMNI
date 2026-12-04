@@ -74,7 +74,7 @@ def apply_review(report, review):
         accepted = bool(report['findings'] or any(report['persona_feedback'].values()))
         status, detail = ('partial', 'partially_accepted') if accepted else ('unavailable', 'all_rejected')
         if not accepted:
-            report['review_error'] = 'The provider responded. Evidence validation rejected every proposed claim.'
+            report['review_error'] = 'No usable persona comments were retained from this response.'
     else:
         status, detail = 'completed', 'accepted'
     report.update(review_status=status, review_disposition=detail)
@@ -97,7 +97,7 @@ def explore_next(persona, observation, history):
         'action': {'type': 'STRING', 'enum': ['click', 'fill', 'select', 'check',
                     'hover', 'press', 'scroll', 'back', 'home', 'wait', 'stop', 'scan']},
         'target': {'type': 'INTEGER'}, 'value': {'type': 'STRING'},
-        'reason': {'type': 'STRING'}, 'area': {'type': 'STRING'}},
+        'experience_note': {'type':'STRING'}, 'reason': {'type': 'STRING'}, 'area': {'type': 'STRING'}},
         'required': ['action', 'target', 'value', 'reason', 'area']}
     recent_history = compact_history(history)[-25:]
     filled_searches = [c['id'] for c in observation['controls']
@@ -149,7 +149,7 @@ messages, deletion or irreversible form submissions. Inspect account forms but
 do not submit them. Boundary blocks are coverage gaps, not website defects.
 Do not invent experiences or errors. DOM evidence cannot establish visual contrast,
 layout, readability, human frustration or human completion time.
-Keep reason and area short. Return exactly one complete JSON object.
+Optionally give a short first-person experience_note describing an expectation, difficulty or suggestion from the permitted view. Omit input values, identifiers, credentials and private reasoning. Keep reason and area short. Return exactly one complete JSON object.
 """, schema)
 
 

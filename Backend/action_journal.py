@@ -5,6 +5,7 @@ before calling Playwright; an interrupted dispatch is never assumed to have fail
 """
 from copy import deepcopy
 from datetime import datetime, timezone
+import re
 import json
 import os
 from pathlib import Path
@@ -93,6 +94,12 @@ class ActionJournal:
             action_status='attempted', dispatch_state='not_dispatched', result='attempted',
             automation_error=None, observed_change={}, screenshots={}, capture_metadata={},
             evidence_errors={}, timestamps={'decision_saved': now()}))
+        note = row['decision'].pop('experience_note', None)
+        if isinstance(note, str) and note.strip() and len(note) <= 320:
+            value = str(decision.get('value') or '')
+            if (not value or value.casefold() not in note.casefold()) and not re.search(
+                    r'@|https?://|[A-Za-z0-9_/-]{24,}|password|token|api.?key|credential', note, re.I):
+                row['experience_note'] = note.strip()
         self.history.append(row)
         self.flush()  # Failure here aborts before any browser action.
         return row

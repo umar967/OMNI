@@ -321,7 +321,7 @@ def project_history(history: list[dict], policy_key: str | None = None) -> list[
             result = 'blocked: action rejected' if row.get('action_status') == 'blocked' else 'automation_error'
         projected.append({'step': row.get('step'), 'before': before,
                           'journal_version':1 if known and row.get('journal_version') == 1 else None,
-                          'after': after, 'decision':{'action':action, 'target':decision.get('target') if known and type(decision.get('target')) is int else -1},
+                          'after': after, 'experience_note':row.get('experience_note') if known else None, 'decision':{'action':action, 'target':decision.get('target') if known and type(decision.get('target')) is int else -1},
                           'result':result, 'action_status':row.get('action_status') if known else 'unavailable',
                           'automation_error':'Browser action unavailable.' if result == 'automation_error' else None,
                           'observed_change': {k:before[k] != after[k] for k in ('url','visible_text','controls')}

@@ -113,8 +113,8 @@ state.report.review_disposition = 'all_rejected';
 state.report.review_error = 'The provider responded. Evidence validation rejected every proposed claim.';
 state.reportTab = 'Overview';
 html = report();
-assert.ok(html.includes('Review received · all claims rejected by evidence validation'));
-assert.ok(html.includes('The provider responded.'));
+assert.ok(html.includes('No usable persona comments'));
+assert.ok(!html.includes('Evidence validation rejected every proposed claim'));
 console.log('Evidence-validation review disposition rendering passed.');
 
 state.report.objective_report = {
