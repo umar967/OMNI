@@ -94,7 +94,7 @@ def run_live(item_id, plan, progress):
                     try:
                         perceived = perception.perceive(before)
                         progress(item_id, f'Step {step}: persona is deciding what to do.', stage='exploring')
-                        decision_context = dict(persona, remaining_objectives=budget.remaining)
+                        decision_context = budget.decision_context(persona, history)
                         budget.check_time()
                         decision = perception.decide(explore_next, decision_context, perceived, history)
                         check_stop()
@@ -125,6 +125,7 @@ def run_live(item_id, plan, progress):
                         attach_verification(report, contract, verification)
                         budget.observe(row)
                         budget.ledger(report, history)
+                        journal.update(row, related_objective_ids=[o['id'] for o in budget.objectives if step in o['steps']])
                         report['interaction_budget'] = budget.snapshot(history, 'running')
                         report['actions_recorded'] = len(history)
                         report['perception_policy'] = perception.report(history)

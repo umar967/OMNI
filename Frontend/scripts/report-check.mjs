@@ -7,7 +7,7 @@ state.report = { kind: 'exploration', persona: 'Visitor', findings: [],
   review_status: 'not_completed' };
 let html = report();
 assert.ok(html.includes('Recorded task &lt;example&gt;'));
-assert.ok(html.includes('Completion not verified'));
+assert.ok(html.includes('TASK NOT COMPLETED'));
 assert.ok(!html.includes('Flow coverage'));
 state.report.outcome_verification = {reason: 'Endpoint inspected', evidence: [
   {id: 'sample-1', at: '2026-11-07', step: 1, conditions: {product_name: '<Lamp>'}, observed: {quantity: '2'}}
@@ -15,7 +15,7 @@ state.report.outcome_verification = {reason: 'Endpoint inspected', evidence: [
 state.report.execution_status = 'finished';
 state.report.journey_summary = {text: 'Cart inspected', outcome: 'Configured endpoint not satisfied'};
 html = report();
-assert.ok(html.includes('Configured endpoint not satisfied'));
+assert.ok(html.includes('TASK NOT COMPLETED'));
 assert.ok(html.includes('verification-sample-1'));
 assert.ok(html.includes('&lt;Lamp&gt;'));
 assert.ok(html.includes('Observable endpoint only'));
@@ -123,7 +123,7 @@ state.report.objective_report = {
     reason_certainty: "Unknown", steps: [2]}]
 };
 html = report();
-for (const text of ["Task Not Completed", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
+for (const text of ["TASK NOT COMPLETED", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
   assert.ok(html.includes(text));
 console.log("Objective verdict, uncertainty, evidence and escaping checks passed.");
 
@@ -132,7 +132,7 @@ state.report.interaction_budget = {initial_budget:3, extension_count:1, absolute
   outcome:"Stopped — Resource Limit Reached", execution_status:"partial",
   extensions:[{step:3, reason:"Observed new results"}]};
 html = report();
-for (const text of ["Stopped — Resource Limit Reached","Initial estimate 3","Recorded interactions 5",
+for (const text of ["TASK NOT COMPLETED","Initial estimate 3","Recorded interactions 5",
                     "Browser actions executed 4","Step 3 · Observed new results"])
   assert.ok(html.includes(text));
 console.log("Adaptive interaction budget rendering passed.");
@@ -143,7 +143,18 @@ state.report.objective_report.objectives[0].evidence = [{
   step:2, action:"click", execution:"executed", dispatch:"acknowledged", after_available:false
 }];
 html = report();
-assert.ok(html.includes("COMPLETION UNVERIFIED"));
+assert.ok(html.includes("TASK NOT COMPLETED"));
 assert.ok(html.includes("click · executed · acknowledged"));
 assert.ok(html.includes("After-observation unavailable"));
 console.log("Independent verdict and execution evidence rendering passed.");
+
+state.report.interaction_budget.mode = "fixed_pilot";
+state.report.interaction_budget.absolute_ceiling = 25;
+state.report.interaction_budget.dispatched_interactions = 25;
+state.report.interaction_budget.extension_count = 0;
+state.report.interaction_budget.extensions = [];
+html = report();
+assert.ok(html.includes("Fixed pilot limit 25"));
+assert.ok(html.includes("Dispatched 25"));
+assert.ok(html.includes("TASK NOT COMPLETED"));
+console.log("Fixed pilot limit and independent verdict rendering passed.");

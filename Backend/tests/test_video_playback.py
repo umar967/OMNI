@@ -45,7 +45,7 @@ class VideoTests(unittest.TestCase):
             stack.enter_context(patch.object(live,'review_run',return_value={'findings':[], 'persona_feedback':{}}))
             endpoint=dict(strategy='video_playback',expected_url=base+'watch.html',expected_title='Garden tour',title_selector='h1')
             live.run_live('media',dict(persona={'name':'Visitor'}, instructions='Play Garden tour',cases=[],
-                url=base,project_id=None,persona_id='visitor',max_actions=4,
+                url=base,project_id=None,persona_id='visitor',max_actions=25,
                 task_contract=dict(description='Play Garden tour',endpoint=endpoint)),Mock())
             folder=workspace/'results/exploration_media'
             history=storage.read(folder/'history.json')
@@ -53,7 +53,8 @@ class VideoTests(unittest.TestCase):
             self.assertEqual(history[1]['dispatch_state'],'not_dispatched')
             report=storage.read(folder/'report.json')
             self.assertEqual(report['interaction_budget']['outcome'], 'Task Completed')
-            self.assertEqual(report['interaction_budget']['executed_interactions'], 3)
+            self.assertEqual(report['interaction_budget']['dispatched_interactions'], 3)
+            self.assertEqual(report['interaction_budget']['extension_count'], 0)
             self.assertEqual(report['task_outcome'],'verified_complete',report['outcome_verification'])
             sample=report['outcome_verification']['evidence'][0]['observed']
             self.assertGreater(sample['end'],sample['start'])

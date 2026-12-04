@@ -77,10 +77,6 @@ is claim-level report validation: quoted text alone must not support a fabricate
 usability defect, causal conclusion or simulated human experience. Follow that
 with reproducible provider-backed pilot benchmarks.
 
-### Adaptive interaction budgets
+### Pilot interaction continuation
 
-Both runners estimate an initial budget from the objective ledger. Search, selection, comparison and verification contribute separate estimated costs. The dashboard plan field `max_actions` (default 60, range 1–60) and CLI `--max-actions` (default 40) set absolute ceilings. Existing saved plans retain their explicit ceilings. A run can extend its initial budget while incomplete. Four consecutive attempts without a novel observed state or a newly verified objective exhaust recovery. Existing safety and earlier loop stops still apply.
-
-`OMNI_EXECUTION_TIMEOUT_SECONDS` sets the positive wall-clock allowance per execution invocation (default 600). The runner checks the deadline before decisions and dispatch. In-flight provider calls and browser operations finish under their existing timeouts; evidence capture, cleanup and review can finish after the deadline. CLI resume counts earlier journal entries toward the interaction ceiling.
-
-A new state is a continuation signal only. The report requires independent objective evidence for **Task Completed** and records the reason and step for each extension.
+Dashboard and CLI evaluations start with 25 dispatched interactions by default. Testing Deck and CLI `--max-actions` configure the initial allowance. When another decision is needed at the boundary, recent progress and unfinished objectives permit an additional ten dispatches. Deadline and repeated-state tracking continue across every extension. Explicit stop decisions, safeguards, provider failures, authentication boundaries and cancellation can end the session earlier. Journal steps include blocked decisions, which consume no dispatch allowance. Executive completion requires independent evidence for every required objective.

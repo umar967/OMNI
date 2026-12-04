@@ -86,7 +86,7 @@ def objective_report(report, history):
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
     objectives = []
-    for kind, expected, subject in stages(instruction):
+    for number, (kind, expected, subject) in enumerate(stages(instruction), 1):
         status, actual, certainty, refs = 'Unable to verify', 'No independent evidence establishes this objective.', 'Unknown', []
         if kind == 'open' and history:
             before = history[0].get('before') or {}
@@ -207,10 +207,9 @@ def objective_report(report, history):
                     after_available=bool(row.get('after')), changed_fields=[k for k,v in row.get('observed_change', {}).items() if v],
                     screenshots=list(row.get('screenshots', {})), capture_errors=list(row.get('evidence_errors', {}))))
         code = {'Completed':'VERIFIED','Not completed':'FAILED','Blocked':'BLOCKED','Not attempted':'NOT ATTEMPTED','Unable to verify':'UNVERIFIED'}[status]
-        objectives.append(dict(expected=expected, status=status, verification_status=code, source=source, evidence=evidence_rows, actual=actual, reason_certainty=certainty, steps=refs))
+        objectives.append(dict(id=f"objective-{number}", expected=expected, status=status, verification_status=code, source=source, evidence=evidence_rows, actual=actual, reason_certainty=certainty, steps=refs))
     complete = all(item['status']=='Completed' for item in objectives)
-    executive = 'TASK COMPLETED' if complete else ('TASK NOT COMPLETED' if any(
-        item['verification_status'] in ('FAILED','BLOCKED','NOT ATTEMPTED') for item in objectives) else 'COMPLETION UNVERIFIED')
+    executive = 'TASK COMPLETED' if complete else 'TASK NOT COMPLETED'
     return dict(executive_status=executive, verdict='Task Completed' if complete else 'Task Not Completed', objectives=objectives,
                 explanation='Every required objective was independently verified.' if complete else
                 next((o['expected'] + ': ' + o['actual'] for o in objectives if o['verification_status'] in ('FAILED','BLOCKED','NOT ATTEMPTED')),

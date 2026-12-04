@@ -29,7 +29,7 @@ class CartEvidenceTests(unittest.TestCase):
         self.assertTrue(all(o['verification_status']=='VERIFIED' for o in result['objectives']))
 
     def test_cart_without_confirmed_add(self):
-        self.assertEqual(self.run_cart({'Lamps':3,'Oils':2},False)['executive_status'],'COMPLETION UNVERIFIED')
+        self.assertEqual(self.run_cart({'Lamps':3,'Oils':2},False)['executive_status'],'TASK NOT COMPLETED')
 
     def test_missing_and_wrong_quantity(self):
         for counts in ({'Lamps':3}, {'Lamps':3,'Oils':1}):

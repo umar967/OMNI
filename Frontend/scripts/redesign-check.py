@@ -111,7 +111,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.reload()
             assert page.locator('#target').input_value()==''
             assert page.locator('#persona').input_value()==''
-            assert page.locator('#persona option:disabled,#max-actions').count()==0
+            assert page.locator('#persona option:disabled').count()==0
+            assert page.locator('#max-actions').input_value() == '25'
             page.goto(base+'/#signup')
             page.locator('#account-email').fill('engineer@example.invalid')
             page.locator('#account-email').press('Tab')

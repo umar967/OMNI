@@ -8,7 +8,7 @@ import time
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
-from Backend.interaction_budget import BudgetExpired, InteractionBudget
+from Backend.interaction_budget import BudgetExpired, DEFAULT_PILOT_LIMIT, InteractionBudget, dispatch_count
 from Backend.objectives import objective_report, record_navigation
 from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
@@ -144,7 +144,7 @@ def coverage(history, catalog):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--url', default='http://127.0.0.1:5173/')
-    parser.add_argument('--max-actions', type=int, default=40)
+    parser.add_argument('--max-actions', type=int, default=DEFAULT_PILOT_LIMIT)
     parser.add_argument('--provider', choices=['gemini'], default='gemini')
     parser.add_argument('--model', help='Gemini model ID')
     parser.add_argument('--persona', type=Path, help='Built-in or custom persona JSON; defaults to first_time_user.json')
@@ -198,8 +198,6 @@ def main():
 
         if not history:
             parser.error('Cannot resume a run with no recorded actions')
-        if len(history) >= args.max_actions:
-            parser.error('--max-actions must be greater than the saved action count')
 
         args.url = history[0]['before']['url']
     else:
@@ -287,8 +285,8 @@ def main():
                 before, handles = observe(page)
                 try:
                     perceived = perception.perceive(before)
-                    print(f'\n[{step}/{args.max_actions}] Asking persona...', flush=True)
-                    decision_context = dict(persona, remaining_objectives=budget.remaining)
+                    print(f'\n[Step {step}; dispatched {dispatch_count(history)}/{args.max_actions}] Asking persona...', flush=True)
+                    decision_context = budget.decision_context(persona, history)
                     budget.check_time()
                     decision = perception.decide(explore_next, decision_context, perceived, history)
                     print(f"{decision.get('action')} target={decision.get('target')} | {decision.get('reason')}", flush=True)
@@ -323,6 +321,7 @@ def main():
                     attach_verification(progress_report, contract, verification)
                     budget.observe(row)
                     budget.ledger(progress_report, history)
+                    journal.update(row, related_objective_ids=[o['id'] for o in budget.objectives if step in o['steps']])
                     progress_report['interaction_budget'] = budget.snapshot(history, 'running')
                     save(run_dir / 'report.json', progress_report)
                     print(f"Result: {result}; changes: {row['observed_change']}", flush=True)

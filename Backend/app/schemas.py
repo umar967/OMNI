@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 from urllib.parse import urlsplit
+from Backend.interaction_budget import DEFAULT_PILOT_LIMIT
 from Backend.task_outcomes import TaskContract
 
 def valid_url(value):
@@ -48,7 +49,7 @@ class PlanInput(BaseModel):
     persona_id: str
     screenshot_id: str | None = None
     method: Literal['screenshot', 'live'] = 'screenshot'
-    max_actions: int = Field(default=60, ge=1, le=60)
+    max_actions: int = Field(default=DEFAULT_PILOT_LIMIT, ge=1, le=60)
     project_id: str | None = None
     mode: Literal['UX'] = 'UX'
     task_contract: TaskContract | None = None

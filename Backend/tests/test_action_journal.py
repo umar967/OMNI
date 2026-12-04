@@ -337,17 +337,17 @@ class RunnerJournalTests(unittest.TestCase):
                 fill = dict(action='fill', target=0, value='fictional query')
                 decisions = [fill, fill, dict(action='press', target=0, value='Enter')]
             if failure == 'multipage':
-                decisions = [dict(action='click', target=0)] * 6
-                states = [{**state, 'url':state['url'] + str(i)} for i in range(7)]
-                observed.side_effect = [(states[i+j], {}) for i in range(6) for j in (0,1)]
+                decisions = [dict(action='click', target=0)] * 36 + [dict(action='stop', target=-1)]
+                states = [{**state, 'url':state['url'] + str(i)} for i in range(38)]
+                observed.side_effect = [(states[i+j], {}) for i in range(37) for j in (0,1)]
             choose = stack.enter_context(patch(prefix + '.explore_next', side_effect=decisions))
             stack.enter_context(patch(prefix + '.review_run', return_value={}))
             if runner == 'live':
                 live.run_live('fixture', {'persona':{'name':'Visitor'}, 'instructions':'Find details', 'cases':[],
-                    'url':state['url'], 'project_id':None, 'persona_id':'visitor', 'max_actions':len(decisions)}, Mock())
+                    'url':state['url'], 'project_id':None, 'persona_id':'visitor', 'max_actions':2 if failure == 'repeat' else 25 if failure == "multipage" else len(decisions)}, Mock())
                 api.return_value.__enter__.return_value.chromium.launch.return_value.close.assert_called_once()
             else:
-                stack.enter_context(patch('sys.argv', ['explore','--url',state['url'],'--max-actions',str(len(decisions)),'--flows',str(root/'flows.json')]))
+                stack.enter_context(patch('sys.argv', ['explore','--url',state['url'],'--max-actions',str(2 if failure == "repeat" else 25 if failure == "multipage" else len(decisions)),'--flows',str(root/'flows.json')]))
                 with patch.dict('os.environ', {'GEMINI_API_KEY':'fixture-cli'}):
                     cli.main()
             directory = next((root/'results').glob('exploration_*'))
@@ -355,15 +355,15 @@ class RunnerJournalTests(unittest.TestCase):
             history = db.read(directory/'history.json')
             if failure == 'multipage':
                 budget = report['interaction_budget']
-                self.assertGreater(budget['extension_count'], 0)
-                self.assertEqual(budget['total_interactions'], 6)
-                self.assertEqual(budget['outcome'], 'Stopped — Resource Limit Reached')
+                self.assertEqual(budget['extension_count'], 2)
+                self.assertEqual(budget['dispatched_interactions'], 36)
+                self.assertEqual(budget['outcome'], 'Task Not Completed')
                 return
             if failure == 'repeat':
                 self.assertEqual([r['result'] for r in history], ['executed', 'blocked: automatic retry may duplicate a side effect', 'executed'])
                 self.assertEqual(history[1]['dispatch_state'], 'not_dispatched')
                 self.assertTrue(history[1]['duplicate_block'])
-                self.assertIn('alternative', choose.call_args.args[2][-1]['result'])
+                self.assertIn('alternative', choose.call_args_list[2].args[2][-1]['result'])
                 self.assertNotIn('fictional query', str(choose.call_args.args[2]))
                 return
             self.assertEqual(len(history), 1)
@@ -402,7 +402,7 @@ class RunnerJournalTests(unittest.TestCase):
             with self.subTest(runner=runner):
                 self.run_fixture(runner, 'repeat')
 
-    def test_multipage_extension_and_ceiling(self):
+    def test_continuation_beyond_two_thresholds_on_both_runners(self):
         for runner in ('live', 'cli'):
             with self.subTest(runner=runner):
                 self.run_fixture(runner, 'multipage')

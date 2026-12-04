@@ -115,7 +115,7 @@ PERSONA: {json.dumps(persona)}
 CURRENT VIEWPORT: {json.dumps(observation)}
 Currently populated search inputs (consider Enter if appropriate): {json.dumps(filled_searches)}
 PREVIOUS ACTIONS AND RESULTS: {json.dumps(recent_history)}
-Choose ONE next action; the program executes it and asks again. This is one
+Prioritize remaining_objectives and avoid revisiting completed_objectives unless needed for verification. Choose ONE next action; the program executes it and asks again. This is one
 decision in a continuing exploration, not a one-action test. Explore new areas,
 inspect target_before, matching_controls_after and action_status. After an executed fill,
 do not refill a populated field simply because the page did not navigate. If the current
