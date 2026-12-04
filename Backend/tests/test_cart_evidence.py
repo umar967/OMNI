@@ -38,12 +38,17 @@ class CartEvidenceTests(unittest.TestCase):
             self.assertEqual(result['objectives'][-1]['verification_status'],'FAILED')
 
     def test_ready_detail_requires_exact_identity(self):
-        c = contract('product_detail')
+        c = contract('product_detail', details_selector='.description')
         c.description = 'Open Arc Lamp'
         report = dict(task=c.description, url=c.endpoint.expected_url)
         row = dict(step=1, before=dict(url=c.endpoint.expected_url,visible_text='Product'))
-        attach_verification(report,c,evaluate_sample(c,sample(),step=1,final=True))
+        attach_verification(report,c,evaluate_sample(c,sample(detail_visible=True),step=1,final=True))
         self.assertEqual(objective_report(report,[row])['executive_status'],'TASK COMPLETED')
-        wrong = sample(rows=[dict(visible=True,name='Other lamp',quantity=None)])
+        wrong = sample(detail_visible=True,rows=[dict(visible=True,name='Other lamp',quantity=None)])
         attach_verification(report,c,evaluate_sample(c,wrong,step=1,final=True))
         self.assertEqual(objective_report(report,[row])['executive_status'],'TASK NOT COMPLETED')
+
+    def test_homepage_name_and_details_do_not_verify_detail_page(self):
+        c = contract('product_detail', expected_url='https://shop.test/', details_selector='.description')
+        result = evaluate_sample(c, sample(url=c.endpoint.expected_url,detail_visible=True),final=True)
+        self.assertNotEqual(result.task_outcome,'verified_complete')

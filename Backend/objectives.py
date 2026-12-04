@@ -20,7 +20,7 @@ def stages(instruction):
     for clause in re.split(r'\s+(?:and then|then|and)\s+(?=(?:search|find|add|open|play|watch|inspect|verify|select)\b)|[.;]\s+(?=[A-Z])', instruction, flags=re.I):
         clause = clause.strip(' .')
         search = re.fullmatch(r'(?:search for|find) (.+)', clause, re.I)
-        cart = re.fullmatch(r'add (.+?) to (?:the |my )?cart', clause, re.I)
+        cart = re.fullmatch(r'add (.+?) (?:to|in|into) (?:the |my )?cart', clause, re.I)
         video = re.fullmatch(r'(?:play|watch) (.+)', clause, re.I)
         if re.fullmatch(r'open the (?:starting )?(?:website|site)', clause, re.I):
             continue

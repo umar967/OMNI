@@ -90,7 +90,8 @@ def validate(current, expected, action, value, home):
     if current.get('url') != expected.get('url'):
         return 'refresh_required: page URL changed after observation'
     if current.get('semantic') != expected.get('semantic'):
-        return 'refresh_required: target meaning or destination changed'
+        changed = sorted(k for k in expected['semantic'] if current['semantic'].get(k) != expected['semantic'][k])
+        return 'refresh_required: target meaning or destination changed (' + ', '.join(changed) + ')'
     if not current.get('enabled') and not expected.get('enabled'):
         return 'blocked: disabled control'
     if not current.get('visible') or not current.get('enabled'):
@@ -168,41 +169,47 @@ def execute_validated(page, decision, observation, handles, home, on_dispatch=la
         if problem:
             return problem
         element.scroll_into_view_if_needed(timeout=1500)
+        if action == 'click':
+            # Resolve actionability (including pointer interception) before marking dispatch.
+            element.click(trial=True, timeout=1500)
         # Scrolling may trigger application handlers; check again after it.
         problem = validate(snapshot(element), expected, action, value, home)
         if problem:
             return problem
     except Exception:
-        return 'refresh_required: target could not be inspected before dispatch'
+        return 'refresh_required: original target could not be inspected or made actionable before dispatch'
     # Capture-phase guard closes the common hover/pointerdown -> changed click race.
     # It cannot sandbox arbitrary application JavaScript or guarantee server effects.
-    element.evaluate('''(el, expected) => {
-        const inspect = ''' + SNAPSHOT + ''';
-        const types = ['pointerover','mouseover','pointerdown','mousedown','mouseup','click',
-            'keydown','beforeinput','input','change','submit'];
-        const key = Symbol.for('omni.dispatch.guard');
-        window[key]?.remove();
-        const state = {blocked: false, clickValidated: false};
-        const guard = event => {
-            if (!event.composedPath().includes(el) && !(event.type === 'submit' && event.target === (el.form || el.closest('form')))) return;
-            // A click handler can legitimately change the label and trigger a fresh
-            // pointerover during layout. Keep checking subsequent clicks and submits.
+    try:
+        element.evaluate('''(el, expected) => {
+            const inspect = ''' + SNAPSHOT + ''';
+            const types = ['pointerover','mouseover','pointerdown','mousedown','mouseup','click',
+                'keydown','beforeinput','input','change','submit'];
+            const key = Symbol.for('omni.dispatch.guard');
+            window[key]?.remove();
+            const state = {blocked: false, clickValidated: false};
+            const guard = event => {
+                if (!event.composedPath().includes(el) && !(event.type === 'submit' && event.target === (el.form || el.closest('form')))) return;
+                // A click handler can legitimately change the label and trigger a fresh
+                // pointerover during layout. Keep checking subsequent clicks and submits.
 
-            const current = inspect(el);
-            if (state.blocked || !current.connected || !current.visible || !current.enabled ||
-                current.identity !== expected.identity || current.url !== expected.url ||
-                JSON.stringify(current.semantic) !== JSON.stringify(expected.semantic)) {
-                event.preventDefault(); event.stopImmediatePropagation();
-                const postClickHover = state.clickValidated && ['pointerover','mouseover'].includes(event.type);
-                if (!postClickHover) state.blocked = true;
-            } else if (event.type === 'click') {
-                state.clickValidated = true;
-            }
-        };
-        state.remove = () => types.forEach(t => window.removeEventListener(t, guard, true));
-        types.forEach(t => window.addEventListener(t, guard, true));
-        window[key] = state;
-    }''', expected)
+                const current = inspect(el);
+                if (state.blocked || !current.connected || !current.visible || !current.enabled ||
+                    current.identity !== expected.identity || current.url !== expected.url ||
+                    JSON.stringify(current.semantic) !== JSON.stringify(expected.semantic)) {
+                    event.preventDefault(); event.stopImmediatePropagation();
+                    const postClickHover = state.clickValidated && ['pointerover','mouseover'].includes(event.type);
+                    if (!postClickHover) state.blocked = true;
+                } else if (event.type === 'click') {
+                    state.clickValidated = true;
+                }
+            };
+            state.remove = () => types.forEach(t => window.removeEventListener(t, guard, true));
+            types.forEach(t => window.addEventListener(t, guard, true));
+            window[key] = state;
+        }''', expected)
+    except Exception:
+        return 'refresh_required: target unavailable while installing pre-dispatch guard'
     on_dispatch()
     # ElementHandle actions do not retarget replacements. A timeout after dispatch
     # is uncertain, even when Playwright's error text suggests a navigation error.

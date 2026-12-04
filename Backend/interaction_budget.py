@@ -16,6 +16,17 @@ def dispatch_count(history):
                for row in history)
 
 
+def interaction_counts(history, objectives):
+    verified_steps = {step for o in objectives if o.get('verification_status') == 'VERIFIED'
+                      and o.get('source') == 'independent endpoint' and o.get('expected','').lower().startswith('add ')
+                      for step in o.get('steps', [])}
+    return dict(dispatched_interactions=dispatch_count(history), decisions_generated=len(history),
+                actions_attempted=sum(r.get('decision',{}).get('action') not in ('scan','stop') for r in history),
+                blocked_before_dispatch=sum(r.get('action_status') == 'blocked' and r.get('dispatch_state') == 'not_dispatched' for r in history),
+                actions_acknowledged=sum(r.get('dispatch_state') == 'acknowledged' for r in history),
+                independently_verified_actions=len(verified_steps))
+
+
 class BudgetExpired(Exception):
     pass
 
@@ -147,7 +158,7 @@ class InteractionBudget:
         outcome = ('Blocked — User Action Required' if self.user_boundary else
                    'Task Completed' if self.completed and not self.remaining else
                    'Stopped — Resource Limit Reached' if self.resource else 'Task Not Completed')
-        return dict(mode=self.mode, dispatched_interactions=dispatch_count(history), initial_budget=self.initial, current_budget=self.limit, absolute_ceiling=None if self.mode == "continuation" else self.ceiling,
+        return dict(**interaction_counts(history, self.objectives), mode=self.mode, initial_budget=self.initial, current_budget=self.limit, absolute_ceiling=None if self.mode == "continuation" else self.ceiling,
                     extensions=list(self.extensions), extension_count=len(self.extensions),
                     total_interactions=len(history), completed=self.completed, remaining=self.remaining,
                     executed_interactions=sum(row.get('result') == 'executed' for row in history),

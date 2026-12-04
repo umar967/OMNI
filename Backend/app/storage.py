@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from .journey import journey_summary
+from Backend.interaction_budget import interaction_counts
 from Backend.objectives import objective_report
 from Backend.persona_engine.resolver import compatibility_record
 from Backend.task_outcomes import outcome_view
@@ -92,6 +93,8 @@ def reports():
             report['perception_policy'] = policy_report(report.get('perception_policy'), history)
             report = report_claim_view(report, history, p.parent)
             report['objective_report'] = objective_report(report, history)
+            if report.get('interaction_budget'):
+                report['interaction_budget'].update(interaction_counts(history, report['objective_report']['objectives']))
             report['journey_summary'] = journey_summary(report, history)
             report['summary'] = report['journey_summary']['text']
             snapshot=p.parent/'persona.json'
@@ -123,5 +126,7 @@ def report_evidence(item_id):
             filename = f'step-{row.get("step")}-{phase}.png'
             if row.get('screenshots', {}).get(phase) == filename and (path.parent/'evidence'/filename).is_file():
                 images[phase] = f'/api/reports/{item_id}/evidence/{filename}'
-        rows.append(dict(states,action_status=row.get('action_status', 'legacy_unverified'),dispatch_state=row.get('dispatch_state', 'not_recorded'),evidence_gaps=evidence_gaps(row, path.parent),evidence_errors=row.get('evidence_errors',{}),step=row.get('step'),elapsed_seconds=row.get('elapsed_seconds'),capture_metadata=row.get('capture_metadata',{}),action=decision.get('action'),reason=decision.get('reason'),result=row.get('result'),observed_change=row.get('observed_change',{}),screenshots=images,target_label=row.get('target_label','')))
+        rows.append(dict(states,target_id=decision.get('target'), target_identity=((row.get('intended_target') or {}).get('target_snapshot') or {}).get('identity'),
+                         validation_result=row.get('validation_result'), recovery_decision=row.get('recovery_decision'),
+                         related_objective_ids=row.get('related_objective_ids', []),action_status=row.get('action_status', 'legacy_unverified'),dispatch_state=row.get('dispatch_state', 'not_recorded'),evidence_gaps=evidence_gaps(row, path.parent),evidence_errors=row.get('evidence_errors',{}),step=row.get('step'),elapsed_seconds=row.get('elapsed_seconds'),capture_metadata=row.get('capture_metadata',{}),action=decision.get('action'),reason=decision.get('reason'),result=row.get('result'),observed_change=row.get('observed_change',{}),screenshots=images,target_label=row.get('target_label','')))
     return rows

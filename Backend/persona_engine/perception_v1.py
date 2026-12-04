@@ -313,6 +313,8 @@ def project_history(history: list[dict], policy_key: str | None = None) -> list[
         result = row.get('result') or 'unavailable'
         if not known:
             result = 'unverified_history'
+        elif row.get('validation_result') == 'refresh_required' and row.get('dispatch_state') == 'not_dispatched':
+            result = 'not dispatched: target changed or unavailable; select only from the fresh observation'
         elif row.get('duplicate_block') and row.get('action_status') == 'blocked':
             result = 'blocked: duplicate of executed action; choose an alternative'
         elif result not in ('executed', 'agent_stopped', 'outcome_unknown', 'perception_scanned'):

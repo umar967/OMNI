@@ -140,6 +140,9 @@ class ActionJournal:
             return row['result']
         row['timestamps']['execution_returned'] = now()
         self.update(row, result=result,
+                    validation_result='refresh_required' if result.startswith('refresh_required:') else ('passed' if dispatched else 'blocked'),
+                    recovery_decision='Reobserve and request a fresh decision within remaining safety limits.'
+                        if not dispatched and result.startswith('refresh_required:') else None,
                     action_status='executed' if result == 'executed' else 'blocked',
                     dispatch_state='acknowledged' if result == 'executed' else row['dispatch_state'])
         return result

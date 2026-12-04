@@ -63,6 +63,21 @@ class TargetRevalidationTests(unittest.TestCase):
         self.assertTrue(self.act(state, new_handles).startswith('refresh_required:'))
         self.assertEqual(self.page.evaluate('window.hits'), 0)
 
+    def test_overlay_blocks_before_dispatch_and_fresh_click_works(self):
+        state, handles = self.target()
+        self.page.evaluate("""() => {const overlay = document.createElement('div');
+            overlay.id='cover'; overlay.style='position:fixed;inset:0;z-index:100';
+            document.body.append(overlay);}""")
+        fired = Mock()
+        decision = dict(action='click',target=0)
+        result = execute(self.page, decision, state, handles, 'https://shop.test/', on_dispatch=fired)
+        self.assertTrue(result.startswith('refresh_required:'))
+        fired.assert_not_called()
+        self.page.locator('#cover').evaluate('el => el.remove()')
+        fresh, new_handles = observe(self.page)
+        self.addCleanup(release, new_handles)
+        self.assertEqual(self.act(fresh,new_handles),'executed')
+
     def test_newly_disabled_hidden_and_inert_controls(self):
         for mutation in ["el.disabled=true", "el.hidden=true", "el.style.opacity='0'", "el.setAttribute('aria-disabled','true')", "el.inert=true"]:
             with self.subTest(mutation=mutation):
@@ -326,6 +341,8 @@ class RunnerJournalTests(unittest.TestCase):
             stack.enter_context(patch.object(module, 'observe', observed))
             stack.enter_context(patch.object(module, 'capture_step', side_effect=RuntimeError('no capture')))
             def executor(*args, on_dispatch):
+                if failure == 'stale' and args[1].get('action') == 'hover':
+                    return 'refresh_required: original target replaced'
                 on_dispatch()
                 if failure == 'dispatch':
                     raise RuntimeError('navigation failed after click')
@@ -340,6 +357,8 @@ class RunnerJournalTests(unittest.TestCase):
                 decisions = [dict(action='click', target=0)] * 36 + [dict(action='stop', target=-1)]
                 states = [{**state, 'url':state['url'] + str(i)} for i in range(38)]
                 observed.side_effect = [(states[i+j], {}) for i in range(37) for j in (0,1)]
+            if failure == 'stale':
+                decisions = [dict(action='hover',target=0), dict(action='click',target=0), dict(action='stop',target=-1)]
             choose = stack.enter_context(patch(prefix + '.explore_next', side_effect=decisions))
             stack.enter_context(patch(prefix + '.review_run', return_value={}))
             if runner == 'live':
@@ -353,6 +372,12 @@ class RunnerJournalTests(unittest.TestCase):
             directory = next((root/'results').glob('exploration_*'))
             report = db.read(directory/'report.json')
             history = db.read(directory/'history.json')
+            if failure == 'stale':
+                self.assertEqual(history[0]['dispatch_state'],'not_dispatched')
+                self.assertIn('fresh observation',choose.call_args_list[1].args[2][0]['result'])
+                counts = report['interaction_budget']
+                self.assertEqual([counts[k] for k in ('decisions_generated','actions_attempted','blocked_before_dispatch','dispatched_interactions','actions_acknowledged')],[3,2,1,1,1])
+                return
             if failure == 'multipage':
                 budget = report['interaction_budget']
                 self.assertEqual(budget['extension_count'], 2)
@@ -406,3 +431,8 @@ class RunnerJournalTests(unittest.TestCase):
         for runner in ('live', 'cli'):
             with self.subTest(runner=runner):
                 self.run_fixture(runner, 'multipage')
+
+    def test_both_runners_replan_after_stale_target(self):
+        for runner in ('live','cli'):
+            with self.subTest(runner=runner):
+                self.run_fixture(runner,'stale')

@@ -20,6 +20,7 @@ class Endpoint(BaseModel):
     container_selector: Text
     ready_selector: Text
     item_selector: Text
+    details_selector: Text | None = None
     name_selector: Text
     product_name: Text | None = None
     query_selector: Text | None = None
@@ -120,6 +121,10 @@ SAMPLE = r"""c => {
     const ready = single(document, c.ready_selector);
     const busy = root && (root.matches('[aria-busy="true"]') || root.querySelector('[aria-busy="true"]'));
     const nodes = root ? [...root.querySelectorAll(c.item_selector)] : [];
+    const details = root && c.details_selector ? single(root, c.details_selector) : null;
+    const name = nodes.length === 1 ? single(nodes[0], c.name_selector) : null;
+    const detailVisible = !!(details && name && !details.contains(name) && !name.contains(details)
+        && text(details) && text(details) !== text(name));
     const rows = nodes.slice(0, 200).map(el => {
         const name = single(el, c.name_selector);
         const quantity = c.quantity_selector ? single(el, c.quantity_selector) : null;
@@ -127,7 +132,7 @@ SAMPLE = r"""c => {
     });
     const query = c.query_selector ? single(document, c.query_selector) : null;
     return {url: location.href, container: !!root, ready: !!ready && !busy,
-        rows, truncated: nodes.length > 200, query: text(query),
+        detail_visible: detailVisible, rows, truncated: nodes.length > 200, query: text(query),
         empty: !!(root && c.empty_selector && single(root, c.empty_selector))};
 }"""
 
@@ -222,6 +227,9 @@ def evaluate_sample(contract, sample, *, step=None, final=False):
     if c.strategy == 'product_listing':
         success = bool(rows)
     elif c.strategy == 'product_detail':
+        if urlsplit(sample['url']).path in ('','/') or not c.details_selector or sample.get('detail_visible') is not True:
+            result.reason = 'A distinct product page and visible product-specific detail were not established.'
+            return result
         success = len(rows) == len(matched) == 1
     elif c.strategy == 'product_search':
         if sample['query'] is None:
