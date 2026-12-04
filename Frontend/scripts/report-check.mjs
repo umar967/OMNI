@@ -136,3 +136,14 @@ for (const text of ["Stopped — Resource Limit Reached","Initial estimate 3","R
                     "Browser actions executed 4","Step 3 · Observed new results"])
   assert.ok(html.includes(text));
 console.log("Adaptive interaction budget rendering passed.");
+
+state.report.objective_report.executive_status = "COMPLETION UNVERIFIED";
+state.report.objective_report.objectives[0].verification_status = "UNVERIFIED";
+state.report.objective_report.objectives[0].evidence = [{
+  step:2, action:"click", execution:"executed", dispatch:"acknowledged", after_available:false
+}];
+html = report();
+assert.ok(html.includes("COMPLETION UNVERIFIED"));
+assert.ok(html.includes("click · executed · acknowledged"));
+assert.ok(html.includes("After-observation unavailable"));
+console.log("Independent verdict and execution evidence rendering passed.");

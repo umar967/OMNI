@@ -297,12 +297,18 @@ def main():
                     target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
                     journal.capture(row, page, run_dir, 'before', capture_step, target)
                     budget.check_time()
+                    if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product') and page.url == contract.endpoint.expected_url:
+                        journal.update(row, cart_before=verify(page, contract, step=step).model_dump())
+                    budget.check_time()
                     result = perception.execute(journal, row, perceived, execute, page, handles, args.url)
-                    page.wait_for_timeout(1000)
-                    journal.observe_after(row, page, observe, release)
+                    journal.observe_after(row, page, observe, release, settle_ms=1000)
                     perception.record_after(journal, row)
                     journal.capture(row, page, run_dir, 'after', capture_step)
                     verification = verify(page, contract, step=step)
+                    if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product'):
+                        journal.update(row, cart_after=verification.model_dump())
+                    elif contract.endpoint and verification.evidence:
+                        journal.update(row, endpoint_inspection=verification.model_dump())
                     save(run_dir / 'history.json', history)
                     context.storage_state(path=str(run_dir / 'browser_state.json'))
                     progress_report = {'url':args.url,

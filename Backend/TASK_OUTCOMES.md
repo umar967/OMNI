@@ -123,3 +123,15 @@ In Testing Deck, open **Optional observable endpoint** and supply the exact watc
 The dashboard journals each inspection. Verification requires an advancing media clock on the same visible HTML video, URL and title. Selectors must distinguish the content player from ads. Cross-origin embedded players and unconfigured objectives have no playback guarantee. A visible configured consent or sign-in boundary ends exploration.
 
 For supervised inspection, set `$env:OMNI_FINAL_INSPECTION_SECONDS='30'` before starting the backend. After a normal incomplete loop exit, Chrome remains open for the configured interval (0 by default, capped at 120 seconds). The independent final sample is taken before inspection. Cancellation and exceptions proceed to cleanup. Restart the backend after code updates; the default launcher does not hot-reload.
+
+### Multiple cart items and objective evidence
+
+Use `cart_items` for a ready, complete cart collection. Supply the same URL and CSS selectors as `cart_product`, plus exact product names and positive quantities in `requested_items`. For example:
+
+```json
+{"strategy":"cart_items","expected_url":"https://shop.example/cart","container_selector":"#cart","ready_selector":"#cart.ready","item_selector":".line","name_selector":".name","quantity_selector":".qty","empty_selector":".empty","complete_collection":true,"requested_items":{"Lamps":3,"Oils":2}}
+```
+
+A visible empty-state marker is necessary to establish an empty baseline. Duplicate line items with identical normalized names are summed. Names must distinguish variants. An acknowledged add action with independently inspected before/after quantities supports an addition; a final cart alone establishes only its contents. If a site exposes its cart only on another page, the addition itself can remain unverified. Use `product_detail` with a configured product URL, ready container, item and name selectors, and exact `product_name` to verify opening a specific product.
+
+Objective reports expose step-linked execution, dispatch and DOM change records. Screenshots are supporting artifacts for inspection; OMNI does not infer their semantic content from their presence. The executive status is separate from the budget stop reason, provider review and persona hypotheses.

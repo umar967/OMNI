@@ -15,7 +15,7 @@ ReviewStatus = Literal['completed', 'partial', 'unavailable']
 
 class Endpoint(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    strategy: Literal['product_listing', 'product_search', 'cart_product']
+    strategy: Literal['product_listing', 'product_search', 'product_detail', 'cart_product', 'cart_items']
     expected_url: Text
     container_selector: Text
     ready_selector: Text
@@ -24,6 +24,7 @@ class Endpoint(BaseModel):
     product_name: Text | None = None
     query_selector: Text | None = None
     query_value: Text | None = None
+    requested_items: dict[Text, Annotated[int, Field(strict=True, ge=1, le=9999)]] = Field(default_factory=dict, max_length=100)
     quantity_selector: Text | None = None
     expected_quantity: Literal[1] = 1
     empty_selector: Text | None = None
@@ -40,11 +41,15 @@ class Endpoint(BaseModel):
 
     @model_validator(mode='after')
     def strategy_fields(self):
-        if self.strategy in ('product_search', 'cart_product') and not self.product_name:
+        if self.strategy in ('product_search', 'product_detail', 'cart_product') and not self.product_name:
             raise ValueError('Search/cart verification requires an exact product_name.')
         if self.strategy == 'product_search' and not (self.query_selector and self.query_value):
             raise ValueError('Search verification requires query_selector and query_value.')
-        if self.strategy == 'cart_product' and not self.quantity_selector:
+        if self.strategy == 'cart_items' and not (self.requested_items and self.complete_collection):
+            raise ValueError('Multiple items require exact product names, quantities and a complete collection.')
+        if len({' '.join(k.split()) for k in self.requested_items}) != len(self.requested_items):
+            raise ValueError('Product names must remain unique after whitespace normalization.')
+        if self.strategy in ('cart_items','cart_product') and not self.quantity_selector:
             raise ValueError('Cart verification requires quantity_selector scoped to each item.')
         return self
 
@@ -216,6 +221,8 @@ def evaluate_sample(contract, sample, *, step=None, final=False):
     matched = [r for r in rows if c.product_name and normalize(r['name']) == normalize(c.product_name)]
     if c.strategy == 'product_listing':
         success = bool(rows)
+    elif c.strategy == 'product_detail':
+        success = len(rows) == len(matched) == 1
     elif c.strategy == 'product_search':
         if sample['query'] is None:
             result.reason = 'The search query could not be inspected.'
@@ -228,8 +235,18 @@ def evaluate_sample(contract, sample, *, step=None, final=False):
         if any(not isinstance(r['quantity'], str) or not re.fullmatch(r'\d+', r['quantity']) for r in rows):
             result.reason = 'Item quantities were missing or ambiguous; no quantity assertion was made.'
             return result
-        success = len(matched) == 1 and int(matched[0]['quantity']) == c.expected_quantity
-        success = success and (not c.only_requested_product or len(rows) == 1)
+        if c.strategy == 'cart_items':
+            counts = {}
+            for row in rows:
+                name = normalize(row['name'])
+                counts[name] = counts.get(name, 0) + int(row['quantity'])
+            expected = {normalize(name):qty for name,qty in c.requested_items.items()}
+            success = all(counts.get(name, 0) == qty for name,qty in expected.items())
+            success = success and (not c.only_requested_product or counts.keys() == expected.keys())
+            result.evidence[0]['item_counts'] = counts
+        else:
+            success = len(matched) == 1 and int(matched[0]['quantity']) == c.expected_quantity
+            success = success and (not c.only_requested_product or len(rows) == 1)
     # An empty DOM without an explicit empty-state marker may simply be loading.
     if not rows and not sample['empty']:
         result.reason = 'No products or explicit empty-state evidence were inspectable.'

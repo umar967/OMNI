@@ -27,6 +27,13 @@ def stages(instruction):
         if search:
             yield 'search', clause, search[1]
         elif cart:
+            items = re.split(r'\s+and\s+(?=\d+\s)', cart[1], flags=re.I)
+            quantities = [re.fullmatch(r'([1-9][0-9]{0,3})\s+(.+)', item) for item in items]
+            if all(quantities):
+                for match in quantities:
+                    yield 'addition', f'Add {match[1]} {match[2]}', (match[2], int(match[1]))
+                    yield 'quantity', f"Confirm {match[1]} × {match[2]} in the cart", (match[2], int(match[1]))
+                continue
             if re.search(r'\b(most expensive|highest.priced|cheapest|lowest.priced)\b', cart[1], re.I):
                 yield 'inspect', 'Inspect the available relevant products', None
                 yield 'compare', 'Identify ' + cart[1], None
@@ -35,8 +42,27 @@ def stages(instruction):
             yield 'cart', 'Verify the requested product and quantity in the cart', cart[1]
         elif video:
             yield 'video', clause, video[1]
+        elif clause.lower().startswith('open '):
+            yield 'detail', clause, clause[5:].strip()
         else:
             yield 'other', clause or 'Original task unavailable', None
+
+
+def cart_count(record, contract_data, name):
+    if record.get('verifier') != 'dom-endpoint-v1':
+        return None
+    for evidence in record.get('evidence', []):
+        if evidence.get('conditions') != contract_data.get('endpoint'):
+            continue
+        try:
+            contract = TaskContract.model_validate(contract_data)
+            check = evaluate_sample(contract, evidence['observed'], final=True)
+            if check.task_outcome in ('verified_complete','verified_incomplete'):
+                return sum(int(r['quantity']) for r in evidence['observed']['rows']
+                           if ' '.join(r['name'].split()) == ' '.join(name.split()))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return None
 
 
 def objective_report(report, history):
@@ -45,17 +71,20 @@ def objective_report(report, history):
     endpoint = contract_data.get('endpoint') or {}
     verification = report.get('outcome_verification') or {}
     proofs = []
-    for evidence in verification.get('evidence', []):
-        if verification.get('verifier') != 'dom-endpoint-v1' or evidence.get('conditions') != endpoint:
-            continue
-        try:
-            contract = TaskContract.model_validate(contract_data)
-            verified = evaluate_sample(contract, evidence['observed'], final=evidence.get('final', False))
-            if verified.task_outcome == verification.get('task_outcome'):
-                proofs.append((verified.task_outcome, evidence))
-        except (ValueError, KeyError, TypeError, AttributeError):
-            continue
-
+    records = [verification]
+    if endpoint.get('strategy') in ('product_search','product_detail'):
+        records = [row.get('endpoint_inspection') or {} for row in history] + records
+    for record in records:
+        for evidence in record.get('evidence', []):
+            if record.get('verifier') != 'dom-endpoint-v1' or evidence.get('conditions') != endpoint:
+                continue
+            try:
+                contract = TaskContract.model_validate(contract_data)
+                verified = evaluate_sample(contract, evidence['observed'], final=evidence.get('final', False))
+                if verified.task_outcome == record.get('task_outcome'):
+                    proofs.append((verified.task_outcome, evidence))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
     objectives = []
     for kind, expected, subject in stages(instruction):
         status, actual, certainty, refs = 'Unable to verify', 'No independent evidence establishes this objective.', 'Unknown', []
@@ -69,7 +98,7 @@ def objective_report(report, history):
             action = (row.get('decision') or {}).get('action')
             label = str(row.get('target_label') or '').lower()
             if ((kind == 'search' and action in ('fill','press','click') and 'search' in label)
-                or (kind in ('add','cart') and action == 'click' and re.search(r'add to (cart|bag|basket)', label))
+                or (kind in ('add','cart','addition') and action == 'click' and re.search(r'add to (cart|bag|basket)', label))
                 or (kind == 'video' and action == 'click' and (label == 'play' or label == subject.lower()))):
                 matches.append(row)
         if matches:
@@ -97,7 +126,7 @@ def objective_report(report, history):
                 refs = [history[-1]['step']]
         strategy = endpoint.get('strategy')
         binding = {'video':('video_playback','expected_title'), 'search':('product_search','query_value'),
-                   'cart':('cart_product','product_name')}.get(kind)
+                   'detail':('product_detail','product_name'), 'cart':('cart_product','product_name')}.get(kind)
         if binding and strategy == binding[0] and subject.casefold() == str(endpoint.get(binding[1])).casefold():
             for outcome, evidence in proofs:
                 refs = [evidence['step']] if evidence.get('step') else []
@@ -110,6 +139,8 @@ def objective_report(report, history):
                         actual = 'The verifier observed the requested query and a matching product in the ready results.'
                     elif kind == 'cart':
                         actual = 'The complete cart inspection matched the requested product and quantity.'
+                    elif kind == 'detail':
+                        actual = 'The ready product detail page matched the configured URL and exact product name.'
                 elif outcome == 'verified_incomplete':
                     status, actual, certainty = 'Not completed', 'The final inspection contradicted the expected endpoint.', 'Confirmed'
                 if sample.get('status') in ('signin','consent') or (
@@ -130,8 +161,57 @@ def objective_report(report, history):
                 status, actual, certainty = 'Unable to verify', 'Initial navigation raised a browser error before a document response was confirmed.', 'Confirmed'
             elif navigation.get('http_status', 0) >= 400:
                 status, actual, certainty = 'Not completed', f"The starting document returned HTTP {navigation['http_status']}.", 'Confirmed'
-        objectives.append(dict(expected=expected, status=status, actual=actual, reason_certainty=certainty, steps=refs))
+        source = 'journal' if refs else 'insufficient evidence'
+        if kind == 'addition' and not matches:
+            actual = 'No before-and-after cart evidence establishes the requested addition.'
+        if (kind == 'addition' and strategy == 'cart_items') or (kind == 'add' and strategy == 'cart_product'):
+            name, qty = subject if kind == 'addition' else (subject, 1)
+            requested = endpoint.get('requested_items', {}) if kind == 'addition' else {endpoint.get('product_name'):1}
+            total, changed = 0, []
+            for row in matches:
+                if row.get('action_status') != 'executed' or row.get('dispatch_state') != 'acknowledged':
+                    continue
+                before = cart_count(row.get('cart_before', {}), contract_data, name)
+                after = cart_count(row.get('cart_after', {}), contract_data, name)
+                if before is not None and after is not None and after > before:
+                    total += after - before
+                    changed.append(row['step'])
+            if total == qty and requested.get(name) == qty:
+                status, actual = 'Completed', f"Complete cart samples recorded an increase of {qty} for {name} across acknowledged add actions."
+                certainty, refs, source = 'Confirmed', changed, 'independent endpoint'
+        if kind == 'quantity' and strategy == 'cart_items':
+            name, qty = subject
+            if endpoint.get('requested_items', {}).get(name) == qty:
+                for outcome, evidence in proofs:
+                    if outcome not in ('verified_complete', 'verified_incomplete'):
+                        continue
+                    counts = sum(int(row['quantity']) for row in evidence['observed']['rows']
+                                 if ' '.join(row['name'].split()) == ' '.join(name.split()))
+                    status = 'Completed' if counts == qty else 'Not completed'
+                    actual = f"The inspected cart contained {counts} × {name}; expected {qty}."
+                    refs = [evidence['step']] if evidence.get('step') else []
+                    source, certainty = 'independent endpoint', 'Confirmed'
+                    if counts == qty and outcome == 'verified_incomplete' and endpoint.get('only_requested_product', True):
+                        extra = any(row['name'] not in endpoint['requested_items'] for row in evidence['observed']['rows'])
+                        if extra:
+                            status, actual = 'Not completed', actual + ' The cart also contained an unrequested item.'
+        elif binding and proofs and status in ('Completed','Not completed'):
+            source = 'independent endpoint'
+        evidence_rows = []
+        for row in history:
+            if row.get('step') in refs:
+                decision = row.get('decision') or {}
+                evidence_rows.append(dict(step=row['step'], action=decision.get('action'), target=decision.get('target'),
+                    execution=row.get('action_status'), dispatch=row.get('dispatch_state'),
+                    timestamp=row.get('timestamps', {}).get('decision_saved'), url=row.get('before', {}).get('url'),
+                    after_available=bool(row.get('after')), changed_fields=[k for k,v in row.get('observed_change', {}).items() if v],
+                    screenshots=list(row.get('screenshots', {})), capture_errors=list(row.get('evidence_errors', {}))))
+        code = {'Completed':'VERIFIED','Not completed':'FAILED','Blocked':'BLOCKED','Not attempted':'NOT ATTEMPTED','Unable to verify':'UNVERIFIED'}[status]
+        objectives.append(dict(expected=expected, status=status, verification_status=code, source=source, evidence=evidence_rows, actual=actual, reason_certainty=certainty, steps=refs))
     complete = all(item['status']=='Completed' for item in objectives)
-    return dict(verdict='Task Completed' if complete else 'Task Not Completed', objectives=objectives,
+    executive = 'TASK COMPLETED' if complete else ('TASK NOT COMPLETED' if any(
+        item['verification_status'] in ('FAILED','BLOCKED','NOT ATTEMPTED') for item in objectives) else 'COMPLETION UNVERIFIED')
+    return dict(executive_status=executive, verdict='Task Completed' if complete else 'Task Not Completed', objectives=objectives,
                 explanation='Every required objective was independently verified.' if complete else
-                'One or more required objectives lack confirmation. See the evidence and reason for each stage.')
+                next((o['expected'] + ': ' + o['actual'] for o in objectives if o['verification_status'] in ('FAILED','BLOCKED','NOT ATTEMPTED')),
+                     next(o['expected'] + ': ' + o['actual'] for o in objectives if o['verification_status'] != 'VERIFIED')))

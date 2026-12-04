@@ -144,8 +144,10 @@ class ActionJournal:
                     dispatch_state='acknowledged' if result == 'executed' else row['dispatch_state'])
         return result
 
-    def observe_after(self, row, page, observe, release):
+    def observe_after(self, row, page, observe, release, settle_ms=0):
         try:
+            if settle_ms:
+                page.wait_for_timeout(settle_ms)
             after, handles = observe(page)
             release(handles)
         except BaseException as exc:

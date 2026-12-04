@@ -104,6 +104,9 @@ def run_live(item_id, plan, progress):
                         journal.capture(row, page, folder, 'before', capture_step, target)
                         check_stop()
                         budget.check_time()
+                        if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product') and page.url == contract.endpoint.expected_url:
+                            journal.update(row, cart_before=verify(page, contract, step=step).model_dump())
+                        budget.check_time()
                         result = perception.execute(journal, row, perceived, execute, page, handles, plan['url'])
                         if result == 'executed' and decision.get('action') == 'press' and decision.get('value') == 'Enter':
                             # Search can replace results in place or navigate. Reobserve even on timeout.
@@ -111,11 +114,14 @@ def run_live(item_id, plan, progress):
                                 page.wait_for_function("url => location.href !== url", arg=before['url'], timeout=3000)
                             except BrowserTimeout:
                                 pass
-                        page.wait_for_timeout(1000)
-                        journal.observe_after(row, page, observe, release)
+                        journal.observe_after(row, page, observe, release, settle_ms=1000)
                         perception.record_after(journal, row)
                         journal.capture(row, page, folder, 'after', capture_step)
                         verification = verify(page, contract, step=step)
+                        if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product'):
+                            journal.update(row, cart_after=verification.model_dump())
+                        elif contract.endpoint and verification.evidence:
+                            journal.update(row, endpoint_inspection=verification.model_dump())
                         attach_verification(report, contract, verification)
                         budget.observe(row)
                         budget.ledger(report, history)
