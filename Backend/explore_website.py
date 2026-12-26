@@ -28,6 +28,9 @@ SELECTOR = ('button, a[href], input:not([type="hidden"]), textarea, select, '
 
 def save(path, data):
     atomic_json(path, data)
+    from Backend import database
+    if database.enabled(ROOT) and database.category(path):
+        database.load(path)
 
 
 def observe(page):

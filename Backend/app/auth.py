@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
-from Backend.database import CONFIG, engine
+from Backend.database import engine
 from . import storage
 
 router = APIRouter()
@@ -18,7 +18,7 @@ failures = []
 lock = RLock()
 TTL = 8 * 3600
 COOKIE = "omni_session"
-SETUP = CONFIG / "setup-code"
+
 
 
 def password_hash(password, salt=None):
@@ -50,15 +50,17 @@ def session(request: Request):
     user = identify(request)
     if user:
         return public(user)
-    with engine().connect() as connection:
-        return {"setup": not account(connection, "admin")}
+    return {"role": None}
 
 
 def create(connection, name, password, role, workspace):
-    if not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9_.@-]{3,64}", name):
-        raise HTTPException(400, "Use 3–64 letters, digits or . _ @ - for the username.")
+    if role == "engineer" and (not isinstance(name, str) or len(name) > 254 or
+            not re.fullmatch(r"[A-Za-z0-9_.+%-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", name)):
+        raise HTTPException(400, "Enter a valid email address.")
     if not isinstance(password, str) or not 12 <= len(password) <= 256:
         raise HTTPException(400, "Use a password of 12–256 characters.")
+    if workspace:
+        connection.execute(text("INSERT INTO workspaces(id) VALUES (:key) ON CONFLICT DO NOTHING"), {"key": workspace})
     connection.execute(text("""INSERT INTO accounts(username,display_name,password_hash,role,workspace,active)
         VALUES (:name,:display,:hash,:role,:workspace,true)"""),
         dict(name=name.lower(), display=name, hash=password_hash(password), role=role, workspace=workspace))
@@ -66,12 +68,11 @@ def create(connection, name, password, role, workspace):
 
 @router.post("/api/auth/login")
 @router.post("/api/auth/signup")
-@router.post("/api/auth/setup")
 def authenticate(body: dict, request: Request, response: Response):
     mode = request.url.path.split("/")[-1]
     name, password = body.get("username"), body.get("password")
     if not isinstance(name, str) or not isinstance(password, str) or len(password) > 256:
-        raise HTTPException(400, "Enter a username and password.")
+        raise HTTPException(400, "Enter your email or Admin and your password.")
     with lock:
         failures[:] = [t for t in failures if t > monotonic() - 60]
         if len(failures) >= 10:
@@ -79,17 +80,7 @@ def authenticate(body: dict, request: Request, response: Response):
         failures.append(monotonic())
         try:
             with engine().begin() as connection:
-                admin = account(connection, "admin")
-                if mode == "setup":
-                    if admin or not SETUP.is_file() or not secrets.compare_digest(
-                            str(body.get("code","")).encode(), SETUP.read_bytes().strip()):
-                        raise HTTPException(403, "Setup unavailable or code incorrect.")
-                    create(connection, "Admin", body.get("admin_password"), "admin", None)
-                    create(connection, name, password, "engineer", "legacy")
-                    name, password = "Admin", body["admin_password"]
-                elif mode == "signup":
-                    if not admin:
-                        raise HTTPException(403, "Complete local setup first.")
+                if mode == "signup":
                     workspace = secrets.token_hex(16)
                     create(connection, name, password, "engineer", workspace)
                     storage.seed_workspace(workspace)
@@ -97,7 +88,7 @@ def authenticate(body: dict, request: Request, response: Response):
                 stored = user["password_hash"] if user else ""
                 candidate = password_hash(password, stored.partition(".")[0])
                 if not user or not user["active"] or not secrets.compare_digest(stored, candidate):
-                    raise HTTPException(401, "Invalid username or password, or account suspended.")
+                    raise HTTPException(401, "Invalid sign-in details or suspended account.")
         except IntegrityError:
             raise HTTPException(409, "That username is already taken.") from None
         failures.pop()

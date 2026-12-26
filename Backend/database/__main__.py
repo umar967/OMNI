@@ -6,6 +6,7 @@ from psycopg import sql
 from alembic import command
 from alembic.config import Config
 import sqlalchemy as sa
+from . import relational
 from . import ROOT, CONFIG, FOLDERS, category, documents, engine, sync
 
 
@@ -22,26 +23,46 @@ def migrate():
                     sql.Literal(password.read_text().strip())))
         admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE ON workspace_documents TO omni_app"))
         admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE(active) ON accounts TO omni_app"))
-        if not admin.scalar(sa.text("SELECT count(*) FROM accounts")):
-            code = CONFIG / "setup-code"
-            if not code.exists():
-                with code.open("x") as stream:
-                    stream.write(secrets.token_urlsafe(24))
+        admin.execute(sa.text("GRANT SELECT ON users TO omni_app"))
+        admin.execute(sa.text("GRANT SELECT, INSERT ON workspaces TO omni_app"))
+        tables = set(relational.TABLES.values()) | set(relational.CHILDREN) | {"observations","evidence"}
+        admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE ON " + ", ".join(sorted(tables)) + " TO omni_app"))
+        admin.execute(sa.text("GRANT DELETE ON " + ", ".join(relational.CHILDREN) + " TO omni_app"))
     counts = Counter()
-    paths = [p for folder in FOLDERS for p in (ROOT / folder).glob("*.json")]
-    paths.extend((ROOT / "results").glob("exploration_*/*.json"))
+    paths = []
+    for root in [ROOT, *(ROOT / "workspaces").glob("*")]:
+        paths.extend(p for folder in FOLDERS for p in (root / folder).glob("*.json"))
+        paths.extend(root.glob("results/exploration_*/report.json"))
+        paths.extend(root.glob("results/exploration_*/persona.json"))
     with engine().begin() as connection:
-        for path in sorted(paths):
-            group = category(path)
-            if not group:
-                continue
+        connection.execute(sa.text("SET LOCAL statement_timeout = '120s'"))
+        for path in sorted(paths, key=lambda p:list(relational.TABLES).index(category(p))):
+            if not path.resolve().is_relative_to(ROOT):
+                raise RuntimeError("Source outside workspace")
             raw = path.read_bytes()
             sync(connection, path, raw)
-            stored = connection.scalar(sa.select(documents.c.payload).where(
-                documents.c.path == path.relative_to(ROOT).as_posix()))
-            if stored != json.loads(raw) or raw != path.read_bytes():
+            if raw != path.read_bytes():
+                raise RuntimeError(f"Source changed during import: {path.name}")
+        records = connection.execute(sa.select(documents).order_by(
+            sa.case({name:i for i,name in enumerate(relational.TABLES)}, value=documents.c.category))).mappings()
+        for row in records:
+            key, group = row["path"], row["category"]
+            if group not in relational.TABLES:
+                continue
+            path = ROOT / key
+            if not path.resolve().is_relative_to(ROOT) or category(path) != group:
+                raise RuntimeError("Invalid document path")
+            if path.is_file() and json.loads(path.read_bytes()) != row["payload"]:
                 raise RuntimeError(f"Verification failed for {path.name}")
+            relational.project(connection, ROOT, key, group, row["payload"], row["digest"], refresh=True)
+            if relational.fetch(connection, relational.TABLES[group], key, row["digest"]) != row["payload"]:
+                raise RuntimeError(f"Relational read mismatch for {path.name}")
             counts[group] += 1
+        for group, table in relational.TABLES.items():
+            if table != "feedback":
+                count = connection.scalar(sa.text(f"SELECT count(*) FROM {table}"))
+                if count != counts[group]:
+                    raise RuntimeError(f"Relational count mismatch for {table}")
     (CONFIG / "enabled").touch()
     print("Verified", sum(counts.values()), dict(counts))
 

@@ -65,7 +65,7 @@ async def local_access(request: Request, call_next):
     path = request.url.path
     scope = None
     if path.startswith("/api/") and path not in {"/api/health","/api/auth/session","/api/auth/login",
-                                                "/api/auth/signup","/api/auth/setup","/api/auth/logout"}:
+                                                "/api/auth/signup","/api/auth/logout"}:
         user = auth.identify(request)
         if not user:
             return JSONResponse({"detail":"Sign in to continue."}, status_code=401)

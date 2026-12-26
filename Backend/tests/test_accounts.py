@@ -17,8 +17,9 @@ def engineer_session(test):
 
 
 def test_engine(root):
-    engine = sa.create_engine("sqlite:///" + str(root / "accounts.sqlite"))
+    engine = sa.create_engine("sqlite:///" + str(root / "accounts.sqlite"), poolclass=sa.pool.NullPool)
     with engine.begin() as conn:
+        conn.execute(sa.text("CREATE TABLE workspaces(id TEXT PRIMARY KEY)"))
         conn.execute(sa.text("""CREATE TABLE accounts(username TEXT PRIMARY KEY, display_name TEXT,
             password_hash TEXT, role TEXT, workspace TEXT UNIQUE, active BOOLEAN)"""))
     return engine
@@ -33,35 +34,35 @@ class AccountTests(unittest.TestCase):
         self.enterContext(patch.object(auth, "engine", return_value=self.engine))
         self.enterContext(patch.object(auth, "sessions", {}))
         self.enterContext(patch.object(auth, "failures", []))
-        self.enterContext(patch.object(auth, "SETUP", root / "code"))
-        auth.SETUP.write_text("test-only")
         self.admin = TestClient(app, headers=HEADERS)
         self.owner = TestClient(app, headers=HEADERS)
         self.user = TestClient(app, headers=HEADERS)
-        self.credentials = dict(username="Owner",password="test-only-owner")
-        self.setup = dict(**self.credentials,code="test-only",admin_password="test-only-admin")
+        self.credentials = dict(username="owner@example.invalid",password="test-only-owner")
+        with self.engine.begin() as conn:
+            auth.create(conn,"Admin","test-only-admin","admin",None)
+            auth.create(conn,self.credentials["username"],self.credentials["password"],"engineer","legacy")
 
     def test_roles_and_workspace_isolation(self):
         self.assertEqual(self.admin.get("/api/projects").status_code,401)
-        self.assertEqual(self.admin.post("/api/auth/setup",json=self.setup).json()["role"],"admin")
+        self.assertEqual(self.admin.post("/api/auth/login",json=dict(username="Admin",password="test-only-admin")).json()["role"],"admin")
         self.assertEqual(self.admin.get("/api/reports").status_code,403)
         self.assertEqual(self.owner.post("/api/auth/login",json=self.credentials).status_code,200)
         self.assertEqual(self.owner.get("/api/admin/overview").status_code,403)
         storage.write(storage.safe_file("projects","private"),{"name":"Existing"})
         self.assertEqual(self.owner.get("/api/projects").json()[0]["name"],"Existing")
-        new = dict(username="New",password="synthetic-password",role="admin")
+        new = dict(username="new@example.invalid",password="synthetic-password",role="admin")
         self.assertEqual(self.user.post("/api/auth/signup",json=new).json()["role"],"engineer")
         self.assertEqual(self.user.get("/api/projects").json(),[])
         self.assertNotIn("password",self.admin.get("/api/admin/overview").text)
-        self.assertEqual(self.admin.post("/api/admin/access",json=dict(username="new",active=False)).status_code,200)
+        self.assertEqual(self.admin.post("/api/admin/access",json=dict(username="new@example.invalid",active=False)).status_code,200)
         self.assertEqual(self.user.get("/api/projects").status_code,401)
         self.assertEqual(self.user.post("/api/auth/login",json=new).status_code,401)
         self.owner.post("/api/auth/logout")
         self.assertEqual(self.owner.get("/api/projects").status_code,401)
 
-    def test_setup_requires_local_code_and_runs_once(self):
-        self.assertEqual(self.admin.post("/api/auth/setup",json=dict(self.setup,code="wrong")).status_code,403)
-        self.assertEqual(self.admin.post("/api/auth/signup",json=self.credentials).status_code,403)
-        self.assertEqual(self.admin.post("/api/auth/setup",json=self.setup).status_code,200)
-        self.assertEqual(self.admin.post("/api/auth/setup",json=self.setup).status_code,403)
+    def test_signup_cannot_create_admin(self):
+        for username in ("Admin", "admin", "plain-name"):
+            response = self.user.post("/api/auth/signup",json=dict(username=username,password="synthetic-password",role="admin"))
+            self.assertEqual(response.status_code,400)
         self.assertEqual(self.user.post("/api/auth/login",json=dict(username="Admin",password="incorrect")).status_code,401)
+        self.assertEqual(self.user.post("/api/auth/setup",json={}).status_code,401)

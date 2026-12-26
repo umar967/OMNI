@@ -26,8 +26,9 @@ from Backend.app.server import app
 import uvicorn, sys
 db = test_engine(storage.ROOT)
 auth.engine = lambda: db
-auth.SETUP = storage.ROOT / "setup-code"
-auth.SETUP.write_text("fixture-code")
+with db.begin() as conn:
+    auth.create(conn, "Admin", "synthetic-admin", "admin", None)
+    auth.create(conn, "owner@example.invalid", "synthetic-owner", "engineer", "legacy")
 uvicorn.run(app, port=int(sys.argv[1]))
 """
     proc = subprocess.Popen([sys.executable,'-c',fixture,str(port)],
@@ -42,18 +43,17 @@ uvicorn.run(app, port=int(sys.argv[1]))
             context=browser.new_context()
             page=context.new_page()
             page.goto(base)
-            page.fill("#setup-code","fixture-code")
-            page.fill("#admin-password","synthetic-admin")
-            page.fill("#account-email","owner")
-            page.fill("#account-password","synthetic-owner")
-            page.fill("#account-confirm","synthetic-owner")
+            page.wait_for_url("**/#login")
+            assert page.locator("form input").count() == 2
+            page.fill("#account-email","Admin")
+            page.fill("#account-password","synthetic-admin")
             page.click("[data-form=account] button.primary")
             page.wait_for_url("**/#admin")
             page.locator("h1",has_text="Admin dashboard").wait_for()
             page.click("[data-action=logout]")
             page.wait_for_url("**/#login")
             def sign_in():
-                page.fill("#account-email","owner")
+                page.fill("#account-email","owner@example.invalid")
                 page.fill("#account-password","synthetic-owner")
                 page.click("[data-form=account] button.primary")
                 page.wait_for_url("**/#dashboard")

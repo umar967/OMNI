@@ -16,23 +16,20 @@ function visibility(id, label) {
 }
 
 export function login(page="login") {
-  const setup = page === "setup";
   const signup = page !== "login";
-  const title = setup ? "Set up OMNI" : signup ? "Create engineer account" : "Sign in";
+  const title = signup ? "Sign up" : "Sign in";
   const password = (id, label) => `<label for="${id}">${label}</label>
     <div class="secret-field"><input id="${id}" required type="password" minlength="12" maxlength="256" autocomplete="${signup?"new":"current"}-password">
     ${visibility(id, label.toLowerCase())}</div>`;
   return `<main class="auth"><section class="authArt">${landscape}<div class="logo">◒ OMNI</div><h1>Explore a different perspective.</h1></section>
     <section class="authform" style="overflow:auto"><div class="authinner"><h1>${title}</h1>
     <form data-form="account">
-    ${setup ? `<label for="setup-code">Local setup code</label><input id="setup-code" type="password" required autocomplete="off">
-    <small>Open .omni-db/setup-code in your OMNI folder.</small>${password("admin-password","Password for Admin")}
-    <p class="hint spacer">The engineer below will own all existing projects and reports.</p>` : ""}
-    <label for="account-email">${setup ? "Engineer username" : "Username"}</label><input id="account-email" required maxlength="64" autocomplete="username">
-    ${password("account-password",setup ? "Engineer password" : "Password")}
-    ${signup ? '<small>Use at least 12 characters for each password.</small>' + password("account-confirm","Confirm password") : ""}
+    <label for="account-email">${signup ? "Email" : "Email or Admin"}</label>
+    <input id="account-email" type="${signup ? "email" : "text"}" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false">
+    ${password("account-password","Password")}
+    ${signup ? '<small>Use at least 12 characters for your password.</small>' + password("account-confirm","Confirm password") : ""}
     <button class="primary spacer">${title}</button><p role="status" class="muted spacer" id="account-status"></p></form>
-    ${setup ? "" : link(signup ? "Sign in" : "Create engineer account",signup ? "login":"signup","ghost spacer")}</div></section></main>`;
+    ${link(signup ? "Sign in" : "Sign up",signup ? "login":"signup","ghost spacer")}</div></section></main>`;
 }
 
 export function onboarding() {

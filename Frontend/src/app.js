@@ -136,7 +136,7 @@ async function route() {
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
   if (!identity.role) {
-    page = identity.setup ? "setup" : page === "signup" ? "signup" : "login";
+    page = page === "signup" ? "signup" : "login";
     history.replaceState(history.state, "", "#" + page);
     $("#app").innerHTML = login(page);
     return;
@@ -445,8 +445,7 @@ document.addEventListener("submit", (event) => {
       case "account":
         try {
           await api("/auth/" + page, {method:"POST",body:{
-            username:$("#account-email").value.trim(), password:$("#account-password").value,
-            code:$("#setup-code")?.value.trim(), admin_password:$("#admin-password")?.value
+            username:$("#account-email").value.trim(), password:$("#account-password").value
           }});
           localStorage.setItem("omni:session-change", crypto.randomUUID());
           location.reload();

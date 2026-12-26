@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import sqlalchemy as sa
+from . import relational
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,14 +46,18 @@ def category(path):
 def sync(connection, path, raw):
     key = path.relative_to(ROOT).as_posix()
     digest = hashlib.sha256(raw).hexdigest()
-    current = connection.scalar(sa.select(documents.c.payload).where(
-        documents.c.path == key, documents.c.digest == digest))
+    group = category(path)
+    table = relational.TABLES[group]
+    current = relational.fetch(connection, table, key, digest)
     if current is not None:
+        if table == "reports" and path.name == "report.json":
+            relational.update_history(connection, ROOT, key, current)
         return current
     data = json.loads(raw)
     values = dict(category=category(path), digest=digest, payload=data)
     statement = insert(documents).values(path=key, **values)
     connection.execute(statement.on_conflict_do_update(index_elements=["path"], set_=values))
+    relational.project(connection, ROOT, key, group, data, digest)
     return data
 
 
