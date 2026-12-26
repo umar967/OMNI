@@ -23,6 +23,11 @@ class WorkspaceTests(unittest.TestCase):
         db.ROOT = Path(self.temp.name)
         for folder in ('personas','results','screenshots'):
             source = WORKSPACE/folder
+            if folder == 'results':
+                (db.ROOT / folder).mkdir()
+                for fixture in ('older_user_report.json', 'first_time_user_report.json'):
+                    shutil.copy2(source / fixture, db.ROOT / folder)
+                continue
             shutil.copytree(source,db.ROOT/folder,ignore=shutil.ignore_patterns('exploration_*'))
         self.client = TestClient(app)
 

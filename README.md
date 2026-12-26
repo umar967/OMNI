@@ -259,3 +259,17 @@ sibling folder, not inside OMNI. TestLab is not a Git submodule of this reposito
 Testing Deck connects through its URL and can also target other websites.
 Dependencies for OMNI are maintained in the root `requirements.txt`;
 `Backend/requirements.txt` remains a compatible entry point.
+## Optional local PostgreSQL storage
+
+Use Docker Desktop with Linux containers. Run these commands once from the repository root after installing requirements. Stop evaluations before importing.
+
+```powershell
+.\.venv\Scripts\python -c "import secrets,pathlib; p=pathlib.Path('.omni-db'); p.mkdir(exist_ok=True); f=p/'password'; f.exists() or f.open('x').write(secrets.token_hex(32))"
+docker compose up -d --wait db
+.\.venv\Scripts\python -m Backend.database
+.\start.ps1
+```
+
+The local database listens on 127.0.0.1:55432. Keep the ignored .omni-db directory private and back it up securely with the Docker volume and workspace. The importer applies Alembic migrations and compares each JSONB record to its original before enabling PostgreSQL. Repeat the import after offline use to refresh all records. The app role has read, insert and update access to workspace_documents.
+
+Files still determine which records exist and are the recovery source. The API writes atomic JSON first and syncs PostgreSQL on writes and reads. Browser state, histories, research data and binary evidence stay on disk. Direct database edits are unsupported. If Docker is unavailable the app reads JSON and retries PostgreSQL after 30 seconds. To force file-only mode set $env:OMNI_STORAGE = "json" before starting the server. Custom OMNI_DATA_DIR workspaces remain separate.

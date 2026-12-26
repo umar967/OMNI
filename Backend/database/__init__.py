@@ -1,0 +1,71 @@
+"""Local PostgreSQL workspace with atomic JSON recovery copies."""
+import hashlib
+import json
+import logging
+import os
+import time
+from functools import lru_cache
+from pathlib import Path
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB, insert
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT.parent / ".omni-db"
+FOLDERS = ("projects", "personas", "plans", "runs", "engineer_feedback", "results", "screenshot_meta")
+documents = sa.Table("workspace_documents", sa.MetaData(),
+    sa.Column("path", sa.Text, primary_key=True),
+    sa.Column("category", sa.Text, nullable=False, index=True),
+    sa.Column("digest", sa.String(64), nullable=False),
+    sa.Column("payload", JSONB, nullable=False))
+retry_at = 0
+
+
+@lru_cache
+def engine(admin=False):
+    url = sa.URL.create("postgresql+psycopg", username="postgres" if admin else "omni_app",
+                        password=(CONFIG / ("password" if admin else "app_password")).read_text().strip(),
+                        host="127.0.0.1", port=55432, database="omni")
+    return sa.create_engine(url, hide_parameters=True, pool_pre_ping=True,
+                            connect_args={"connect_timeout": 2, "options": "-c statement_timeout=10000"})
+
+
+def category(path):
+    if not path.is_relative_to(ROOT) or path.suffix != ".json":
+        return None
+    parts = path.relative_to(ROOT).parts
+    if len(parts) == 2 and parts[0] in FOLDERS:
+        return parts[0]
+    if len(parts) == 3 and parts[0] == "results" and parts[1].startswith("exploration_"):
+        return {"report.json":"results", "persona.json":"persona_snapshots"}.get(parts[2])
+
+
+def sync(connection, path, raw):
+    key = path.relative_to(ROOT).as_posix()
+    digest = hashlib.sha256(raw).hexdigest()
+    current = connection.scalar(sa.select(documents.c.payload).where(
+        documents.c.path == key, documents.c.digest == digest))
+    if current is not None:
+        return current
+    data = json.loads(raw)
+    values = dict(category=category(path), digest=digest, payload=data)
+    statement = insert(documents).values(path=key, **values)
+    connection.execute(statement.on_conflict_do_update(index_elements=["path"], set_=values))
+    return data
+
+
+def load(path):
+    global retry_at
+    raw = path.read_bytes()
+    if category(path) and time.monotonic() >= retry_at:
+        try:
+            with engine().begin() as connection:
+                return sync(connection, path, raw)
+        except (sa.exc.SQLAlchemyError, OSError):
+            retry_at = time.monotonic() + 30
+            logging.warning("PostgreSQL unavailable. Using JSON recovery copies for 30 seconds.")
+    return json.loads(raw)
+
+
+def enabled(root):
+    return root == ROOT and os.getenv("OMNI_STORAGE") != "json" and (CONFIG / "enabled").is_file()

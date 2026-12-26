@@ -6,6 +6,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from Backend import database
 from .journey import journey_summary
 from Backend.interaction_budget import interaction_counts
 from Backend.objectives import objective_report
@@ -36,11 +37,16 @@ def safe_file(folder, name, suffix='.json'):
     return directory(folder) / (name + suffix)
 
 def read(path):
+    if database.enabled(ROOT) and database.category(path):
+        with LOCK:
+            return database.load(path)
     return json.loads(path.read_text(encoding='utf-8'))
 
 def write(path, data):
     with LOCK:
         atomic_json(path, data)
+        if database.enabled(ROOT) and database.category(path):
+            database.load(path)
 
 
 def records(folder):
