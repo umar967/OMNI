@@ -1,5 +1,9 @@
 """Local-only API and frontend host. Start from the repository root with start.ps1."""
 import base64
+from contextvars import copy_context
+from . import auth
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 import io
 import os
 import re
@@ -27,27 +31,53 @@ Image.MAX_IMAGE_PIXELS = 25_000_000
 
 @asynccontextmanager
 async def lifespan(app):
-    for run in db.records('runs'):
-        if run['status'] in ('queued', 'running'):
-            run.update(status='failed', error='The backend restarted during this evaluation. Start a new run.')
-            db.write(db.safe_file('runs',run['id']),run)
+    keys = ["legacy", *(p.name for p in (db.ROOT / "workspaces").glob("*") if p.is_dir())]
+    for key in keys:
+        token = db.workspace.set(key)
+        try:
+            for run in db.records("runs"):
+                if run["status"] in ("queued", "running"):
+                    run.update(status="failed", error="The backend restarted during this evaluation. Start a new run.")
+                    db.write(db.safe_file("runs", run["id"]), run)
+        finally:
+            db.workspace.reset(token)
     yield
 
 app = FastAPI(title='OMNI local API', lifespan=lifespan)
+app.include_router(auth.router)
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request, exc):
+    return JSONResponse({"detail":"Account database unavailable. Start Docker and run python -m Backend.database."}, status_code=503)
+
 
 @app.middleware('http')
 async def local_access(request: Request, call_next):
     # No remote deployment, authentication substitute, or public listener is intended.
     host = (request.headers.get('host') or '').split(':')[0]
     if host not in ('localhost','127.0.0.1','testserver'):
-        from fastapi.responses import JSONResponse
         return JSONResponse({'detail':'OMNI is a local-only application.'}, status_code=403)
     if request.method in ('POST','PUT','PATCH','DELETE'):
         origin = request.headers.get('origin')
         if request.headers.get('x-omni-client') != 'workspace' or (origin and urlsplit(origin).netloc != request.headers.get('host')):
-            from fastapi.responses import JSONResponse
             return JSONResponse({'detail':'Use the local OMNI workspace to make changes.'}, status_code=403)
-    response = await call_next(request)
+    path = request.url.path
+    scope = None
+    if path.startswith("/api/") and path not in {"/api/health","/api/auth/session","/api/auth/login",
+                                                "/api/auth/signup","/api/auth/setup","/api/auth/logout"}:
+        user = auth.identify(request)
+        if not user:
+            return JSONResponse({"detail":"Sign in to continue."}, status_code=401)
+        if (user["role"] == "admin") != path.startswith("/api/admin/"):
+            return JSONResponse({"detail":"This page is unavailable for your role."}, status_code=403)
+        if user["role"] == "engineer":
+            scope = db.workspace.set(user["workspace"])
+    try:
+        response = await call_next(request)
+    finally:
+        if scope is not None:
+            db.workspace.reset(scope)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['Cache-Control'] = 'no-store'
@@ -220,7 +250,16 @@ def create_plan(body:PlanInput):
         raise HTTPException(422, 'Task contract description must match the task instructions.')
     check_pilot_origin(body.method, body.url)
     person = get_record('personas',body.persona_id)
-    if body.method == 'screenshot':
+    if body.method == 'mobile':
+        from Backend.mobile.calculator import arithmetic, calculator_persona
+        if not body.device_serial:
+            raise HTTPException(422, 'Enter the USB serial shown by adb devices.')
+        try:
+            arithmetic(body.instructions)
+            calculator_persona(person, body.instructions)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+    elif body.method == 'screenshot':
         if not body.screenshot_id:
             raise HTTPException(400, 'Choose a screenshot.')
         screenshot_path(body.screenshot_id)
@@ -259,6 +298,10 @@ def progress(item_id,message,**changes):
 
 def evaluate_run(item_id,plan):
     try:
+        if plan.get('method') == 'mobile':
+            from Backend.mobile.dashboard import evaluate
+            evaluate(item_id, plan, progress)
+            return
         if plan.get('method') == 'live':
             from .live import run_live
             progress(item_id,'Opening Chrome for the selected persona.',status='running',stage='preparing')
@@ -299,7 +342,7 @@ def evaluate_with_key(item_id,plan,key,model):
 def stop_run(item_id:str):
     with db.LOCK:
         run = get_record('runs',item_id)
-        if run['status'] not in ('queued','running') or run.get('stage') == 'reviewing' or run['plan'].get('method') != 'live':
+        if run['status'] not in ('queued','running') or run.get('stage') == 'reviewing' or run['plan'].get('method') not in ('live','mobile'):
             raise HTTPException(409,'Only active live sessions can be stopped.')
         progress(item_id,'Stop requested. Waiting for the next safe action boundary.',stop_requested=True)
     return {'stop_requested':True}
@@ -343,7 +386,7 @@ def create_run(body:RunInput, request:Request):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
         item = {'id':db.identifier(),'provider':'gemini','model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
         db.write(db.safe_file('runs',item['id']),item)
-        EXECUTOR.submit(evaluate_with_key,item['id'],plan,key,model)
+        EXECUTOR.submit(copy_context().run,evaluate_with_key,item['id'],plan,key,model)
     return item
 
 @app.get('/api/reports')

@@ -1,6 +1,7 @@
 """Conservative instruction decomposition and read-only interpretation of browser evidence."""
 import re
 
+from Backend.cart_observations import cart_result, capture_final_cart
 from Backend.task_outcomes import TaskContract, evaluate_sample
 
 
@@ -197,6 +198,11 @@ def objective_report(report, history):
                             status, actual = 'Not completed', actual + ' The cart also contained an unrequested item.'
         elif binding and proofs and status in ('Completed','Not completed'):
             source = 'independent endpoint'
+        if not endpoint and kind in ('addition','quantity','add','cart'):
+            recognized = cart_result(report, history, kind, subject, matches)
+            if recognized:
+                status, actual, refs = recognized
+                source, certainty = 'observed cart', 'Confirmed'
         evidence_rows = []
         for row in history:
             if row.get('step') in refs:
@@ -209,8 +215,33 @@ def objective_report(report, history):
         code = {'Completed':'VERIFIED','Not completed':'FAILED','Blocked':'BLOCKED','Not attempted':'NOT ATTEMPTED','Unable to verify':'UNVERIFIED'}[status]
         objectives.append(dict(id=f"objective-{number}", expected=expected, status=status, verification_status=code, source=source, evidence=evidence_rows, actual=actual, reason_certainty=certainty, steps=refs))
     complete = all(item['status']=='Completed' for item in objectives)
-    executive = 'TASK COMPLETED' if complete else 'TASK NOT COMPLETED'
-    return dict(executive_status=executive, verdict='Task Completed' if complete else 'Task Not Completed', objectives=objectives,
+    executive = 'TASK COMPLETED' if complete else ('TASK NOT COMPLETED' if any(o['status'] in ('Not completed','Not attempted','Blocked') for o in objectives) else 'COMPLETION UNVERIFIED')
+    return dict(executive_status=executive, verdict=executive.title(), objectives=objectives,
                 explanation='Every required objective was independently verified.' if complete else
                 next((o['expected'] + ': ' + o['actual'] for o in objectives if o['verification_status'] in ('FAILED','BLOCKED','NOT ATTEMPTED')),
                      next(o['expected'] + ': ' + o['actual'] for o in objectives if o['verification_status'] != 'VERIFIED')))
+
+
+def final_inspection(report, contract, page, observe, release):
+    if not contract.endpoint and any(kind == 'cart' or kind == 'quantity' for kind, _, _ in stages(contract.description)):
+        capture_final_cart(report, page, observe, release)
+
+
+def assess_report(report, history):
+    assessment = objective_report(report, history)
+    report['objective_report'] = assessment
+    if not (report.get('task_contract') or {}).get('endpoint'):
+        status = {'TASK COMPLETED':'verified_complete', 'TASK NOT COMPLETED':'verified_incomplete'}.get(assessment['executive_status'], 'unknown')
+        if any(o['source'] == 'observed cart' for o in assessment['objectives']):
+            report['task_outcome'] = status
+            report['outcome_verification'] = dict(verifier='observed-cart-v1', task_outcome=status,
+                reason=assessment['explanation'], evidence=[dict(id=o['id'], observed=o['actual'], steps=o['steps'])
+                for o in assessment['objectives'] if o['source']=='observed cart'], limitations=['Visible cart observations only.'])
+    if history and history[-1].get('decision', {}).get('action') == 'stop':
+        report['persona_stop_statement'] = history[-1]['decision'].get('reason', '')
+    budget = report.get('interaction_budget')
+    if budget:
+        budget.update(completed=[o['expected'] for o in assessment['objectives'] if o['status']=='Completed'],
+                      remaining=[o['expected'] for o in assessment['objectives'] if o['status']!='Completed'])
+        if budget.get('outcome') in ('Task Not Completed','Task Completed'):
+            budget['outcome'] = assessment['verdict']

@@ -20,6 +20,7 @@ export async function api(path, { method = "GET", body, geminiKey } = {}) {
     );
   }
   const data = await response.json();
+  if (response.status === 401 && !path.startsWith("/auth/")) location.reload();
   if (!response.ok) {
     const detail = data.detail;
     throw new Error(

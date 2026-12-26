@@ -1,5 +1,6 @@
 """Atomic JSON storage for the local presentation app."""
 import json
+from contextvars import ContextVar
 import os
 import re
 import threading
@@ -9,7 +10,7 @@ from pathlib import Path
 from Backend import database
 from .journey import journey_summary
 from Backend.interaction_budget import interaction_counts
-from Backend.objectives import objective_report
+from Backend.objectives import assess_report
 from Backend.persona_engine.resolver import compatibility_record
 from Backend.task_outcomes import outcome_view
 from Backend.action_journal import atomic_json, evidence_gaps
@@ -26,8 +27,31 @@ def now():
 def identifier():
     return uuid.uuid4().hex
 
+workspace = ContextVar("workspace", default="legacy")
+
+
+def workspace_root(key):
+    return ROOT if key == "legacy" else ROOT / "workspaces" / key
+
+
+def seed_workspace(key):
+    target = workspace_root(key) / "personas"
+    target.mkdir(parents=True)
+    for path in (DEFAULT_ROOT / "personas").glob("*.json"):
+        if path.stem in {"first_time_user","power_user","mobile_user","low_tech_user","low_vision_user",
+                         "older_user","keyboard_only_user","male_beginner_shopper","female_experienced_shopper"}:
+            original = DEFAULT_ROOT / "preset_originals" / path.name
+            atomic_json(target / path.name, read(original if original.exists() else path))
+
+
+def statistics():
+    roots = [ROOT, *(ROOT / "workspaces").glob("*")]
+    return {folder:sum(1 for root in roots for _ in (root / folder).glob("*.json"))
+            for folder in ("projects","runs","engineer_feedback")}
+
+
 def directory(name):
-    path = ROOT / name
+    path = workspace_root(workspace.get()) / name
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -62,7 +86,13 @@ def persona(item_id):
     return next((p for p in personas() if p['id']==item_id),None)
 
 def save_persona(item_id, item):
-    write(safe_file('personas',item_id),item)
+    path = safe_file('personas',item_id)
+    if ROOT == DEFAULT_ROOT and workspace.get() == "legacy" and path.is_file():
+        with LOCK:
+            original = directory("preset_originals") / path.name
+            if not original.exists():
+                atomic_json(original, read(path))
+    write(path,item)
 
 def report_sources():
     root = directory('results')
@@ -75,6 +105,9 @@ def reports():
     result = []
     for item_id, p in report_sources().items():
         report = read(p)
+        if report.get("kind") == "mobile":
+            result.append(dict(report, id=item_id, imported=False))
+            continue
         is_exploration = p.name=='report.json' and p.parent.name.startswith('exploration_')
         report.setdefault('findings',[])
         report.update(id=item_id, kind='exploration' if is_exploration else 'screenshot',created_at=report.get('created_at') or datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(), imported=not bool(report.get('run_id')))
@@ -98,7 +131,7 @@ def reports():
             report['journal_status'] = 'durable' if history and all(r.get('journal_version') for r in history) else 'legacy_unverified'
             report['perception_policy'] = policy_report(report.get('perception_policy'), history)
             report = report_claim_view(report, history, p.parent)
-            report['objective_report'] = objective_report(report, history)
+            assess_report(report, history)
             if report.get('interaction_budget'):
                 report['interaction_budget'].update(interaction_counts(history, report['objective_report']['objectives']))
             report['journey_summary'] = journey_summary(report, history)

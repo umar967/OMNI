@@ -29,6 +29,8 @@ class WorkspaceTests(unittest.TestCase):
                     shutil.copy2(source / fixture, db.ROOT / folder)
                 continue
             shutil.copytree(source,db.ROOT/folder,ignore=shutil.ignore_patterns('exploration_*'))
+        from Backend.tests.test_accounts import engineer_session
+        engineer_session(self)
         self.client = TestClient(app)
 
     def tearDown(self):

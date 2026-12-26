@@ -71,7 +71,7 @@ OMNI/
 
 ## Usage
 
-Run these commands from the OMNI repository root. Start the workspace with `./start.ps1` and open http://127.0.0.1:8000/.
+Complete [account setup](#local-postgresql-and-account-setup) before first use. Run these commands from the OMNI repository root. Start the workspace with `./start.ps1` and open http://127.0.0.1:8000/.
 
 To run a persona-based UX evaluation:
 
@@ -259,7 +259,8 @@ sibling folder, not inside OMNI. TestLab is not a Git submodule of this reposito
 Testing Deck connects through its URL and can also target other websites.
 Dependencies for OMNI are maintained in the root `requirements.txt`;
 `Backend/requirements.txt` remains a compatible entry point.
-## Optional local PostgreSQL storage
+
+## Local PostgreSQL and account setup
 
 Use Docker Desktop with Linux containers. Run these commands once from the repository root after installing requirements. Stop evaluations before importing.
 
@@ -273,3 +274,8 @@ docker compose up -d --wait db
 The local database listens on 127.0.0.1:55432. Keep the ignored .omni-db directory private and back it up securely with the Docker volume and workspace. The importer applies Alembic migrations and compares each JSONB record to its original before enabling PostgreSQL. Repeat the import after offline use to refresh all records. The app role has read, insert and update access to workspace_documents.
 
 Files still determine which records exist and are the recovery source. The API writes atomic JSON first and syncs PostgreSQL on writes and reads. Browser state, histories, research data and binary evidence stay on disk. Direct database edits are unsupported. If Docker is unavailable the app reads JSON and retries PostgreSQL after 30 seconds. To force file-only mode set $env:OMNI_STORAGE = "json" before starting the server. Custom OMNI_DATA_DIR workspaces remain separate.
+
+
+Open http://127.0.0.1:8000/ and enter the private code from `.omni-db/setup-code` on first use. Choose a password for Admin and a separate engineer username and password for the existing workspace. Sign out of Admin to use the engineer account. Additional signups create isolated engineer workspaces under `Backend/workspaces/`. Account setup is disabled once Admin exists. Keep passwords in a password manager. There is no self-service password reset.
+
+Account sign-in requires PostgreSQL, including when document storage uses JSON fallback. Run a single local server process. Its HTTP-only sessions expire after eight hours or on restart. Suspension revokes engineer sessions and allows existing evaluation jobs to finish. The admin page exposes account status and aggregate counts. These local application roles do not restrict access by someone with direct operating-system or database access.

@@ -31,5 +31,5 @@ def journey_summary(report, history):
     sentences.append(reason)
     return {'text': ' '.join(sentences), 'source': 'recorded_trace',
             'steps': [r.get('step') for r in history],
-            'outcome': labels.get(status, labels['unknown']), 'task_outcome': status,
+            'outcome': (report.get('objective_report') or {}).get('executive_status') or labels.get(status, labels['unknown']), 'task_outcome': status,
             'stop_reason': report.get('stop_reason') or 'Stop reason not recorded'}

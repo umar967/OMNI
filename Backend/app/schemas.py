@@ -44,11 +44,12 @@ class ProjectInput(BaseModel):
         return valid_url(value)
 
 class PlanInput(BaseModel):
+    method: Literal['screenshot', 'live', 'mobile'] = 'screenshot'
     url: str = Field(max_length=2000)
     instructions: str = Field(min_length=1, max_length=10000)
     persona_id: str
     screenshot_id: str | None = None
-    method: Literal['screenshot', 'live'] = 'screenshot'
+    device_serial: str | None = Field(default=None, pattern=r'^[A-Za-z0-9_-]{1,80}$')
     max_actions: int = Field(default=DEFAULT_PILOT_LIMIT, ge=1, le=60)
     project_id: str | None = None
     mode: Literal['UX'] = 'UX'
@@ -56,7 +57,9 @@ class PlanInput(BaseModel):
 
     @field_validator('url')
     @classmethod
-    def check_url(cls, value):
+    def check_url(cls, value, info):
+        if info.data.get("method") == "mobile":
+            return "Google Calculator"
         return valid_url(value)
 
     @field_validator('instructions')

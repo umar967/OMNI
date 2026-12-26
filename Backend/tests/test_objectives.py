@@ -28,7 +28,7 @@ class ObjectiveTests(unittest.TestCase):
     def test_requested_subject_must_match(self):
         self.sample('playing')
         self.report['task'] = 'Play Another clip'
-        self.assertEqual(self.result()['verdict'], 'Task Not Completed')
+        self.assertEqual(self.result()['verdict'], 'Completion Unverified')
 
     def test_stop_before_final_objective(self):
         self.row['decision']['action'] = 'stop'

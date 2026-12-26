@@ -19,7 +19,18 @@ with tempfile.TemporaryDirectory() as tmp:
         sock.bind(('127.0.0.1',0))
         port = sock.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
-    proc = subprocess.Popen([sys.executable,'-m','uvicorn','Backend.app.server:app','--port',str(port)],
+    fixture = """
+from Backend.tests.test_accounts import test_engine
+from Backend.app import auth, storage
+from Backend.app.server import app
+import uvicorn, sys
+db = test_engine(storage.ROOT)
+auth.engine = lambda: db
+auth.SETUP = storage.ROOT / "setup-code"
+auth.SETUP.write_text("fixture-code")
+uvicorn.run(app, port=int(sys.argv[1]))
+"""
+    proc = subprocess.Popen([sys.executable,'-c',fixture,str(port)],
         cwd=root,env=dict(os.environ,OMNI_DATA_DIR=tmp),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         for _ in range(100):
@@ -29,6 +40,25 @@ with tempfile.TemporaryDirectory() as tmp:
         with sync_playwright() as pw:
             browser=pw.chromium.launch(channel='chrome')
             context=browser.new_context()
+            page=context.new_page()
+            page.goto(base)
+            page.fill("#setup-code","fixture-code")
+            page.fill("#admin-password","synthetic-admin")
+            page.fill("#account-email","owner")
+            page.fill("#account-password","synthetic-owner")
+            page.fill("#account-confirm","synthetic-owner")
+            page.click("[data-form=account] button.primary")
+            page.wait_for_url("**/#admin")
+            page.locator("h1",has_text="Admin dashboard").wait_for()
+            page.click("[data-action=logout]")
+            page.wait_for_url("**/#login")
+            def sign_in():
+                page.fill("#account-email","owner")
+                page.fill("#account-password","synthetic-owner")
+                page.click("[data-form=account] button.primary")
+                page.wait_for_url("**/#dashboard")
+            sign_in()
+            page.close()
             page=context.new_page()
             if '--timings' not in sys.argv:
                 page.goto(base+'/#builder/new')
@@ -80,6 +110,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 for route,selector in [('login','#account-password'),('signup','#account-confirm'),('dashboard','.perspective-hero'),('deck','#target'),
                         ('personas','.personaCard'),('builder/new','#pname'),('settings','#ai-model'),
                         ('report/first_time_user_report','[data-form=engineer-feedback]')]:
+                    if route == 'login':
+                        page.context.request.post(base+'/api/auth/logout',headers={'X-OMNI-Client':'workspace'})
+                        page.reload()
+                        page.wait_for_url('**/#login')
+                    if route == 'dashboard':
+                        page.goto(base+'/#login')
+                        sign_in()
                     page.goto(base+'/#'+route)
                     page.locator(selector).first.wait_for()
                     overflow=page.evaluate('document.documentElement.scrollWidth-innerWidth')
@@ -113,6 +150,8 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#persona').input_value()==''
             assert page.locator('#persona option:disabled').count()==0
             assert page.locator('#max-actions').input_value() == '25'
+            page.locator('[data-action=logout]').first.click()
+            page.wait_for_url('**/#login')
             page.goto(base+'/#signup')
             page.locator('#account-email').fill('engineer@example.invalid')
             page.locator('#account-email').press('Tab')
@@ -124,7 +163,10 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator('[aria-controls=account-password]').click()
             assert page.locator('#account-password').get_attribute('type')=='text'
             page.locator('[data-form=account] button.primary').click()
-            assert 'unavailable' in page.locator('#account-status').inner_text()
+            page.wait_for_url('**/#dashboard')
+            page.locator('[data-action=logout]').first.click()
+            page.wait_for_url('**/#login')
+            sign_in()
             page.goto(base+'/#settings')
             page.locator('#ai-model').fill('gemini-2.5-flash')
             page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=base)

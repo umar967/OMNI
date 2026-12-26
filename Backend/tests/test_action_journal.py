@@ -382,7 +382,7 @@ class RunnerJournalTests(unittest.TestCase):
                 budget = report['interaction_budget']
                 self.assertEqual(budget['extension_count'], 2)
                 self.assertEqual(budget['dispatched_interactions'], 36)
-                self.assertEqual(budget['outcome'], 'Task Not Completed')
+                self.assertEqual(budget['outcome'], 'Completion Unverified')
                 return
             if failure == 'repeat':
                 self.assertEqual([r['result'] for r in history], ['executed', 'blocked: automatic retry may duplicate a side effect', 'executed'])

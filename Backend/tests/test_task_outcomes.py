@@ -227,6 +227,8 @@ class OutcomeIntegrationTests(unittest.TestCase):
         from Backend.app.server import app
         with tempfile.TemporaryDirectory() as folder, patch.object(db, 'ROOT', Path(folder)):
             db.write(db.safe_file('personas', 'visitor'), {'name': 'Visitor'})
+            from Backend.tests.test_accounts import engineer_session
+            engineer_session(self)
             client = TestClient(app)
             body = {'url': 'https://shop.test', 'instructions': contract().description, 'persona_id': 'visitor',
                     'method': 'live', 'task_contract': contract().model_dump()}

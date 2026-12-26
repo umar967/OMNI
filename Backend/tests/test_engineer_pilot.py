@@ -57,6 +57,8 @@ class PilotTests(unittest.TestCase):
             sock=stack.enter_context(socket.socket())
             sock.bind(('127.0.0.1',0))
             port=sock.getsockname()[1]
+            from Backend.tests.test_accounts import engineer_session
+            engineer_session(self)
             api=uvicorn.Server(uvicorn.Config(app,log_level='error'))
             thread=threading.Thread(target=api.run,kwargs={'sockets':[sock]},daemon=True)
             thread.start()
@@ -141,6 +143,8 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(db,'ROOT',Path(folder)):
             from Backend.app.live import run_live
             shutil.copytree(db.DEFAULT_ROOT/'personas',db.ROOT/'personas')
+            from Backend.tests.test_accounts import engineer_session
+            engineer_session(self)
             c=TestClient(app)
             h={'X-OMNI-Client':'workspace'}
             body=dict(method='live',url='https://staging.example/',instructions='Inspect help',persona_id='first_time_user')
@@ -162,6 +166,8 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(db,'ROOT',Path(folder)):
             shutil.copytree(db.DEFAULT_ROOT/'personas',db.ROOT/'personas')
             shutil.copytree(db.DEFAULT_ROOT/'results',db.ROOT/'results',ignore=shutil.ignore_patterns('exploration_*'))
+            from Backend.tests.test_accounts import engineer_session
+            engineer_session(self)
             c=TestClient(app)
             headers={'X-OMNI-Client':'workspace'}
             report=next(r for r in c.get('/api/reports').json() if r['findings'])

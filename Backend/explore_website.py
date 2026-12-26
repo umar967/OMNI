@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from dotenv import load_dotenv
 from playwright.sync_api import sync_playwright
 from Backend.interaction_budget import BudgetExpired, DEFAULT_PILOT_LIMIT, InteractionBudget, dispatch_count
-from Backend.objectives import objective_report, record_navigation
+from Backend.objectives import assess_report, final_inspection, record_navigation
 from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
 from Backend.action_safety import snapshot, execute_validated, install_navigation_guard
@@ -353,6 +353,7 @@ def main():
                 finally:
                     release(handles)
             stop_reason = budget.reason or stop_reason
+            final_inspection(initial_report, contract, page, observe, release)
             verification = verify(page, contract, step=len(history) or None, final=True)
         except BudgetExpired as exc:
             stop_reason = str(exc)
@@ -388,12 +389,15 @@ def main():
                   'Viewport DOM only: no visual analysis, human behavior measurement, iframe or shadow-DOM traversal.',
                   'Account submissions, payments, external pages and popup flows are untested.',
                   'One-second observations can miss delayed responses; no-change is not proof of a defect.']}
+    if 'final_cart_observation' in initial_report:
+        report['final_cart_observation'] = initial_report['final_cart_observation']
     if 'initial_navigation' in initial_report:
         report['initial_navigation'] = initial_report['initial_navigation']
     if model_failed:
         report['review_disposition'] = failure_disposition
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, verification)
+    assess_report(report, history)
     save(run_dir / 'history.json', history)
     save(run_dir / 'report.json', report)
     if history and not model_failed:
@@ -407,7 +411,7 @@ def main():
             report['limitations'].append('Review failed; empty findings does not mean no issues.')
     budget.ledger(report, history)
     report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
-    report['objective_report'] = objective_report(report, history)
+    assess_report(report, history)
     save(run_dir / 'report.json', report)
     print(f"\n{stop_reason}\nRecorded {len(history)} steps; "
           f"persona experience review: {report['review_status']}; "

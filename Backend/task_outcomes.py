@@ -279,6 +279,6 @@ def attach_verification(report, contract, result):
 def outcome_view(report):
     """Old reports and AI-only status fields never gain verified outcomes on read."""
     result = report.get('outcome_verification', {})
-    if result.get('verifier') != 'dom-endpoint-v1':
+    if result.get('verifier') not in ('dom-endpoint-v1', 'observed-cart-v1'):
         return 'unknown', 'Legacy or unconfigured report: completion was not independently verified.'
     return result.get('task_outcome', 'unknown'), result.get('reason', '')

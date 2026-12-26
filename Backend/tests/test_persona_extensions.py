@@ -70,6 +70,8 @@ class FoundationExtensionTests(unittest.TestCase):
         spec=form_specification()
         self.assertEqual(spec['schema'],UniversalPersona.model_json_schema())
         self.assertEqual(set(spec['field_metadata']),set(resolve_persona({'profile':{'name':'Visitor'}}).parameter_provenance))
+        from Backend.tests.test_accounts import engineer_session
+        engineer_session(self)
         response=TestClient(app).get('/api/personas/form-spec')
         self.assertEqual(response.status_code,200)
         self.assertFalse(response.json()['compatibility']['calibration_activation'])

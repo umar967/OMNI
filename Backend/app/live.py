@@ -2,7 +2,7 @@
 import time
 import os
 from Backend.interaction_budget import BudgetExpired, InteractionBudget
-from Backend.objectives import objective_report, record_navigation
+from Backend.objectives import assess_report, final_inspection, record_navigation
 from Backend.action_journal import ActionJournal
 from Backend.action_safety import install_navigation_guard
 
@@ -172,7 +172,9 @@ def run_live(item_id, plan, progress):
                     finally:
                         release(handles)
                 stop_reason = budget.reason or stop_reason
+                final_inspection(report, contract, page, observe, release)
                 attach_verification(report, contract, verify(page, contract, step=len(history) or None, final=True))
+                assess_report(report, history)
                 if report['task_outcome'] != 'verified_complete':
                     seconds = os.getenv('OMNI_FINAL_INSPECTION_SECONDS', '0')
                     hold = min(120, int(seconds)) if seconds.isascii() and seconds.isdigit() and len(seconds) <= 3 else 0
@@ -226,7 +228,7 @@ def run_live(item_id, plan, progress):
             report['review_error'] = 'Experience review failed. Recorded interactions remain available.'
     budget.ledger(report, history)
     report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
-    report['objective_report'] = objective_report(report, history)
+    assess_report(report, history)
     db.write(folder / 'report.json', report)
     complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')
     progress(item_id, 'Persona session saved.' if complete else 'Partial session saved; inspect the report for limitations.',

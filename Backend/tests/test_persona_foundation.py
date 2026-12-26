@@ -135,6 +135,8 @@ class PersonaAPITests(unittest.TestCase):
         root = patch.object(db, 'ROOT', Path(temp.name))
         root.start()
         self.addCleanup(root.stop)
+        from Backend.tests.test_accounts import engineer_session
+        engineer_session(self)
         self.client = TestClient(app)
 
     def post(self, path, body):

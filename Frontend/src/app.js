@@ -1,3 +1,5 @@
+import { adminPanel } from "./pages/admin.js";
+let identity;
 import { api } from "./api.js";
 import { state, persist } from "./state.js";
 import { toast, empty, link } from "./components/ui.js";
@@ -133,7 +135,25 @@ async function route() {
   let rev = ++revision;
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
-  if (["login","signup","forgot","verify"].includes(page)) clearCredentials();
+  if (!identity.role) {
+    page = identity.setup ? "setup" : page === "signup" ? "signup" : "login";
+    history.replaceState(history.state, "", "#" + page);
+    $("#app").innerHTML = login(page);
+    return;
+  }
+  if (identity.role === "admin") {
+    history.replaceState(history.state, "", "#admin");
+    try {
+      $("#app").innerHTML = adminPanel(await api("/admin/overview"));
+    } catch (error) {
+      $("#app").textContent = error.message;
+    }
+    return;
+  }
+  if (["login","signup","setup","admin","verify","forgot"].includes(page)) {
+    page = "dashboard";
+    history.replaceState(history.state, "", "#dashboard");
+  }
   try {
     const loading = setTimeout(() => {
       if (rev !== revision) return;
@@ -274,6 +294,22 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.action,
     id = button.dataset.id;
   switch (action) {
+    case "logout":
+      clearCredentials();
+      busy(async () => {
+        await api("/auth/logout", {method:"POST"});
+        localStorage.removeItem("omni:last-run");
+        localStorage.setItem("omni:session-change", crypto.randomUUID());
+        location.reload();
+      });
+      break;
+    case "suspend":
+    case "reactivate":
+      busy(async () => {
+        await api("/admin/access", {method:"POST", body:{username:id, active:action === "reactivate"}});
+        await route();
+      });
+      break;
     case "navigate":
       navigate(id);
       break;
@@ -407,7 +443,16 @@ document.addEventListener("submit", (event) => {
   busy(async () => {
     switch (type) {
       case "account":
-        $("#account-status").textContent = "Account service unavailable. Open the local workspace to continue.";
+        try {
+          await api("/auth/" + page, {method:"POST",body:{
+            username:$("#account-email").value.trim(), password:$("#account-password").value,
+            code:$("#setup-code")?.value.trim(), admin_password:$("#admin-password")?.value
+          }});
+          localStorage.setItem("omni:session-change", crypto.randomUUID());
+          location.reload();
+        } catch (error) {
+          $("#account-status").textContent = error.message;
+        }
         break;
       case "provider":
         const model = $("#ai-model").value.trim();
@@ -432,11 +477,12 @@ document.addEventListener("submit", (event) => {
         captureDraft();
         const condition = document.querySelector("#endpoint")?.value.trim();
         let task_contract;
-        if (condition) {
+        if (condition && state.draft.method === "live") {
           try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
         const {endpoint, ...brief} = state.draft;
+        if (brief.method !== "mobile") delete brief.device_serial;
         state.plan = await api("/plans", { method: "POST", body: {...brief, task_contract} });
         navigate(`plan/${state.plan.id}`);
         break;
@@ -492,14 +538,16 @@ document.addEventListener("submit", (event) => {
         break;
       }
       case "settings":
-        state.preferences.name = values.name.trim() || "Alex";
+        state.preferences.name = values.name.trim() || identity.username;
+        localStorage.setItem("omni:name:" + identity.username, state.preferences.name);
         persist();
         $(".profile .hide").firstChild.textContent = state.preferences.name;
         document.querySelectorAll(".profile .avatar,header .avatar").forEach(el => el.textContent = state.preferences.name[0]);
         toast("Preferences saved.");
         break;
       case "welcome":
-        state.preferences.name = values.name.trim() || "Alex";
+        state.preferences.name = values.name.trim() || identity.username;
+        localStorage.setItem("omni:name:" + identity.username, state.preferences.name);
         persist();
         navigate("onboarding");
         break;
@@ -558,5 +606,23 @@ document.addEventListener("input", (event) => {
   }
 });
 state.lastRun = localStorage.getItem("omni:last-run");
-window.addEventListener("hashchange", route);
-route();
+window.addEventListener("storage", event => {
+  if (event.key === "omni:session-change") location.reload();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) location.reload();
+});
+api("/auth/session").then(user => {
+  identity = user;
+  if (user.username) {
+    state.preferences.name = localStorage.getItem("omni:name:" + user.username) || user.username;
+    window.setInterval(async () => {
+      try {
+        const current = await api("/auth/session");
+        if (current.username !== user.username || current.role !== user.role) location.reload();
+      } catch { /* API access is checked independently on every request. */ }
+    }, 60000);
+  }
+  window.addEventListener("hashchange", route);
+  route();
+}).catch(error => { $("#app").textContent = error.message; });

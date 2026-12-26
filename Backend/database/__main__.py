@@ -21,6 +21,12 @@ def migrate():
                 cursor.execute(sql.SQL("CREATE ROLE omni_app LOGIN PASSWORD {}").format(
                     sql.Literal(password.read_text().strip())))
         admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE ON workspace_documents TO omni_app"))
+        admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE(active) ON accounts TO omni_app"))
+        if not admin.scalar(sa.text("SELECT count(*) FROM accounts")):
+            code = CONFIG / "setup-code"
+            if not code.exists():
+                with code.open("x") as stream:
+                    stream.write(secrets.token_urlsafe(24))
     counts = Counter()
     paths = [p for folder in FOLDERS for p in (ROOT / folder).glob("*.json")]
     paths.extend((ROOT / "results").glob("exploration_*/*.json"))

@@ -34,6 +34,8 @@ def category(path):
     if not path.is_relative_to(ROOT) or path.suffix != ".json":
         return None
     parts = path.relative_to(ROOT).parts
+    if parts[0] == "workspaces" and len(parts) >= 4:
+        parts = parts[2:]
     if len(parts) == 2 and parts[0] in FOLDERS:
         return parts[0]
     if len(parts) == 3 and parts[0] == "results" and parts[1].startswith("exploration_"):
