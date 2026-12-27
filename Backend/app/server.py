@@ -2,7 +2,7 @@
 import base64
 from Backend.task_engine import PRESETS, UniversalTask, normalize_task, resolve_task
 from Backend.task_library import generate
-from .schemas import LibraryBrief
+from .schemas import LibraryBrief, InspectionBrief
 from Backend.planning import build_cases, update_cases, case_results
 from contextvars import copy_context
 from . import auth
@@ -261,6 +261,21 @@ def task_presets():
 @app.post('/api/tasks/suggest')
 def suggest_tasks(body: LibraryBrief):
     return generate(body.objective, body.method)
+
+
+@app.post('/api/tasks/inspect')
+async def inspect_tasks(body: InspectionBrief):
+    from Backend.capabilities import inspect_site, prioritize
+    check_pilot_origin('live', body.url)
+    try:
+        inventory = await inspect_site(body.url)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from None
+    library = generate(body.objective) if body.objective else dict(
+        suggestions=[], message='Enter a broad objective to compare task suggestions.')
+    return prioritize(library, inventory)
 
 
 def resolve_plan(plan):

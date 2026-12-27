@@ -17,8 +17,18 @@ function taskPresets(method, selected) {
 }
 export function taskSuggestions(library) {
   if (!library) return "";
-  return `<p>${esc(library.message)}</p>${library.suggestions.map(s =>
+  const inspection = library.inspection;
+  const signals = inspection && Object.entries(inspection.signals).map(([name, count]) =>
+    `<span class="tag">${esc(name.replaceAll("_", " "))} · ${esc(count)}</span>`).join("");
+  const summary = inspection ? `<div class="hint spacer"><strong>Starting page signals</strong>
+    <div class="tags">${signals || "No supported signals detected."}</div>
+    <small>Rendered page only. Controls may not work or match your topic. Missing signals stay unknown.
+    ${inspection.truncated ? "Inspection truncated." : ""} ${inspection.blocked ? esc(inspection.blocked) + " requests blocked." : ""}</small></div>` : "";
+  return `${summary}<p>${esc(library.message)}</p>${library.suggestions.map(s =>
     `<div class="hint spacer"><p>${esc(s.instructions)}</p><small>Requires ${esc(s.preconditions.join(", "))}.</small>
+    ${s.evidence ? `<small>Page signals: ${esc(s.evidence.status)} · ${esc([
+      ...s.evidence.observed.map(k => k.replaceAll("_"," ") + " seen"),
+      ...s.evidence.unknown.map(k => k.replaceAll("_"," ") + " unknown")].join(", "))}</small>` : ""}
     <small>Related pattern in ${esc(s.support)} of ${esc(library.sample_size)} Mind2Web ${esc(library.domain)} tasks</small>
     ${btn("Use task", "use-suggestion", "ghost", s.id)}</div>`
   ).join("")}`;
@@ -28,6 +38,9 @@ function taskLibrary(d) {
     ${btn("Restore brief", "restore-brief", "ghost")}</div>
     <div id="task-generator" ${d.library_selection ? "hidden" : ""}><small>For a broader goal, try “Test shopping for beard oils” or “Evaluate video discovery”.</small>
     ${btn("Suggest tasks", "suggest-tasks", "ghost")}
+    <label><input id="inspect-authorized" type="checkbox"> I control this staging site and it contains only synthetic data.</label>
+    ${btn("Inspect website", "inspect-tasks", "ghost")}
+    <small>Opens the starting page separately in Chrome. No clicks or form submissions. The persona receives no inspection results.</small>
     <div id="task-suggestions" aria-live="polite">${taskSuggestions(d._suggestions)}</div></div>`;
 }
 export function deck() {

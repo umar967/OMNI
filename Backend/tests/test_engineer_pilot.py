@@ -26,6 +26,13 @@ class Fixture(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type','text/html')
         self.end_headers()
+        if self.path == '/' and getattr(self.server, 'first_inspection', False):
+            self.server.first_inspection = False
+            self.wfile.write(b'''<input type=search placeholder="PRIVATE_INSPECTION_MARKER">
+                <script>localStorage.inspected = 'yes'; document.cookie = "inspected=yes"</script>''')
+            return
+        self.wfile.write(b'''<script>if (localStorage.inspected || document.cookie.includes("inspected"))
+            document.write("PRIVATE_INSPECTION_MARKER")</script>''')
         self.wfile.write(b'<button type="button" onclick="this.textContent=\'Details open\'">Show details</button>')
 
     def log_message(self,*args):
@@ -39,6 +46,7 @@ class PilotTests(unittest.TestCase):
             shutil.copytree(db.DEFAULT_ROOT/'personas',root/'personas')
             stack.enter_context(patch.object(db,'ROOT',root))
             target=ThreadingHTTPServer(('127.0.0.1',0),Fixture)
+            target.first_inspection = True
             threading.Thread(target=target.serve_forever,daemon=True).start()
             stack.callback(target.server_close)
             stack.callback(target.shutdown)
@@ -96,7 +104,13 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Create project →',exact=True).click()
             page.get_by_text('Test this website',exact=False).click()
             page.locator('#instructions').fill('Test shopping for beard oils')
-            page.get_by_role('button', name='Suggest tasks').click()
+            page.locator('#inspect-authorized').check()
+            with page.expect_request('**/api/tasks/inspect') as inspection:
+                page.get_by_role('button', name='Inspect website').click()
+            self.assertNotIn('x-omni-gemini-key', inspection.value.headers)
+            page.get_by_text('Starting page signals').wait_for()
+            self.assertFalse(target.first_inspection)
+            self.assertNotIn('PRIVATE_INSPECTION_MARKER', page.locator('main').inner_text())
             page.locator('[data-id="shopping.compare"]').click()
             self.assertIn('beard oils', page.locator('#instructions').input_value())
             page.get_by_role('button', name='Restore brief').click()
@@ -106,6 +120,7 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Prepare review plan →').click()
             page.locator('#planform').wait_for()
             page.get_by_text('Two comparable items priced in the same currency', exact=True).wait_for()
+            self.assertNotIn('page-signals-1', json.dumps(db.records('plans')))
             factory.assert_not_called()
             page.goto(f'http://127.0.0.1:{port}/#deck')
             page.locator('#target').fill(url)
@@ -143,6 +158,8 @@ class PilotTests(unittest.TestCase):
             run = runs[-1]
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
             for call in calls:
+                self.assertNotIn('PRIVATE_INSPECTION_MARKER', str(call.kwargs['contents']))
+                self.assertNotIn('page-signals-1', str(call.kwargs['contents']))
                 self.assertNotIn('PRIVATE_DEVELOPER_CHECK', str(call.kwargs['contents']))
                 self.assertNotIn('review_criteria', str(call.kwargs['contents']))
                 self.assertNotIn('required_objectives', str(call.kwargs['contents']))

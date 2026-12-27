@@ -295,15 +295,23 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.action,
     id = button.dataset.id;
   switch (action) {
+    case "inspect-tasks":
     case "suggest-tasks":
       busy(async () => {
         captureDraft();
-        const {instructions: objective, method} = state.draft;
-        if (!objective?.trim()) throw new Error("Enter a testing objective first.");
+        const inspect = action === "inspect-tasks";
+        const {instructions: objective, method, url} = state.draft;
+        if (inspect && !$("#target").reportValidity()) return;
+        if (inspect && !$("#inspect-authorized").checked) throw new Error("Confirm staging authorization before inspection.");
+        if (!inspect && !objective?.trim()) throw new Error("Enter a testing objective first.");
         if ($("#endpoint")?.value.trim()) throw new Error("Keep this task with its verification condition or clear the condition first.");
         const panel = $("#task-suggestions");
-        const result = await api("/tasks/suggest", {method:"POST", body:{objective, method}});
-        if (!panel?.isConnected || $("#instructions").value !== objective) return;
+        delete state.draft._suggestions;
+        panel.replaceChildren();
+        const result = inspect
+          ? await api("/tasks/inspect", {method:"POST", body:{objective:objective?.trim() ? objective : null, url, authorized:true}})
+          : await api("/tasks/suggest", {method:"POST", body:{objective, method}});
+        if (!panel?.isConnected || $("#instructions").value !== objective || $("#target").value !== url) return;
         state.draft._suggestions = result;
         panel.innerHTML = taskSuggestions(result);
       });
@@ -639,7 +647,8 @@ document.addEventListener("change", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
-  if (["instructions", "endpoint"].includes(event.target.id)) {
+  if (event.target.id === "target" && $("#inspect-authorized")) $("#inspect-authorized").checked = false;
+  if (["instructions", "endpoint", "target"].includes(event.target.id)) {
     delete state.draft.library_selection;
     delete state.draft._suggestions;
     $("#task-suggestions")?.replaceChildren();

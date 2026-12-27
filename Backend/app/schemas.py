@@ -50,6 +50,18 @@ class LibraryBrief(BaseModel):
     method: Literal['live','mobile','screenshot'] = 'live'
 
 
+class InspectionBrief(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    url: str = Field(max_length=2000)
+    authorized: Literal[True]
+    objective: str | None = Field(default=None, min_length=1, max_length=10000, pattern=r'\S')
+
+    @field_validator('url')
+    @classmethod
+    def check_url(cls, value):
+        return valid_url(value)
+
+
 class LibrarySelection(BaseModel):
     model_config = ConfigDict(extra='forbid')
     objective: str = Field(min_length=1, max_length=10000, pattern=r'\S')
