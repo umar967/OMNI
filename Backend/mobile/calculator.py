@@ -1,5 +1,6 @@
 """USB Calculator proof of concept. Appium is optional for the web application."""
 import argparse
+from Backend.persona_engine.resolver import public_context
 import json
 import re
 import operator
@@ -51,7 +52,7 @@ def decide(persona, visible, taps):
               "required": ["key"]}
     return request_json("Use this persona to perform the task on Android Calculator and press equals. "
                         "Enter the left operand, operator, then right operand, one key per turn. Use acknowledged_keys to resume at the next digit. Press equals only after the full expression is entered. Choose one available key or stop. "
-                        + json.dumps(dict(persona=persona, visible_keys=list(visible), acknowledged_keys=taps)), schema)["key"]
+                        + json.dumps(dict(persona=public_context(persona), visible_keys=list(visible), acknowledged_keys=taps)), schema)["key"]
 
 
 def run(driver, persona, choose=decide, *, task="7 × 8", record=lambda key: None, stopped=lambda: False, notify=lambda message: None, observe_result=lambda value: None):

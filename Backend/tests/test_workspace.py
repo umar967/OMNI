@@ -86,7 +86,8 @@ class WorkspaceTests(unittest.TestCase):
         from Backend.app.live import run_live
         from Backend.agents.gemini_requests import GeminiRequestError
         from unittest.mock import MagicMock
-        plan = dict(self.plan(), method='live', max_actions=3)
+        plan = self.post('/api/plans', dict(url='http://127.0.0.1:5173/', method='live',
+                         persona_id='older_user', instructions='Find help', max_actions=3)).json()
         browser_api = MagicMock()
         state = {'url':plan['url'], 'visible_text':'Help', 'controls':[], 'scroll':{'y':0}}
         action = {'action':'scroll', 'target':-1, 'value':'down', 'reason':'Find help'}

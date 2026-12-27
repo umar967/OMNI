@@ -1,5 +1,6 @@
 """Model decisions for live exploration; existing screenshot agents stay intact."""
 import json
+from Backend.persona_engine.resolver import public_context
 import re
 from dotenv import load_dotenv
 from pathlib import Path
@@ -37,7 +38,10 @@ def compact_history(history):
 def clean_review(review, history, verification=None, folder=None):
     """Validate typed claims independently of the proposing model/provider."""
     from Backend.finding_validation import validate_review
-    return validate_review(review, history, verification, folder)
+    validated = validate_review(review, history, verification, folder)
+    if isinstance(review, dict) and '_analysis_status' in review:
+        validated['technical_analysis_status'] = review['_analysis_status']
+    return validated
 
 
 def apply_review(report, review):
@@ -47,6 +51,10 @@ def apply_review(report, review):
                 'coverage_gaps', 'review_validation', 'finding_validation_version',
                 'verified_observations', 'execution_limitations', 'unsupported_claims'):
         report[key] = review[key]
+    if review.get('technical_analysis_status'):
+        report['technical_analysis_status'] = review['technical_analysis_status']
+        if review['technical_analysis_status'] == 'unavailable':
+            report['limitations'].append('Technical analysis unavailable. Persona feedback was processed separately.')
     # Keep the recorded flow checks visible even if the model overlooks them.
     gaps = [gap for gap in report['coverage_gaps']
             if not re.match(r'^\s*no (?:coverage )?gaps?\b', gap, re.I)]
@@ -111,19 +119,12 @@ Follow same-site navigation as needed. Do not fill unrelated signup forms.
 Adding an item to the cart is allowed; checkout and payment are not.
 Otherwise explore freely. Choose actions based on actual discoveries and stop
 when the task's observable endpoint is reached or further progress is blocked.
-PERSONA: {json.dumps(persona)}
+PERSONA: {json.dumps(public_context(persona))}
 CURRENT VIEWPORT: {json.dumps(observation)}
 Currently populated search inputs (consider Enter if appropriate): {json.dumps(filled_searches)}
 PREVIOUS ACTIONS AND RESULTS: {json.dumps(recent_history)}
-For shopping, inspect matching product details, confirm identity, choose the requested quantity, add and inspect the cart before proceeding. A request for three units does not require three distinct products. Never repeat an uncertain add. Prioritize remaining_objectives and avoid revisiting completed_objectives unless needed for verification. Choose ONE next action; the program executes it and asks again. This is one
-decision in a continuing exploration, not a one-action test. Explore new areas,
-inspect target_before, matching_controls_after and action_status. After an executed fill,
-do not refill a populated field simply because the page did not navigate. If the current
-view confirms a populated search input, consider pressing Enter on its current ID.
-Alternatively select a visible Search submit button. After submission inspect the refreshed
-result titles and metadata; choose a visible result matching the requested video. Wait and
-observe if results or the player are loading. On the video page consider a visible Play
-control if playback has not started. Opening a watch page is insufficient to verify playback.
+Use what you have seen and done to decide how to continue. Choose ONE next action.
+Never repeat an uncertain addition. Do not refill a populated field just because the page did not navigate.
 Stop at consent, sign-in or access restrictions and report the visible boundary.
 Use a fresh observation and a different safe action after a blocked duplicate. Never
 retry uncertain dispatch. Stop if there is no useful safe alternative. Do not repeat ineffective
@@ -153,6 +154,16 @@ Optionally give a short first-person experience_note describing an expectation, 
 """, schema)
 
 
-def review_run(persona, history, verification=None):
-    from .review_protocol import request_review
-    return request_review(persona, history, request_json, verification)
+def review_run(persona, history, verification=None, *, technical_analysis=False):
+    from .review_protocol import request_review, request_analysis
+    review = request_review(persona, history, request_json)
+    if technical_analysis and isinstance(review, dict):
+        try:
+            proposals = request_analysis(history, request_json)['findings']
+            if not isinstance(proposals, list):
+                raise ValueError('Malformed analysis')
+            review['findings'] = proposals
+            review['_analysis_status'] = 'received'
+        except Exception:
+            review['_analysis_status'] = 'unavailable'
+    return review

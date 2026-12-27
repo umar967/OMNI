@@ -26,7 +26,7 @@ export function navigate(to) {
 const dependencies = {
   dashboard: ["personas","projects","reports"], projects: ["projects","reports"],
   project: ["projects","reports"], reports: ["projects","reports"], report: ["projects"],
-  personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots"],
+  personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots","tasks/presets"],
   settings: ["health"], plan: ["health"],
 };
 const lists = new Map();
@@ -363,7 +363,7 @@ document.addEventListener("click", (event) => {
       state.plan.cases.push({
         id: crypto.randomUUID(),
         title: "New review criterion",
-        expected: "Describe what should be visible in the screenshot.",
+        expected: "Describe the evidence you expect to see.",
         selected: true,
       });
       updateCases();
@@ -482,6 +482,9 @@ document.addEventListener("submit", (event) => {
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
         const {endpoint, ...brief} = state.draft;
+        const preset = state["tasks/presets"]?.[brief.preset_id];
+        if (task_contract || !preset || preset.method !== brief.method || preset.contract.description !== brief.instructions)
+          delete brief.preset_id;
         if (brief.method !== "mobile") delete brief.device_serial;
         state.plan = await api("/plans", { method: "POST", body: {...brief, task_contract} });
         navigate(`plan/${state.plan.id}`);
@@ -507,7 +510,7 @@ document.addEventListener("submit", (event) => {
         state.run = await api("/runs", {
           method: "POST",
           geminiKey: active.key,
-          body: { plan_id: state.plan.id, model: active.model },
+          body: { plan_id: state.plan.id, model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
         });
         navigate(`execution/${state.run.id}`);
         break;
@@ -555,6 +558,16 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.id === "task-preset") {
+    const preset = state["tasks/presets"]?.[event.target.value];
+    state.draft.preset_id = event.target.value;
+    if (preset) {
+      $("#instructions").value = preset.contract.description;
+      if ($("#endpoint")) $("#endpoint").value = "";
+      captureDraft();
+    }
+  }
+  if (event.target.id === "method") delete state.draft.preset_id;
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
     captureDraft();
     draw();
@@ -590,6 +603,10 @@ document.addEventListener("change", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (["instructions", "endpoint"].includes(event.target.id) && $("#task-preset")) {
+    $("#task-preset").value = "";
+    delete state.draft.preset_id;
+  }
   if (["account-password","account-confirm"].includes(event.target.id) && $("#account-confirm")) {
     $("#account-confirm").setCustomValidity($("#account-password").value === $("#account-confirm").value ? "" : "Passwords must match.");
   }

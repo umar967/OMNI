@@ -1,5 +1,6 @@
 """Local-only API and frontend host. Start from the repository root with start.ps1."""
 import base64
+from Backend.task_engine import PRESETS, UniversalTask, normalize_task, resolve_task
 from Backend.planning import build_cases, update_cases, case_results
 from contextvars import copy_context
 from . import auth
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import ValidationError
 from Backend.persona_engine.schema import UniversalPersona
-from Backend.persona_engine.resolver import compatibility_record, resolve_persona, agent_persona, SKILLS
+from Backend.persona_engine.resolver import compatibility_record, resolve_persona, SKILLS
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
@@ -245,22 +246,43 @@ def check_pilot_origin(method, url):
             raise HTTPException(403,'This website is outside the configured staging origin.')
 
 
+@app.get('/api/tasks/schema')
+def task_schema():
+    return UniversalTask.model_json_schema()
+
+
+@app.get('/api/tasks/presets')
+def task_presets():
+    return PRESETS
+
+
+def resolve_plan(plan):
+    try:
+        task = normalize_task(plan)
+        readiness = resolve_task(task, plan['persona'], plan['url'])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    plan['task_definition'] = task.model_dump()
+    plan['task_readiness'] = readiness.model_dump()
+    return readiness
+
+
+@app.post('/api/tasks/validate')
+def validate_task(body: PlanInput):
+    plan = dict(body.model_dump(), persona=get_record('personas', body.persona_id))
+    resolve_plan(plan)
+    return {key: plan[key] for key in ('task_definition', 'task_readiness')}
+
+
 @app.post('/api/plans',status_code=201)
 def create_plan(body:PlanInput):
-    if body.task_contract and body.task_contract.description != body.instructions:
-        raise HTTPException(422, 'Task contract description must match the task instructions.')
     check_pilot_origin(body.method, body.url)
     person = get_record('personas',body.persona_id)
-    if body.method == 'mobile':
-        from Backend.mobile.calculator import arithmetic, calculator_persona
-        if not body.device_serial:
-            raise HTTPException(422, 'Enter the USB serial shown by adb devices.')
-        try:
-            arithmetic(body.instructions)
-            calculator_persona(person, body.instructions)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-    elif body.method == 'screenshot':
+    plan = dict(body.model_dump(), persona=person)
+    resolve_plan(plan)
+    if body.method == 'mobile' and not body.device_serial:
+        raise HTTPException(422, 'Enter the USB serial shown by adb devices.')
+    if body.method == 'screenshot':
         if not body.screenshot_id:
             raise HTTPException(400, 'Choose a screenshot.')
         screenshot_path(body.screenshot_id)
@@ -272,7 +294,7 @@ def create_plan(body:PlanInput):
         cases = build_cases(body.instructions, person, body.method)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    item = dict(body.model_dump(), id=db.identifier(), persona=person, created_at=db.now(),
+    item = dict(plan, id=db.identifier(), created_at=db.now(),
                 planner='task_persona_v1', cases=cases)
     db.write(db.safe_file('plans',item['id']),item)
     return item
@@ -316,13 +338,14 @@ def evaluate_run(item_id,plan):
         progress(item_id,'Preparing the selected screenshot and persona.',status='running',stage='preparing')
         path = screenshot_path(plan['screenshot_id'])
         selected = [c for c in plan['cases'] if c['selected']]
-        task = plan['instructions']+'\n\nSelected screenshot review criteria:\n'+'\n'.join(c['title']+': '+c['expected'] for c in selected)
+        task = plan['instructions']
         progress(item_id,'Preparing Gemini screenshot review.',stage='analyzing')
-        result = evaluate_ux(agent_persona(plan['persona'], plan['instructions']),task,path)
+        result = evaluate_ux(plan['persona'],task,path)
         result.update(id=item_id,run_id=item_id,created_at=db.now(),persona_id=plan['persona_id'],persona_snapshot=plan['persona'],task=plan['instructions'],url=plan['url'],mode='UX',project_id=plan['project_id'],screenshot_id=plan['screenshot_id'],cases=selected,model=configured_model(),method='Gemini screenshot UX evaluation')
         contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
         attach_verification(result, contract, unverified('Screenshot review does not inspect a live endpoint.', unsupported=contract.endpoint is not None))
         result.update(execution_status='finished', review_status='completed')
+        result['task_readiness'] = plan.get('task_readiness')
         result['case_results'] = case_results(selected, {})
         db.write(db.safe_file('results',item_id),result)
         progress(item_id,'Findings saved. Report is ready.',status='completed',stage='completed',report_id=item_id)
@@ -374,12 +397,10 @@ def verify_settings(body:dict, request:Request):
 def create_run(body:RunInput, request:Request):
     plan = get_record('plans',body.plan_id)
     check_pilot_origin(plan.get('method'),plan['url'])
-    try:
-        runtime = resolve_persona(plan['persona'], plan['instructions'])
-        if plan.get('method') == 'live':
-            runtime.require_supported()
-    except (ValueError, ValidationError) as exc:
-        raise HTTPException(422, str(exc))
+    readiness = resolve_plan(plan)
+    if readiness.status == 'blocked':
+        raise HTTPException(422, ' '.join(readiness.reasons))
+    plan['technical_analysis'] = body.technical_analysis and plan.get('method') == 'live'
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
     key = (request.headers.get('x-omni-gemini-key') or '').strip()

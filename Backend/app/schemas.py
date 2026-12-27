@@ -1,8 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Literal
 from urllib.parse import urlsplit
 from Backend.interaction_budget import DEFAULT_PILOT_LIMIT
-from Backend.task_outcomes import TaskContract
+from Backend.task_outcomes import TaskContract, Text
+from Backend.task_engine import PRESETS, UniversalTask
 
 def valid_url(value):
     u = urlsplit(value)
@@ -44,6 +45,25 @@ class ProjectInput(BaseModel):
         return valid_url(value)
 
 class PlanInput(BaseModel):
+    task_definition: UniversalTask | None = None
+    preset_id: str | None = None
+    preconditions: list[Text] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode='before')
+    @classmethod
+    def expand_preset(cls, value):
+        if not isinstance(value, dict):
+            return value
+        preset_id = value.get('preset_id')
+        if preset_id is not None and (not isinstance(preset_id, str) or preset_id not in PRESETS):
+            raise ValueError('Unknown task preset.')
+        definition = value.get('task_definition')
+        task = UniversalTask.model_validate(definition) if definition is not None else PRESETS.get(preset_id)
+        if task is None:
+            return value
+        return {'method': task.method, 'instructions': task.contract.description,
+                'task_contract': task.contract.model_dump(), 'preconditions': list(task.preconditions), **value}
+
     method: Literal['screenshot', 'live', 'mobile'] = 'screenshot'
     url: str = Field(max_length=2000)
     instructions: str = Field(min_length=1, max_length=10000)
@@ -70,7 +90,7 @@ class PlanInput(BaseModel):
         return value.strip()
 
 class CaseInput(BaseModel):
-    id: str
+    id: str = Field(min_length=1, max_length=128, pattern=r'^[a-zA-Z0-9_-]+$')
     title: str = Field(min_length=1, max_length=500)
     expected: str = Field(min_length=1, max_length=2000)
     selected: bool = True
@@ -93,6 +113,7 @@ class FeedbackInput(BaseModel):
 
 
 class RunInput(BaseModel):
+    technical_analysis: bool = Field(default=False, strict=True)
     plan_id: str
     model: str | None = None
 

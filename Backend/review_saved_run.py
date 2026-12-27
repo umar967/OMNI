@@ -27,6 +27,8 @@ def main():
         parser.error('Saved run contains no actions to review')
     report_path = args.run / 'report.json'
     report = json.loads(report_path.read_text(encoding='utf-8'))
+    from Backend.persona_engine.resolver import public_context
+    persona = public_context(dict(persona, task=report.get('task') or persona.get('task')))
     report['actions_recorded'] = len(history)
     print(f"Reviewing {len(history)} saved actions with {args.provider}...", flush=True)
     try:

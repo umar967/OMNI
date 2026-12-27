@@ -146,6 +146,7 @@ def coverage(history, catalog):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--technical-analysis', action='store_true', help='Request a separate Gemini analysis after persona feedback')
     parser.add_argument('--url', default='http://127.0.0.1:5173/')
     parser.add_argument('--max-actions', type=int, default=DEFAULT_PILOT_LIMIT)
     parser.add_argument('--provider', choices=['gemini'], default='gemini')
@@ -229,11 +230,15 @@ def main():
     contract_data = (json.loads(args.task_contract.read_text(encoding='utf-8')) if args.task_contract else
                      previous_report.get('task_contract') if args.resume else None)
     contract = TaskContract.model_validate(contract_data or {'description': persona.get('task') or persona.get('goal', 'Explore the website')})
+    from Backend.task_engine import UniversalTask, resolve_task
+    definition = UniversalTask(method='live', contract=contract)
+    readiness = resolve_task(definition, runtime.persona, args.url)
+    readiness.require_supported()
     persona['task'] = contract.description
     verification = unverified('No endpoint inspection has run yet.')
     execution_status = 'partial'
     initial_report = json.loads((run_dir / 'report.json').read_text(encoding='utf-8'))
-    initial_report.update(execution_status='partial', task=contract.description, review_status='unavailable',
+    initial_report.update(task_readiness=readiness.model_dump(), execution_status='partial', task=contract.description, review_status='unavailable',
                           perception_policy=perception.report(history))
     attach_verification(initial_report, contract, verification)
     save(run_dir / 'report.json', initial_report)
@@ -382,6 +387,7 @@ def main():
                 pass
     report = {'persona': persona['name'], 'provider': 'gemini', 'model': model, 'stop_reason': stop_reason,
               'run_status': 'failed' if execution_status in ('failed', 'cancelled') or model_failed else 'finished',
+              'task_readiness': readiness.model_dump(),
               'execution_status': execution_status, 'task': contract.description, 'url': args.url,
               'actions_recorded': len(history), 'coverage': coverage(history, catalog),
               'events': events, 'findings': [], 'persona_feedback': None,
@@ -406,7 +412,7 @@ def main():
     if history and not model_failed:
         print('\nReviewing the persona experience from saved interactions...', flush=True)
         try:
-            review = clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], run_dir)
+            review = clean_review(review_run(persona, perception.history(history), None, technical_analysis=args.technical_analysis), history, report['outcome_verification'], run_dir)
             apply_review(report, review)
         except (Exception, KeyboardInterrupt) as exc:
             report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure' if isinstance(exc, ModelRequestError) else 'processing_failure')

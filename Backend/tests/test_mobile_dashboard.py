@@ -24,13 +24,16 @@ class MobileDashboardTests(unittest.TestCase):
             plan = server.create_plan(PlanInput(method="mobile", url="Google Calculator", instructions="Multiply 12 by 6",
                                                 device_serial="fixture", persona_id="phone"))
             storage.write(storage.safe_file("runs","test"), dict(logs=[]))
+            plan['cases'][0]['expected'] = 'PRIVATE_MOBILE_CHECK'
             driver = Mock(current_package=PACKAGE)
             controls = {key:Mock(id=key, text="") for key in [*BUTTONS, "formula","result_final"]}
             controls["result_final"].text = "72"
             driver.find_elements.side_effect = lambda by, key: [controls[key.split("/")[-1]]]
             with patch.object(dashboard, "connect", return_value=driver), patch("Backend.mobile.calculator.request_json",
-                    side_effect=[{"key":key} for key in "12×6="]), patch.object(dashboard,"request_json",return_value={"comment":"I could follow the recorded sequence."}):
+                    side_effect=[{"key":key} for key in "12×6="]) as decide, patch.object(dashboard,"request_json",return_value={"comment":"I could follow the recorded sequence."}) as feedback:
                 server.evaluate_run("test",plan)
+            self.assertNotIn('PRIVATE_MOBILE_CHECK', str(decide.call_args_list + feedback.call_args_list))
+            self.assertNotIn('Task completed', feedback.call_args.args[0])
             report = server.get_report("test")
             self.assertEqual(report["taps"],list("12×6="))
             self.assertEqual([c["status"] for c in report["case_results"]],

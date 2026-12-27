@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / '.env')
 
 def evaluate_ux(persona, task, screenshot_path):
-    persona = agent_persona(persona)
-    prompt = f'''You are OMNI's AI Persona UX Evaluation Agent.
+    persona = agent_persona(persona, task)
+    prompt = f'''You are a screenshot analyst. The following profile is context for your analysis.
 USER PERSONA:
 {json.dumps(persona, ensure_ascii=False)}
-USER TASK AND REVIEW CRITERIA:
+USER TASK:
 {task}
 Evaluate only the provided screenshot from this persona's perspective.
-Focus on the persona's criteria and the selected review cases.
+Do not impersonate the user or claim they experienced a problem.
 Identify only issues supported by visible evidence. Do not claim to have clicked,
 navigated, submitted a form, or tested hidden functionality. Do not infer a passed
 test or task completion from a static screenshot. Return an empty findings list

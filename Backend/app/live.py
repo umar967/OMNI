@@ -15,7 +15,7 @@ from . import storage as db
 from .visual_evidence import capture_step
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
 from Backend.persona_engine.session import PerceptionSession
-from Backend.task_outcomes import TaskContract, verify, unverified, attach_verification
+from Backend.task_outcomes import verify, unverified, attach_verification
 
 
 class SessionStopped(Exception):
@@ -23,13 +23,16 @@ class SessionStopped(Exception):
 
 
 def run_live(item_id, plan, progress):
-    contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
+    from Backend.task_engine import normalize_task, resolve_task
+    definition = normalize_task(dict(plan, method='live'))
+    readiness = resolve_task(definition, plan['persona'], plan['url'])
+    readiness.require_supported()
+    contract = definition.contract
     folder = db.directory('results') / ('exploration_' + item_id)
     folder.mkdir(parents=True, exist_ok=True)
     runtime = resolve_persona(plan['persona'], plan['instructions']).require_supported()
     perception = PerceptionSession(runtime)
-    persona = dict(agent_persona(runtime),
-                   review_criteria=[c for c in plan['cases'] if c['selected']])
+    persona = agent_persona(runtime)
     db.write(folder / 'persona.json', dict(persona, runtime_profile=runtime.model_dump()))
     history = []
     journal = ActionJournal(folder / 'history.json', history)
@@ -44,7 +47,8 @@ def run_live(item_id, plan, progress):
                   limitations=['Persona reactions are simulated from recorded interactions.',
                                'Account submissions, payments, external navigation and popup flows are not tested.',
                                'DOM observations do not assess visual layout or contrast.'])
-    report['cases'] = persona['review_criteria']
+    report['cases'] = [c for c in plan['cases'] if c['selected']]
+    report['task_readiness'] = readiness.model_dump()
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, unverified('No endpoint inspection has run yet.'))
     db.write(folder / 'report.json', report)
@@ -220,7 +224,7 @@ def run_live(item_id, plan, progress):
     if history and not model_failed and report['execution_status'] != 'cancelled':
         progress(item_id, 'Writing persona feedback from the recorded visit.', stage='reviewing')
         try:
-            apply_review(report, clean_review(review_run(persona, perception.history(history), None), history, report['outcome_verification'], folder))
+            apply_review(report, clean_review(review_run(persona, perception.history(history), None, technical_analysis=plan.get('technical_analysis', False)), history, report['outcome_verification'], folder))
         except ModelRequestError as exc:
             retryable = isinstance(exc, GeminiTemporaryError)
             report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure')

@@ -157,24 +157,21 @@ def compatibility_record(data, item_id=None):
     return legacy
 
 
+def public_context(persona):
+    """Final allowlist for prompt adapters, including old saved persona snapshots."""
+    brief = {k: persona[k] for k in ('name', 'description', 'technical_skill',
+             'website_familiarity', 'domain_familiarity', 'task') if isinstance(persona.get(k), str)}
+    notes = persona.get('behavior_preferences')
+    if isinstance(notes, list):
+        brief['behavior_preferences'] = [note for note in notes if isinstance(note, str)]
+    return brief
+
+
 def agent_persona(data, task=None):
-    """Legacy prompt projection; internal contracts must not activate policies by prompt."""
-    if isinstance(data, RuntimeProfile):
-        p = data.persona.profile
-        result = {'name':p.name, 'description':p.description,
-                  'technical_skill':{'beginner':'basic','intermediate':'moderate','advanced':'advanced'}[p.technical_experience],
-                  'website_familiarity':p.website_familiarity,
-                  'goal':p.task_context.default_goal or 'Explore the website', 'criteria':list(p.task_context.criteria),
-                  'behavior_preferences':list(p.navigation.notes)}
-        if task or data.task:
-            result['task'] = task or data.task
-        return result
-    runtime = resolve_persona(data, task)
-    result = compatibility_record(data)
-    result.pop('universal_persona', None)
-    result.pop('persona_validation', None)
-    result.pop('runtime_profile', None)
-    if runtime.task:
-        result['task'] = runtime.task
-    result.setdefault('behavior_preferences', runtime.persona.profile.navigation.notes)
-    return result
+    """Resolve legacy, custom and built-in profiles before projecting public traits."""
+    runtime = data if isinstance(data, RuntimeProfile) else resolve_persona(data, task)
+    p = runtime.persona.profile
+    return public_context(dict(name=p.name, description=p.description,
+        technical_skill={'beginner':'basic','intermediate':'moderate','advanced':'advanced'}[p.technical_experience],
+        website_familiarity=p.website_familiarity, domain_familiarity=p.task_context.domain_familiarity,
+        task=task or runtime.task, behavior_preferences=list(p.navigation.notes)))

@@ -12,7 +12,7 @@ def evaluate(item_id, plan, progress):
     path = db.safe_file("results", item_id)
     report = dict(kind="mobile", run_id=item_id, created_at=db.now(), method="Android Calculator",
                   persona=plan["persona"]["name"], task=plan["instructions"], project_id=plan.get("project_id"),
-                  taps=[], conclusion="Completion unverified.", feedback="", findings=[])
+                  task_readiness=plan.get("task_readiness"), taps=[], conclusion="Completion unverified.", feedback="", findings=[])
     def save():
         report["case_results"] = case_results(plan["cases"], report)
         db.write(path, report)
@@ -48,9 +48,8 @@ def evaluate(item_id, plan, progress):
     if report["taps"] and not stopped() and not report.get("limitation"):
         progress(item_id, "Generating simulated persona feedback.", stage="reviewing")
         try:
-            response = request_json("Give one short simulated persona UX reflection based only on these acknowledged keys and outcome. Avoid claims about layout, timing or real users. "
-                                    + json.dumps(dict(persona=persona, keys=report["taps"], outcome=report["conclusion"],
-                                                      criteria=[c["expected"] for c in plan["cases"] if c["selected"]])),
+            response = request_json("Use ordinary first-person language. Describe only what you experienced from these keys and visible display. Avoid claims about layout, timing or real users. "
+                                    + json.dumps(dict(persona=persona, keys=report["taps"], display=report.get("display"))),
                                     {"type":"OBJECT","properties":{"comment":{"type":"STRING"}},"required":["comment"]})
             report["feedback"] = response["comment"]
         except Exception:

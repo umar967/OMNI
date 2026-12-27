@@ -111,11 +111,8 @@ class InteractionBudget:
         self.remaining = [o['expected'] for o in objectives if o['status'] != 'Completed']
 
     def decision_context(self, persona, history):
-        return dict(persona, task=self.task,
-                    required_objectives=[o['expected'] for o in self.objectives],
-                    completed_objectives=list(self.completed), remaining_objectives=list(self.remaining),
-                    interaction_budget=dict(initial=self.initial, current=self.limit,
-                        dispatched=dispatch_count(history), extensions=list(self.extensions)))
+        from Backend.persona_engine.resolver import public_context
+        return public_context(dict(persona, task=self.task))
 
     def steps(self, history, log):
         while True:

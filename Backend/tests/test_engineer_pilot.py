@@ -95,10 +95,15 @@ class PilotTests(unittest.TestCase):
             page.locator('#projurl').fill(url)
             page.get_by_text('Create project →',exact=True).click()
             page.get_by_text('Test this website',exact=False).click()
+            page.locator('#task-preset').select_option('shopping-cart')
+            self.assertEqual(page.locator('#instructions').input_value(), 'Add 2 beard oils to the cart')
             page.locator('#instructions').fill('Open the product details')
+            self.assertEqual(page.locator('#task-preset').input_value(), '')
             page.locator('#persona').select_option('first_time_user')
             page.get_by_text('Prepare review plan →').click()
             page.locator('#planform').wait_for()
+            page.get_by_text('Task readiness', exact=False).wait_for()
+            page.locator('#planform textarea').first.fill('PRIVATE_DEVELOPER_CHECK')
             plan_url = page.url
             for number in range(2):
                 if number:
@@ -123,6 +128,10 @@ class PilotTests(unittest.TestCase):
             self.assertTrue(all(r['status'] == 'completed' for r in runs))
             run = runs[-1]
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
+            for call in calls:
+                self.assertNotIn('PRIVATE_DEVELOPER_CHECK', str(call.kwargs['contents']))
+                self.assertNotIn('review_criteria', str(call.kwargs['contents']))
+                self.assertNotIn('required_objectives', str(call.kwargs['contents']))
             self.assertEqual([call.kwargs['model'] for call in calls], ['gemini-fixture-model'] * 7)
             for saved in runs:
                 rows = db.report_evidence(saved['report_id'])
