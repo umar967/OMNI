@@ -158,3 +158,8 @@ assert.ok(html.includes("Fixed pilot limit 25"));
 assert.ok(html.includes("Dispatched 25"));
 assert.ok(html.includes("COMPLETION UNVERIFIED"));
 console.log("Fixed pilot limit and independent verdict rendering passed.");
+state.report.case_results = [{title: "<script>check</script>", expected: "Cart", status: "Blocked", reason: "Consent", steps: [3]}];
+html = report();
+assert.ok(html.includes("Selected checks") && html.includes("Steps: 3"));
+assert.ok(html.includes("&lt;script&gt;check") && !html.includes("<script>check"));
+console.log("Selected case evidence and escaping passed.");

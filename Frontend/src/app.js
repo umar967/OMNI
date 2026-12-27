@@ -223,6 +223,7 @@ function captureCases() {
   const form = $("#planform");
   if (!form || !state.plan) return;
   state.plan.cases = [...form.querySelectorAll("[data-case]")].map((el) => ({
+    ...state.plan.cases.find((c) => c.id === el.dataset.case),
     id: el.dataset.case,
     title: el.querySelector("[name=title]").value,
     expected: el.querySelector("[name=expected]").value,

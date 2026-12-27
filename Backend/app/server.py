@@ -1,5 +1,6 @@
 """Local-only API and frontend host. Start from the repository root with start.ps1."""
 import base64
+from Backend.planning import build_cases, update_cases, case_results
 from contextvars import copy_context
 from . import auth
 from fastapi.responses import JSONResponse
@@ -267,10 +268,12 @@ def create_plan(body:PlanInput):
         raise HTTPException(400, 'Choose the website to test, rather than the OMNI workspace.')
     if body.project_id:
         get_record('projects',body.project_id)
-    criteria = person.get('criteria',[])
-    item = dict(body.model_dump(),id=db.identifier(),persona=person,created_at=db.now(),planner='persona_criteria', cases=[{'id':db.identifier(),'title':f'Review {criterion}','expected':f'Inspect recorded evidence relevant to {criterion.lower()} for {person["name"]}.','selected':True} for criterion in criteria])
-    if not item['cases']:
-        raise HTTPException(400,'The selected persona has no evaluation criteria.')
+    try:
+        cases = build_cases(body.instructions, person, body.method)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    item = dict(body.model_dump(), id=db.identifier(), persona=person, created_at=db.now(),
+                planner='task_persona_v1', cases=cases)
     db.write(db.safe_file('plans',item['id']),item)
     return item
 
@@ -281,7 +284,10 @@ def get_plan(item_id:str):
 @app.put('/api/plans/{item_id}')
 def update_plan(item_id:str,body:PlanUpdate):
     item = get_record('plans',item_id)
-    item['cases'] = [c.model_dump() for c in body.cases]
+    try:
+        item['cases'] = update_cases(item['cases'], body.cases)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     db.write(db.safe_file('plans',item_id),item)
     return item
 
@@ -317,6 +323,7 @@ def evaluate_run(item_id,plan):
         contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
         attach_verification(result, contract, unverified('Screenshot review does not inspect a live endpoint.', unsupported=contract.endpoint is not None))
         result.update(execution_status='finished', review_status='completed')
+        result['case_results'] = case_results(selected, {})
         db.write(db.safe_file('results',item_id),result)
         progress(item_id,'Findings saved. Report is ready.',status='completed',stage='completed',report_id=item_id)
     except Exception as error:

@@ -1,5 +1,6 @@
 """Run the selected persona against a real page and retain its interaction journal."""
 import time
+from Backend.planning import case_results
 import os
 from Backend.interaction_budget import BudgetExpired, InteractionBudget
 from Backend.objectives import assess_report, final_inspection, record_navigation
@@ -43,6 +44,7 @@ def run_live(item_id, plan, progress):
                   limitations=['Persona reactions are simulated from recorded interactions.',
                                'Account submissions, payments, external navigation and popup flows are not tested.',
                                'DOM observations do not assess visual layout or contrast.'])
+    report['cases'] = persona['review_criteria']
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, unverified('No endpoint inspection has run yet.'))
     db.write(folder / 'report.json', report)
@@ -229,6 +231,7 @@ def run_live(item_id, plan, progress):
     budget.ledger(report, history)
     report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
     assess_report(report, history)
+    report['case_results'] = case_results(report['cases'], report)
     db.write(folder / 'report.json', report)
     complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')
     progress(item_id, 'Persona session saved.' if complete else 'Partial session saved; inspect the report for limitations.',

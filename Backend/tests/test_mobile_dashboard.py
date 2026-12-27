@@ -33,6 +33,8 @@ class MobileDashboardTests(unittest.TestCase):
                 server.evaluate_run("test",plan)
             report = server.get_report("test")
             self.assertEqual(report["taps"],list("12×6="))
+            self.assertEqual([c["status"] for c in report["case_results"]],
+                             ["Passed", "Passed", "Unverified", "Unverified"])
             self.assertIn("observed final result 72",report["conclusion"])
             self.assertTrue(report["feedback"])
             self.assertEqual(report["kind"],"mobile")

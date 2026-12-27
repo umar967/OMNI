@@ -132,6 +132,9 @@ def reports():
             report['perception_policy'] = policy_report(report.get('perception_policy'), history)
             report = report_claim_view(report, history, p.parent)
             assess_report(report, history)
+            if report.get('cases'):
+                from Backend.planning import case_results
+                report['case_results'] = case_results(report['cases'], report)
             if report.get('interaction_budget'):
                 report['interaction_budget'].update(interaction_counts(history, report['objective_report']['objectives']))
             report['journey_summary'] = journey_summary(report, history)

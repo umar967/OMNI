@@ -72,6 +72,8 @@ class WorkspaceTests(unittest.TestCase):
         report = self.client.get('/api/reports/' + saved['report_id']).json()
         self.assertEqual(report['kind'], 'exploration')
         self.assertEqual(report['task'], body['instructions'])
+        self.assertEqual(report['case_results'][1]['title'], 'Find the help page')
+        self.assertFalse(any(c['status'] == 'Passed' for c in report['case_results']))
         self.assertEqual(report['actions_recorded'], 0)
         self.assertEqual(report['review_status'], 'unavailable')
         self.assertEqual(self.client.get('/api/reports/' + saved['report_id'] + '/evidence').json(), [])
@@ -122,6 +124,7 @@ class WorkspaceTests(unittest.TestCase):
         saved=self.client.put('/api/plans/'+plan['id'],json={'cases':plan['cases']},headers=HEADERS).json()
         self.assertFalse(saved['cases'][0]['selected'])
         self.assertEqual(saved['cases'][1]['title'],'Edited criterion')
+        self.assertEqual(saved['cases'][1]['verification'], 'Human review')
         bad={k:plan[k] for k in ('url','instructions','persona_id','screenshot_id')}
         bad['mode']='QA'
         self.assertEqual(self.post('/api/plans',bad).status_code,422)

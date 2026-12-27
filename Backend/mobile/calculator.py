@@ -54,7 +54,7 @@ def decide(persona, visible, taps):
                         + json.dumps(dict(persona=persona, visible_keys=list(visible), acknowledged_keys=taps)), schema)["key"]
 
 
-def run(driver, persona, choose=decide, *, task="7 × 8", record=lambda key: None, stopped=lambda: False, notify=lambda message: None):
+def run(driver, persona, choose=decide, *, task="7 × 8", record=lambda key: None, stopped=lambda: False, notify=lambda message: None, observe_result=lambda value: None):
     sequence, expected = arithmetic(task)
     buttons = {resource:key for resource,key in BUTTONS.items() if key in sequence}
     taps = []
@@ -99,6 +99,7 @@ def run(driver, persona, choose=decide, *, task="7 × 8", record=lambda key: Non
             result = element(driver, "result_final")
             if result is not None:
                 displayed = result.text.strip().replace("−", "-").replace(",", "")
+                observe_result(displayed[:32])
                 if taps != sequence or displayed != expected:
                     return taps, f"Calculation did not match the task. Display: {result.text[:32]}"
                 return taps, f"Task completed: observed final result {expected}."

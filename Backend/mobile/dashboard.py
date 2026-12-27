@@ -1,5 +1,6 @@
 """Dashboard worker for a single authorized USB Google Calculator session."""
 import json
+from Backend.planning import case_results
 
 from Backend.agents.exploration_agent import request_json
 from Backend.agents.gemini_requests import ModelRequestError
@@ -13,6 +14,7 @@ def evaluate(item_id, plan, progress):
                   persona=plan["persona"]["name"], task=plan["instructions"], project_id=plan.get("project_id"),
                   taps=[], conclusion="Completion unverified.", feedback="", findings=[])
     def save():
+        report["case_results"] = case_results(plan["cases"], report)
         db.write(path, report)
     def record(key):
         report["taps"].append(key)
@@ -30,6 +32,7 @@ def evaluate(item_id, plan, progress):
         else:
             driver = connect(plan["device_serial"])
             _, report["conclusion"] = run(driver, persona, task=plan["instructions"], record=record, stopped=stopped,
+                                         observe_result=lambda value: report.update(display=value),
                                          notify=lambda message: progress(item_id, message, stage="exploring"))
     except ModelRequestError as exc:
         report["limitation"] = str(exc)

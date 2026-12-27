@@ -179,7 +179,7 @@ export function report() {
   const r = state.report;
   if (!r) return empty("Report not found.", link("Reports Library", "reports"));
   if (r.kind === "mobile") return heading("Android Calculator report", r.task, link("Reports Library", "reports")) +
-    `<section class="panel"><h2>${esc(r.conclusion)}</h2><p>${esc(r.persona)} · Google Calculator</p><h3>Acknowledged taps</h3><p>${esc(r.taps.join(" → ") || "None recorded")}</p><h3>Simulated persona feedback</h3><p>${esc(r.feedback || "No feedback recorded.")}</p><p>${esc(r.limitation || "")}</p><p>${esc(r.cleanup_warning || "")}</p></section>`;
+    `${caseResults(r)}<section class="panel"><h2>${esc(r.conclusion)}</h2><p>${esc(r.persona)} · Google Calculator</p><h3>Acknowledged taps</h3><p>${esc(r.taps.join(" → ") || "None recorded")}</p><h3>Simulated persona feedback</h3><p>${esc(r.feedback || "No feedback recorded.")}</p><p>${esc(r.limitation || "")}</p><p>${esc(r.cleanup_warning || "")}</p></section>`;
   const severity = { High: 0, Medium: 0, Low: 0 };
   r.findings.forEach((f) => severity[f.severity] = (severity[f.severity] || 0) + 1);
   const metrics = exploration(r)
@@ -194,7 +194,7 @@ export function report() {
     : r.imported ? "Existing screenshot report. Missing URL, model, screenshot association and run timestamp remain unassigned."
     : "Saved screenshot evaluation. Findings are model observations, not confirmed functional test results.";
   return steps(3) + heading(exploration(r) ? "Exploration report" : r.task || "Evaluation report", `${r.persona} · ${r.method || "Screenshot UX evaluation"}`, btn("↓ Export report JSON", "export-report", "ghost")) + `
-    <section class="report-intro panel"><div class="eyebrow">Executive summary</div><h2>${esc(r.task || "Evaluation summary")}</h2><p>${intro}</p><strong class="evidence-label">${esc(r.objective_report?.executive_status || "COMPLETION UNVERIFIED")}</strong></section><h2 class="spacer">Testing overview</h2><div class="grid cols4 spacer">${metrics.map(([label, count]) => `<div class="panel stat"><small>${label}</small><strong>${esc(count)}</strong></div>`).join("")}</div>
+    <section class="report-intro panel"><div class="eyebrow">Executive summary</div><h2>${esc(r.task || "Evaluation summary")}</h2><p>${intro}</p><strong class="evidence-label">${esc(r.objective_report?.executive_status || "COMPLETION UNVERIFIED")}</strong></section>${caseResults(r)}<h2 class="spacer">Testing overview</h2><div class="grid cols4 spacer">${metrics.map(([label, count]) => `<div class="panel stat"><small>${label}</small><strong>${esc(count)}</strong></div>`).join("")}</div>
     <div class="tabs spacer">${(exploration(r) ? [["Experience & findings", "Overview"], ["Evidence and interaction timeline", "Evidence"]] : [["Overview", "Overview"], ["Review cases", "Review cases"], ["Evidence", "Evidence"]]).map(([label, key]) => btn(label, "report-tab", key === state.reportTab ? "primary" : "ghost", key)).join("")}</div>
     <div class="deck"><section class="panel" id="report-panel">${reportPanel(r)}</section>
     <aside class="panel" style="align-self:start"><div class="eyebrow">Selected persona</div><h3>${esc(r.persona)}</h3>
@@ -203,4 +203,13 @@ export function report() {
       ${(r.engineer_feedback || []).map(f=>`<p>${esc(f.disposition)} · ${esc(f.finding || "Report")} ${esc(f.comment)}${f.severity ? " · Severity: "+esc(f.severity) : ""}</p>`).join("")}
       ${link("← Reports Library", "reports", "ghost spacer")}${project ? link("Open project ↗", `project/${project.id}`, "ghost spacer") : ""}
     </aside></div>`;
+}
+
+function caseResults(report) {
+  if (!Array.isArray(report.case_results) || !report.case_results.length) return "";
+  return `<section class="panel spacer"><h2>Selected checks</h2>${report.case_results.map(c =>
+    `<details><summary><strong>${esc(c.status)}</strong> / ${esc(c.title)}</summary>
+    <p>Expected: ${esc(c.expected)}</p><p>${esc(c.reason)}</p>
+    ${c.steps?.length ? `<small>Steps: ${esc(c.steps.join(", "))}</small>` : ""}</details>`
+  ).join("")}</section>`;
 }
