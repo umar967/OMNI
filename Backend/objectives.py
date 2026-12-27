@@ -1,5 +1,6 @@
 """Conservative instruction decomposition and read-only interpretation of browser evidence."""
 import re
+from Backend.objective_interpreter import interpret
 
 from Backend.cart_observations import cart_result, capture_final_cart
 from Backend.task_outcomes import TaskContract, evaluate_sample
@@ -16,7 +17,8 @@ def record_navigation(page, url, report):
         report['initial_navigation'] = {'status': 'response', 'http_status': response.status}
 
 
-def stages(instruction):
+def legacy_stages(instruction):
+    """Frozen Milestone 1 baseline, also used when projecting historical reports."""
     yield 'open', 'Open the starting website', None
     for clause in re.split(r'\s+(?:and then|then|and)\s+(?=(?:search|find|add|open|play|watch|inspect|verify|select)\b)|[.;]\s+(?=[A-Z])', instruction, flags=re.I):
         clause = clause.strip(' .')
@@ -49,6 +51,33 @@ def stages(instruction):
             yield 'other', clause or 'Original task unavailable', None
 
 
+def stages(instruction):
+    """Project intent into evidence stages. New families stay manual by default."""
+    yield 'open', 'Open the starting website', None
+    for goal in interpret(instruction or 'Original task unavailable')['goals']:
+        kind, clause, subject = goal['intent'], goal['text'], goal['subject']
+        if kind == 'start':
+            continue
+        if kind == 'add_to_cart' and not goal['review']:
+            items = goal['constraints']['items']
+            if 'ranking' in goal['constraints']:
+                yield 'inspect', 'Inspect the available relevant products', None
+                yield 'compare', 'Identify ' + subject, None
+                yield 'product', 'Open the selected product', None
+            if all(i['quantity'] is not None for i in items):
+                for item in items:
+                    name, qty = item['product'], item['quantity']
+                    yield 'addition', f'Add {qty} {name}', (name, qty)
+                    yield 'quantity', f'Confirm {qty} × {name} in the cart', (name, qty)
+            else:
+                yield 'add', clause, subject
+                yield 'cart', 'Verify the requested product and quantity in the cart', subject
+        else:
+            if goal['review'] and kind in ('video', 'detail', 'search'):
+                kind = 'review_' + kind
+            yield kind, clause, subject
+
+
 def cart_count(record, contract_data, name):
     if record.get('verifier') != 'dom-endpoint-v1':
         return None
@@ -66,7 +95,7 @@ def cart_count(record, contract_data, name):
     return None
 
 
-def objective_report(report, history):
+def objective_report(report, history, *, legacy=False):
     contract_data = report.get('task_contract') or {}
     instruction = report.get('task') or contract_data.get('description') or ''
     endpoint = contract_data.get('endpoint') or {}
@@ -87,7 +116,8 @@ def objective_report(report, history):
             except (ValueError, KeyError, TypeError, AttributeError):
                 continue
     objectives = []
-    for number, (kind, expected, subject) in enumerate(stages(instruction), 1):
+    parser = legacy_stages if legacy else stages
+    for number, (kind, expected, subject) in enumerate(parser(instruction), 1):
         status, actual, certainty, refs = 'Unable to verify', 'No independent evidence establishes this objective.', 'Unknown', []
         if kind == 'open' and history:
             before = history[0].get('before') or {}
@@ -227,8 +257,8 @@ def final_inspection(report, contract, page, observe, release):
         capture_final_cart(report, page, observe, release)
 
 
-def assess_report(report, history):
-    assessment = objective_report(report, history)
+def assess_report(report, history, *, legacy=False):
+    assessment = objective_report(report, history, legacy=legacy)
     report['objective_report'] = assessment
     if not (report.get('task_contract') or {}).get('endpoint'):
         status = {'TASK COMPLETED':'verified_complete', 'TASK NOT COMPLETED':'verified_incomplete'}.get(assessment['executive_status'], 'unknown')

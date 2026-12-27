@@ -1,0 +1,80 @@
+{
+  "baseline": {
+    "multi_stage": 5,
+    "stages": {
+      "detail": 4,
+      "other": 53,
+      "search": 29,
+      "video": 3
+    },
+    "tasks": {
+      "mixed": 2,
+      "typed": 33,
+      "unknown": 49
+    }
+  },
+  "current": {
+    "multi_stage": 13,
+    "stages": {
+      "account": 1,
+      "add": 1,
+      "add_to_cart": 1,
+      "booking": 6,
+      "browse": 19,
+      "cart": 1,
+      "detail": 4,
+      "edit": 1,
+      "filter": 1,
+      "form_entry": 1,
+      "lookup": 4,
+      "notification": 1,
+      "other": 6,
+      "purchase": 5,
+      "save": 2,
+      "save_list": 5,
+      "search": 32,
+      "select": 2,
+      "social": 2,
+      "track": 1,
+      "video": 3
+    },
+    "tasks": {
+      "typed": 78,
+      "unknown": 6
+    }
+  },
+  "intents": {
+    "account": 1,
+    "add_to_cart": 2,
+    "booking": 6,
+    "browse": 19,
+    "detail": 4,
+    "edit": 1,
+    "filter": 1,
+    "form_entry": 1,
+    "lookup": 4,
+    "notification": 1,
+    "other": 6,
+    "purchase": 5,
+    "save": 2,
+    "save_list": 5,
+    "search": 32,
+    "select": 2,
+    "social": 2,
+    "track": 1,
+    "video": 3
+  },
+  "interpreter": "rules-en-1",
+  "paired_sample_sha256": "113ce47a78278f52eec5ffee2fb5937fe6ab33a02a9358531783315fcf312b02",
+  "paired_transitions": {
+    "mixed -> typed": 2,
+    "typed -> typed": 33,
+    "unknown -> typed": 43,
+    "unknown -> unknown": 6
+  },
+  "review_flagged": 28,
+  "sample_size": 84,
+  "tasks_with_constraints": 19,
+  "training_sha256": "3e8a77b835517a3b88d59d0afb3412448b3bbf7f6791db796459268f73106bdf",
+  "websites": 27
+}

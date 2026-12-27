@@ -131,7 +131,7 @@ def reports():
             report['journal_status'] = 'durable' if history and all(r.get('journal_version') for r in history) else 'legacy_unverified'
             report['perception_policy'] = policy_report(report.get('perception_policy'), history)
             report = report_claim_view(report, history, p.parent)
-            assess_report(report, history)
+            assess_report(report, history, legacy=not (report.get('task_readiness') or {}).get('interpretation'))
             if report.get('cases'):
                 from Backend.planning import case_results
                 report['case_results'] = case_results(report['cases'], report)

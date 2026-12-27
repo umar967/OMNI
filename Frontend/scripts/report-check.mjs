@@ -163,3 +163,17 @@ html = report();
 assert.ok(html.includes("Selected checks") && html.includes("Steps: 3"));
 assert.ok(html.includes("&lt;script&gt;check") && !html.includes("<script>check"));
 console.log("Selected case evidence and escaping passed.");
+
+const { plan } = await import('../src/pages/testing.js');
+state.plan = {method:'live', persona:{name:'Visitor'}, cases:[], instructions:'Find a lamp',
+  url:'https://example.test', task_readiness:{status:'exploratory', persona:'supported',
+    verification:'manual', calibration:'provisional', reasons:[], interpretation:{goals:[
+      {intent:'search', text:'Find <lamp>', constraints:{price:[{text:'under $30'}]}},
+      {intent:'add_to_cart', text:'Add two', constraints:{items:[{quantity:2, product:'<lamp>'}]}}
+    ]}}};
+html = plan();
+assert.ok(html.includes('under $30') && html.includes('2 &lt;lamp&gt;'));
+assert.ok(!html.includes('<lamp>') && !html.includes('[object Object]'));
+delete state.plan.task_readiness.interpretation;
+assert.ok(plan().includes('Task readiness'));
+console.log('Interpreter constraints, escaping and legacy plans passed.');

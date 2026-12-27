@@ -20,6 +20,23 @@ EVIDENCE = {
 }
 
 
+MANUAL = {
+    'lookup': 'Check whether the recorded content answers the question. Cite the relevant passage.',
+    'filter': 'Check the active filters and whether displayed results satisfy them.',
+    'sort': 'Compare the requested ordering with the visible sequence of results.',
+    'select': 'Inspect the selected option and whether the selection persisted.',
+    'browse': 'Check whether the displayed collection matches the requested scope.',
+    'compare_options': 'Compare eligible options on the same basis. Record gaps in coverage.',
+    'boundary': 'Check that the journey respected the stated restriction.',
+    'brief': 'Clarify the intended user outcome before testing.',
+    'account': 'Inspect the available account flow only up to the permission boundary.',
+    'purchase': 'Review available product information without placing an order.',
+    'booking': 'Inspect available options without confirming a reservation.',
+    'save_list': 'Check the requested list and item identity. Do not assume a cart change.',
+    'form_entry': 'Inspect the intended field using only permitted synthetic data.',
+}
+
+
 def focus(task):
     if re.search(r'\b(cart|basket|checkout)\b', task, re.I):
         return 'cart', 'Product and quantity are clear before adding', 'Cart feedback identifies the item and updated count'
@@ -53,7 +70,7 @@ def build_cases(task, person, method):
                 raise ValueError('Split this task into smaller plans (28 objectives maximum).')
             proof = EVIDENCE.get(kind)
             if not proof or len(expected) > 500:
-                add(expected, 'Review the recorded end state against the full instruction. No automatic verdict.')
+                add(expected, MANUAL.get(kind, 'Review the recorded end state against the full instruction. No automatic verdict.'))
                 continue
             item = subject[0] if isinstance(subject, tuple) else subject
             add(expected, proof + (f' for {item}' if item else '') + ' must be observable.',

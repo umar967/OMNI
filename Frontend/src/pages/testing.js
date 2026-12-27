@@ -35,7 +35,16 @@ export function credentialControls(ready) {
 function taskReadiness(plan) {
   const info = plan.task_readiness;
   if (!info) return "";
+  const parsed = info.interpretation;
+  const goals = parsed?.goals?.map(g => {
+    const details = Object.entries(g.constraints).map(([key, value]) =>
+      key === "items" ? value.map(i => [i.quantity, i.product].filter(Boolean).join(" ")).join(", ") :
+        [key, Array.isArray(value) ? value.map(v => v.text || v).join(", ") : value].join(" / "));
+    return `<li><strong>${esc(g.intent.replaceAll("_", " "))}</strong> · ${esc(g.text)}
+      <small>${esc(details.join(" · "))}</small></li>`;
+  }).join("");
   return `<div class="hint spacer"><strong>Task readiness / ${esc(info.status.replaceAll("_", " "))}</strong>
+    ${goals ? `<details><summary>OMNI’s interpretation · ${parsed.goals.length} objectives</summary><ol>${goals}</ol><small>Check these local rule matches against your instructions. They are private to the review plan.</small></details>` : ""}
     <p>Persona: ${esc(info.persona.replaceAll("_", " "))} · Verification: ${esc(info.verification)} · Calibration: ${esc(info.calibration)}</p>
     ${[...info.reasons, ...(plan.preconditions || [])].map(reason => `<p>${esc(reason)}</p>`).join("")}</div>`;
 }

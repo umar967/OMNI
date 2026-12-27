@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from Backend.action_safety import same_origin
 from Backend.objectives import stages
+from Backend.objective_interpreter import interpret
 from Backend.persona_engine.resolver import resolve_persona
 from Backend.task_outcomes import TaskContract, Text
 
@@ -26,6 +27,7 @@ PRESETS = {
 
 
 class Readiness(BaseModel):
+    interpretation: dict
     status: Literal['ready', 'review_required', 'exploratory', 'blocked']
     persona: Literal['supported', 'unsupported', 'descriptive_only']
     verification: Literal['calculator', 'endpoint', 'partial', 'manual']
@@ -60,7 +62,7 @@ def verification_coverage(task):
     endpoint = task.contract.endpoint
     goals = list(stages(task.contract.description))[1:]
     if not endpoint:
-        return 'manual' if not goals or all(k == 'other' for k, _, _ in goals) else 'partial'
+        return 'partial' if any(k in ('add','addition','cart','quantity') for k, _, _ in goals) else 'manual'
     bindings = {'product_search': ('search', 'query_value'), 'video_playback': ('video', 'expected_title'),
                 'product_detail': ('detail', 'product_name'), 'cart_product': ('cart', 'product_name')}
     if endpoint.strategy == 'cart_items':
@@ -81,6 +83,7 @@ def resolve_task(task, person, url):
     """Every source is revalidated, including stored plans and preset objects."""
     task = UniversalTask.model_validate(task.model_dump() if isinstance(task, UniversalTask) else task)
     runtime = resolve_persona(person, task.contract.description)
+    interpretation = interpret(task.contract.description)
     reasons = []
     support = 'supported'
     verification = 'manual'
@@ -89,7 +92,10 @@ def resolve_task(task, person, url):
         reasons.append('Static image only. No interactions or device capabilities are exercised.')
     elif task.method == 'mobile':
         from Backend.mobile.calculator import arithmetic, calculator_persona
-        arithmetic(task.contract.description)
+        keys, _ = arithmetic(task.contract.description)
+        interpretation.update(needs_review=False, domains=['calculator'], goals=[dict(intent='calculate',
+            text=task.contract.description, subject=''.join(keys[:-1]), constraints={},
+            depends_on=None, review='')])
         calculator_persona(person, task.contract.description)
         verification = 'calculator'
     else:
@@ -101,6 +107,9 @@ def resolve_task(task, person, url):
         verification = verification_coverage(task)
         if verification != 'endpoint':
             reasons.append('Full objective verification is unavailable or depends on observed evidence.')
+    for goal in interpretation['goals']:
+        if goal['review'] and goal['review'] not in reasons:
+            reasons.append(goal['review'])
     if task.method != 'live' and task.contract.endpoint:
         reasons.append('Browser endpoint verification does not apply to this method.')
     if task.preconditions:
@@ -109,8 +118,9 @@ def resolve_task(task, person, url):
     status = 'ready'
     if support == 'unsupported':
         status = 'blocked'
-    elif task.preconditions or task.contract.limitations or (task.contract.endpoint and verification != 'endpoint'):
+    elif interpretation['needs_review'] or task.preconditions or task.contract.limitations or (task.contract.endpoint and verification != 'endpoint'):
         status = 'review_required'
     elif verification in ('manual', 'partial'):
         status = 'exploratory'
-    return Readiness(status=status, persona=support, verification=verification, reasons=reasons)
+    return Readiness(status=status, persona=support, verification=verification, reasons=reasons,
+                     interpretation=interpretation)

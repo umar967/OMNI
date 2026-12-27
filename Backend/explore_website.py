@@ -317,7 +317,7 @@ def main():
                         journal.update(row, endpoint_inspection=verification.model_dump())
                     save(run_dir / 'history.json', history)
                     context.storage_state(path=str(run_dir / 'browser_state.json'))
-                    progress_report = {'url':args.url,
+                    progress_report = {'url':args.url, 'task_readiness':readiness.model_dump(),
                         'persona': persona['name'], 'run_status': 'running',
                         'execution_status': 'partial', 'task': contract.description,
                         'review_status': 'unavailable', 'actions_recorded': len(history),
