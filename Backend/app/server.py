@@ -1,6 +1,8 @@
 """Local-only API and frontend host. Start from the repository root with start.ps1."""
 import base64
 from Backend.task_engine import PRESETS, UniversalTask, normalize_task, resolve_task
+from Backend.task_library import generate
+from .schemas import LibraryBrief
 from Backend.planning import build_cases, update_cases, case_results
 from contextvars import copy_context
 from . import auth
@@ -256,8 +258,23 @@ def task_presets():
     return PRESETS
 
 
+@app.post('/api/tasks/suggest')
+def suggest_tasks(body: LibraryBrief):
+    return generate(body.objective, body.method)
+
+
 def resolve_plan(plan):
     try:
+        selection = plan.get('library_selection')
+        if selection:
+            library = generate(selection['objective'], plan['method'])
+            chosen = next((s for s in library['suggestions'] if s['id'] == selection['id']), None)
+            if (not chosen or plan.get('preset_id') or chosen['instructions'] != plan['instructions']
+                    or plan.get('preconditions') not in ([], chosen['preconditions'])):
+                raise ValueError('Task suggestion changed. Generate it again or use a custom task.')
+            plan['preconditions'] = chosen['preconditions']
+            plan['library_source'] = {k: library[k] for k in ('version','inventory','domain','sample_size')}
+            plan['library_source'].update({k: chosen[k] for k in ('id','pattern','support')})
         task = normalize_task(plan)
         readiness = resolve_task(task, plan['persona'], plan['url'])
     except ValueError as exc:

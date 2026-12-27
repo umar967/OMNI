@@ -49,6 +49,8 @@ def run_live(item_id, plan, progress):
                                'DOM observations do not assess visual layout or contrast.'])
     report['cases'] = [c for c in plan['cases'] if c['selected']]
     report['task_readiness'] = readiness.model_dump()
+    if plan.get('library_source'):
+        report['library_source'] = plan['library_source']
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, unverified('No endpoint inspection has run yet.'))
     db.write(folder / 'report.json', report)

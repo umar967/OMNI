@@ -44,7 +44,20 @@ class ProjectInput(BaseModel):
     def check_url(cls, value):
         return valid_url(value)
 
+class LibraryBrief(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    objective: str = Field(min_length=1, max_length=10000, pattern=r'\S')
+    method: Literal['live','mobile','screenshot'] = 'live'
+
+
+class LibrarySelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    objective: str = Field(min_length=1, max_length=10000, pattern=r'\S')
+    id: str = Field(min_length=1, max_length=80)
+
+
 class PlanInput(BaseModel):
+    library_selection: LibrarySelection | None = None
     task_definition: UniversalTask | None = None
     preset_id: str | None = None
     preconditions: list[Text] = Field(default_factory=list, max_length=20)

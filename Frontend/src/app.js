@@ -7,7 +7,7 @@ import { layout, breadcrumb } from "./components/layout.js";
 import { dashboard } from "./pages/dashboard.js";
 import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
-import { deck, plan, execution, credentialControls } from "./pages/testing.js";
+import { deck, plan, execution, credentialControls, taskSuggestions } from "./pages/testing.js";
 import { reports, report, reportPanel, filteredRows } from "./pages/reports.js";
 import { settings, login, onboarding } from "./pages/settings.js";
 import { captureScroll } from "./scroll.js";
@@ -295,6 +295,37 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.action,
     id = button.dataset.id;
   switch (action) {
+    case "suggest-tasks":
+      busy(async () => {
+        captureDraft();
+        const {instructions: objective, method} = state.draft;
+        if (!objective?.trim()) throw new Error("Enter a testing objective first.");
+        if ($("#endpoint")?.value.trim()) throw new Error("Keep this task with its verification condition or clear the condition first.");
+        const panel = $("#task-suggestions");
+        const result = await api("/tasks/suggest", {method:"POST", body:{objective, method}});
+        if (!panel?.isConnected || $("#instructions").value !== objective) return;
+        state.draft._suggestions = result;
+        panel.innerHTML = taskSuggestions(result);
+      });
+      break;
+    case "use-suggestion": {
+      captureDraft();
+      const draft = state.draft;
+      const library = draft._suggestions;
+      const choice = library?.suggestions.find(s => s.id === id);
+      if (!choice || library.objective !== draft.instructions || draft.method !== "live") break;
+      draft.instructions = choice.instructions;
+      draft.library_selection = {objective: library.objective, id};
+      delete draft.preset_id;
+      draw();
+      break;
+    }
+    case "restore-brief":
+      captureDraft();
+      state.draft.instructions = state.draft.library_selection.objective;
+      delete state.draft.library_selection;
+      draw();
+      break;
     case "logout":
       clearCredentials();
       busy(async () => {
@@ -481,7 +512,7 @@ document.addEventListener("submit", (event) => {
           try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
-        const {endpoint, ...brief} = state.draft;
+        const {endpoint, _suggestions, ...brief} = state.draft;
         const preset = state["tasks/presets"]?.[brief.preset_id];
         if (task_contract || !preset || preset.method !== brief.method || preset.contract.description !== brief.instructions)
           delete brief.preset_id;
@@ -558,6 +589,10 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (["method", "task-preset"].includes(event.target.id)) {
+    delete state.draft.library_selection;
+    delete state.draft._suggestions;
+  }
   if (event.target.id === "task-preset") {
     const preset = state["tasks/presets"]?.[event.target.value];
     state.draft.preset_id = event.target.value;
@@ -566,6 +601,7 @@ document.addEventListener("change", (event) => {
       if ($("#endpoint")) $("#endpoint").value = "";
       captureDraft();
     }
+    draw();
   }
   if (event.target.id === "method") delete state.draft.preset_id;
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
@@ -603,6 +639,13 @@ document.addEventListener("change", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
+  if (["instructions", "endpoint"].includes(event.target.id)) {
+    delete state.draft.library_selection;
+    delete state.draft._suggestions;
+    $("#task-suggestions")?.replaceChildren();
+    if ($("#restore-task-brief")) $("#restore-task-brief").hidden = true;
+    if ($("#task-generator")) $("#task-generator").hidden = false;
+  }
   if (["instructions", "endpoint"].includes(event.target.id) && $("#task-preset")) {
     $("#task-preset").value = "";
     delete state.draft.preset_id;
