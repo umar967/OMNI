@@ -95,6 +95,45 @@ def cart_count(record, contract_data, name):
     return None
 
 
+def cart_transition(history, contract_data, proofs):
+    """A visible add workflow, never a claim about an unobserved count delta."""
+    endpoint = contract_data.get('endpoint') or {}
+    if (endpoint.get('strategy') != 'cart_product' or endpoint.get('expected_quantity') != 1
+            or len(proofs) != 1 or proofs[0][0] != 'verified_complete' or not proofs[0][1].get('final')):
+        return
+    name = endpoint['product_name']
+    clicks = [r for r in history if re.fullmatch('add to (?:the )?cart', r.get('target_label') or '', re.I)
+              and r.get('dispatch_state') != 'not_dispatched']
+    if len(clicks) != 1:
+        return
+    row = clicks[0]
+    step = row.get('step')
+    if (not isinstance(step,int) or step < 1 or step > len(history) or history[step-1] is not row
+            or proofs[0][1].get('step') not in range(step,len(history)+1)
+            or row.get('action_status') != 'executed' or row.get('dispatch_state') != 'acknowledged'
+            or row.get('decision',{}).get('action') != 'click' or row.get('cart_before')
+            or any(r.get('decision',{}).get('action') != 'stop' for r in history[step:])):
+        return
+    before, after = row.get('before') or {}, row.get('after') or {}
+    url = endpoint['expected_url']
+    if (not before.get('url') or before['url'] == url or after.get('url') != url
+            or name not in before.get('visible_text','').splitlines()
+            or name not in after.get('visible_text','').splitlines()
+            or re.search('cart updated|added to (the )?cart',before.get('visible_text',''),re.I)
+            or any((r.get('before') or {}).get('url') == url for r in history[:step])
+            or len([c for c in before.get('controls',[]) if c.get('name') == row['target_label']]) != 1):
+        return
+    record = row.get('cart_after') or {}
+    samples = record.get('evidence') or []
+    if (len(samples) != 1 or samples[0].get('step') != step
+            or (samples[0].get('observed') or {}).get('cart_update') is not True):
+        return
+    if record.get('task_outcome') != 'verified_complete' or cart_count(record,contract_data,name) != 1:
+        return
+    if evaluate_sample(TaskContract.model_validate(contract_data),samples[0]['observed']).task_outcome == 'verified_complete':
+        return step
+
+
 def objective_report(report, history, *, legacy=False):
     from Backend.generated_verification import proof
     automatic = None if legacy else proof(report,history)
@@ -119,7 +158,18 @@ def objective_report(report, history, *, legacy=False):
                 continue
     objectives = []
     parser = legacy_stages if legacy else stages
-    for number, (kind, expected, subject) in enumerate(parser(instruction), 1):
+    goals = list(parser(instruction))
+    transition = None if legacy else cart_transition(history, contract_data, proofs)
+    product = endpoint.get('product_name')
+    spec = report.get('generated_verification') or {}
+    choice = (spec.get('template') == 'shopping.cart' and spec.get('mode') == 'explicit'
+              and [g[0] for g in goals] == ['open','select','add_to_cart']
+              and goals[1][2] == 'one of the ' + str(spec.get('topic')) and goals[2][2] == 'it'
+              and isinstance(product,str) and endpoint.get('strategy') == 'cart_product' and endpoint.get('expected_quantity') == 1)
+    if choice:
+        goals[-1] = ('add', goals[-1][1], product)
+        goals.append(('cart','Verify the requested product and quantity in the cart',product))
+    for number, (kind, expected, subject) in enumerate(goals, 1):
         status, actual, certainty, refs = 'Unable to verify', 'No independent evidence establishes this objective.', 'Unknown', []
         if kind == 'open' and history:
             before = history[0].get('before') or {}
@@ -195,6 +245,22 @@ def objective_report(report, history, *, legacy=False):
             elif navigation.get('http_status', 0) >= 400:
                 status, actual, certainty = 'Not completed', f"The starting document returned HTTP {navigation['http_status']}.", 'Confirmed'
         source = 'journal' if refs else 'insufficient evidence'
+        if kind == 'cart' and binding and strategy == binding[0] and proofs and certainty == 'Confirmed':
+            source = 'independent endpoint'
+        if choice and kind == 'select' and transition and transition > 1:
+            nav = history[transition-2]
+            start, end = nav.get('before') or {}, nav.get('after') or {}
+            if (nav.get('action_status') == 'executed' and nav.get('dispatch_state') == 'acknowledged'
+                    and nav.get('decision',{}).get('action') == 'click'
+                    and start.get('url') != end.get('url') == history[transition-1]['before']['url']
+                    and all(product in view.get('visible_text','').splitlines() for view in (start,end))):
+                status, certainty, source = 'Completed','Confirmed','independent endpoint'
+                refs = [nav['step'],transition]
+                actual = f'Navigation from the listing led to {product}, the developer-specified cart target. Category membership relies on that configuration.'
+        if kind == 'add' and transition and subject.casefold() == product.casefold():
+            status, certainty, source = 'Completed','Confirmed','independent endpoint'
+            refs = [transition]
+            actual = f'After the acknowledged add, the cart reported an update and showed one {product}. Final inspection confirmed it. The prior quantity was not observable.'
         if kind == 'addition' and not matches:
             actual = 'No before-and-after cart evidence establishes the requested addition.'
         if (kind == 'addition' and strategy == 'cart_items') or (kind == 'add' and strategy == 'cart_product'):

@@ -1,0 +1,86 @@
+[
+  {
+    "case": "inline",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "power_user"
+  },
+  {
+    "case": "visitor",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "first_time_user"
+  },
+  {
+    "case": "advanced",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "power_user"
+  },
+  {
+    "case": "labels",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "low_tech_user"
+  },
+  {
+    "case": "range",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "filter_user"
+  },
+  {
+    "case": "support",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 2,
+    "persona": "browser"
+  },
+  {
+    "case": "chosen",
+    "previous": "COMPLETION UNVERIFIED",
+    "current": "TASK COMPLETED",
+    "clicks": 2,
+    "persona": "searcher"
+  },
+  {
+    "case": "correct",
+    "previous": "COMPLETION UNVERIFIED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "first_time_user"
+  },
+  {
+    "case": "wrong",
+    "previous": "TASK NOT COMPLETED",
+    "current": "TASK NOT COMPLETED",
+    "clicks": 1,
+    "persona": "searcher"
+  },
+  {
+    "case": "linen",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "first_time_user"
+  },
+  {
+    "case": "canvas",
+    "previous": "TASK COMPLETED",
+    "current": "TASK COMPLETED",
+    "clicks": 1,
+    "persona": "browser"
+  },
+  {
+    "case": "reversed",
+    "previous": "COMPLETION UNVERIFIED",
+    "current": "COMPLETION UNVERIFIED",
+    "clicks": 1,
+    "persona": "power_user"
+  }
+]

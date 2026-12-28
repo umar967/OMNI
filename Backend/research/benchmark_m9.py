@@ -231,7 +231,7 @@ def main():
             outcome = dict(inline='verified_complete',correct='verified_complete',chosen='verified_complete',
                            wrong='verified_incomplete').get(row['case'],'unknown')
             verdict = dict(inline='TASK COMPLETED',wrong='TASK NOT COMPLETED').get(row['case'],'COMPLETION UNVERIFIED')
-            if row['case'] in ('visitor','advanced','labels','range','support'):
+            if row['case'] in ('visitor','advanced','labels','range','support','correct','chosen'):
                 outcome, verdict = 'verified_complete', 'TASK COMPLETED'
             if (row['errors'] or not row['reached'] or not row['rendered'] or row['endpoint'] != outcome
                     or row['verdict'] != verdict or row['review'] != 'completed' or row['execution'] != 'finished'):

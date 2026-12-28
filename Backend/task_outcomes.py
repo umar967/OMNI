@@ -132,6 +132,8 @@ SAMPLE = r"""c => {
     });
     const query = c.query_selector ? single(document, c.query_selector) : null;
     return {url: location.href, container: !!root, ready: !!ready && !busy,
+        cart_update: c.strategy === 'cart_product' && !!ready && ready.matches('[role=status]')
+            && /^(cart updated|added to (?:the )?cart)[.!]?$/i.test(text(ready)),
         detail_visible: detailVisible, rows, truncated: nodes.length > 200, query: text(query),
         empty: !!(root && c.empty_selector && single(root, c.empty_selector))};
 }"""
