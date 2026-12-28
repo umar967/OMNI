@@ -19,7 +19,7 @@ export function login(page="login") {
   const signup = page !== "login";
   const title = signup ? "Sign up" : "Sign in";
   const password = (id, label) => `<label for="${id}">${label}</label>
-    <div class="secret-field"><input id="${id}" required type="password" ${signup ? 'minlength="12"' : ''} maxlength="256" autocomplete="${signup?"new":"current"}-password">
+    <div class="secret-field"><input id="${id}" required type="password" ${signup ? 'minlength="8"' : ''} maxlength="256" autocomplete="${signup?"new":"current"}-password">
     ${visibility(id, label.toLowerCase())}</div>`;
   return `<main class="auth"><section class="authArt">${landscape}<div class="logo">◒ OMNI</div><h1>Explore a different perspective.</h1></section>
     <section class="authform" style="overflow:auto"><div class="authinner"><h1>${title}</h1>
@@ -28,8 +28,11 @@ export function login(page="login") {
     <label for="account-email">${signup ? "Email" : "Email or Admin"}</label>
     <input id="account-email" type="${signup ? "email" : "text"}" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false">
     ${password("account-password","Password")}
-    ${signup ? '<small>Use at least 12 characters for your password.</small>' + password("account-confirm","Confirm password") : ""}
-    <button class="primary spacer">${title}</button><p role="status" class="muted spacer" id="account-status"></p></form>
+    ${signup ? '<small>Use at least 8 characters for your password.</small>' + password("account-confirm","Confirm password") +
+      '<div id="verification" hidden><label for="signup-code">Email verification code</label><input id="signup-code" disabled required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></div>' : ""}
+    <button class="primary spacer">${signup ? "Send verification code" : title}</button>
+    ${signup ? '<button class="ghost spacer" id="resend-code" hidden formnovalidate>Resend code</button>' : ""}
+    <p role="status" class="muted spacer" id="account-status"></p></form>
     ${link(signup ? "Sign in" : "Sign up",signup ? "login":"signup","ghost spacer")}</div></section></main>`;
 }
 

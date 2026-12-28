@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from Backend.database import engine
-from . import storage
+from . import storage, signup_mail
 
 router = APIRouter()
 sessions = {}
@@ -53,12 +53,16 @@ def session(request: Request):
     return {"role": None}
 
 
-def create(connection, name, password, role, workspace, display_name=None):
+def validate_account(name, password, role):
     if role == "engineer" and (not isinstance(name, str) or len(name) > 254 or
             not re.fullmatch(r"[A-Za-z0-9_.+%-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", name)):
         raise HTTPException(400, "Enter a valid email address.")
-    if not isinstance(password, str) or not 12 <= len(password) <= 256:
-        raise HTTPException(400, "Use a password of 12–256 characters.")
+    if not isinstance(password, str) or not 8 <= len(password) <= 256:
+        raise HTTPException(400, "Use a password of 8–256 characters.")
+
+
+def create(connection, name, password, role, workspace, display_name=None):
+    validate_account(name, password, role)
     if workspace:
         connection.execute(text("INSERT INTO workspaces(id) VALUES (:key) ON CONFLICT DO NOTHING"), {"key": workspace})
     connection.execute(text("""INSERT INTO accounts(username,display_name,password_hash,role,workspace,active)
@@ -73,6 +77,15 @@ def authenticate(body: dict, request: Request, response: Response):
     name, password = body.get("username"), body.get("password")
     if not isinstance(name, str) or not isinstance(password, str) or len(password) > 256:
         raise HTTPException(400, "Enter your email or Admin and your password.")
+    if mode == "signup":
+        validate_account(name, password, "engineer")
+        display = body.get("display_name", name.split("@")[0])
+        if (not isinstance(display, str) or not 1 <= len(display.strip()) <= 80
+                or not display.isprintable() or "@" in display or display.strip().casefold() == "admin"):
+            raise HTTPException(400, "Enter a username of 1–80 characters. Email addresses and Admin are reserved.")
+        if "code" not in body:
+            return signup_mail.request_code(name.lower())
+        signup_mail.consume(name.lower(), body["code"])
     with lock:
         failures[:] = [t for t in failures if t > monotonic() - 60]
         if len(failures) >= 10:
@@ -81,10 +94,6 @@ def authenticate(body: dict, request: Request, response: Response):
         try:
             with engine().begin() as connection:
                 if mode == "signup":
-                    display = body.get("display_name", name.split("@")[0])
-                    if (not isinstance(display, str) or not 1 <= len(display.strip()) <= 80
-                            or not display.isprintable() or "@" in display or display.strip().casefold() == "admin"):
-                        raise HTTPException(400, "Enter a username of 1–80 characters. Email addresses and Admin are reserved.")
                     workspace = secrets.token_hex(16)
                     create(connection, name, password, "engineer", workspace, display.strip())
                     storage.seed_workspace(workspace)

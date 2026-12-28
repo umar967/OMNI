@@ -491,10 +491,22 @@ document.addEventListener("submit", (event) => {
     switch (type) {
       case "account":
         try {
-          await api("/auth/" + page, {method:"POST",body:{
+          const code = form.querySelector("#signup-code");
+          const result = await api("/auth/" + page, {method:"POST",body:{
             username:$("#account-email").value.trim(), password:$("#account-password").value,
+            ...(code && !code.disabled && event.submitter?.id !== "resend-code" ? {code:code.value} : {}),
             ...(page === "signup" ? {display_name:$("#account-name").value.trim()} : {})
           }});
+          if (result.verification_required) {
+            form.querySelector("#verification").hidden = false;
+            form.querySelector("#resend-code").hidden = false;
+            form.querySelector("button.primary").textContent = "Verify and sign up";
+            form.querySelector("#account-status").textContent = "Check your email for a six-digit code. It expires in 10 minutes.";
+            code.disabled = false;
+            code.value = "";
+            code.focus();
+            return;
+          }
           localStorage.setItem("omni:session-change", crypto.randomUUID());
           location.reload();
         } catch (error) {

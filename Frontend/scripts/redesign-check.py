@@ -26,6 +26,9 @@ from Backend.app.server import app
 import uvicorn, sys
 db = test_engine(storage.ROOT)
 auth.engine = lambda: db
+def fake_delivery(address, code):
+    (storage.ROOT/'test-inbox').write_text(code)
+auth.signup_mail.deliver = fake_delivery
 with db.begin() as conn:
     auth.create(conn, "Admin", "synthetic-admin", "admin", None)
     auth.create(conn, "owner@example.invalid", "synthetic-owner", "engineer", "legacy")
@@ -157,12 +160,15 @@ uvicorn.run(app, port=int(sys.argv[1]))
             page.locator('#account-email').fill('engineer@example.invalid')
             page.locator('#account-email').press('Tab')
             assert page.locator('#account-password').evaluate("el => el === document.activeElement")
-            page.keyboard.type('synthetic-password')
+            page.keyboard.type('12345678')
             page.locator('#account-confirm').fill('different')
             assert not page.locator('#account-confirm').evaluate('el=>el.checkValidity()')
-            page.locator('#account-confirm').fill('synthetic-password')
+            page.locator('#account-confirm').fill('12345678')
             page.locator('[aria-controls=account-password]').click()
             assert page.locator('#account-password').get_attribute('type')=='text'
+            page.locator('[data-form=account] button.primary').click()
+            page.locator('#signup-code').wait_for()
+            page.locator('#signup-code').fill((Path(tmp)/'test-inbox').read_text())
             page.locator('[data-form=account] button.primary').click()
             page.wait_for_url('**/#dashboard')
             page.get_by_role('heading',name='Welcome back, River.',exact=True).wait_for()

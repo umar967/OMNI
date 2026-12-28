@@ -289,3 +289,9 @@ Projects and personas link to test_plans, which own test_cases. Evaluation_runs 
 The API keeps atomic JSON recovery files and workspace_documents for compatibility. Typed columns supply common application fields. Nested and provider-specific content remains in JSONB. Dashboard writes and CLI report saves synchronize relational records. History metadata refreshes when a report is saved or read. The original journal remains authoritative for dispatch, and full browser state stays outside the relational import. Reports reflect recorded outcomes, including historical ones that the dashboard may reassess on read. Use the application to change records. Direct database edits and file deletions are not synchronized as application operations.
 
 To run the rollback-only PostgreSQL integration tests after migration, set `$env:OMNI_TEST_POSTGRES = "1"` and run `python -m unittest Backend.tests.test_relational`.
+
+### Email verification for new signups
+
+Set OMNI_SMTP_HOST, OMNI_SMTP_USER (sender email) and OMNI_SMTP_PASSWORD (SMTP credential) in the backend process environment or hosting secret manager before starting OMNI. Keep credentials out of Git. The optional OMNI_SMTP_PORT defaults to 465 with implicit TLS. Other ports such as 587 require STARTTLS.
+
+Signup requires an 8–256 character password and a six-digit inbox code. Codes expire after 10 minutes or five incorrect attempts. Resending after one minute replaces the previous code. Missing SMTP settings block new registrations. Existing accounts and local bootstrap are unaffected. Test delivery to a controlled inbox before public launch. Run a single backend worker because challenges and sessions live in process memory and expire on restart.
