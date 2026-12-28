@@ -24,9 +24,18 @@ SAMPLE = Path(__file__).with_name('contract_sample.js').read_text(encoding='utf8
 MONEY = re.compile(r'(?<![\w.])(USD|EUR|GBP|PKR|[$£€])\s*(\d{1,8}(?:\.\d{1,2})?)(?![\w.,])', re.I)
 
 
+def custom_price(task):
+    """Bind only a whole, literal price inquiry. Never strip modifiers to get a match."""
+    match = re.fullmatch(r'(?:check|find|look up) the price of ([\w][\w -]{1,79})[.?]?',task,re.I)
+    if not match or re.search(r'\b(and|then|or|under|below|over|above|except|without|not|before|after|with|for|from|between|cheapest)\b',match[1],re.I):
+        return None
+    return dict(version=VERSION, mode='automatic', objective=task, template='custom.price',
+                topic=match[1].strip(),condition='Open the exact named item and match its displayed price.')
+
+
 def build(selection, task, explicit=False):
     if not selection:
-        return None
+        return None if explicit else custom_price(task)
     brief = selection['objective']
     result = generate(brief)
     choice = next((c for c in result['suggestions'] if c['id'] == selection['id']), None)
@@ -101,11 +110,13 @@ def context(row, origin):
         return None
     for phase in ('before','after'):
         view, snapshot = row['model_'+phase], row['contract_'+phase]
-        if (not snapshot or not same_origin(snapshot['url'],origin)
+        if (not snapshot or snapshot.get('busy') or not same_origin(snapshot['url'],origin)
                 or snapshot['url'] != row[phase]['url'] or snapshot['url'] != view['url']):
             return None
         lines = {line.strip() for line in view['visible_text'].splitlines()}
-        if snapshot['heading'] not in lines or not snapshot['heading']:
+        if not snapshot['heading'] and phase=='before' and any(o['selected'] and o['name'] for o in snapshot['offers']):
+            pass  # Product card identity can be visible below the page heading.
+        elif snapshot['heading'] not in lines or not snapshot['heading']:
             return None
         if any(line not in lines for line in snapshot['details']):
             return None
@@ -163,10 +174,15 @@ def evidence(spec, history, origin):
                         return [s for s,_ in trail], f"Reached {after['heading']}: {d}"
             continue
         items = before['offers']
-        if not items or not before['complete'] or not all(o['name'] for o in items):
+        single = code in ('shopping.discover','custom.price','shopping.details')
+        if single:
+            items = [o for o in items if o['selected']]
+        if not items or (not single and not before['complete']) or not all(o['name'] for o in items):
             continue
         travel = code.startswith('travel.')
         if topic and travel and not related(topic,before['heading']):
+            continue
+        if code=='custom.price' and items[0]['name'].casefold()!=topic.casefold():
             continue
         if not travel and not relevant_items(topic,before['heading'],items):
             continue
@@ -191,7 +207,10 @@ def evidence(spec, history, origin):
                 return [step], f'{label}: {len(items)} offers narrowed to {len(keep)} matching the limit.'
             continue
         selected = [o for o in items if o['selected']]
-        if not moved or len(selected)!=1 or selected[0]['name'] != after['heading']:
+        opened = (single and not before.get('dialog') and after.get('dialog')
+                  and before['url']==after['url'] and row['target_label'] in
+                  (after['heading'], 'View '+after['heading'], 'View item', 'View details'))
+        if not (moved or opened) or len(selected)!=1 or selected[0]['name'] != after['heading']:
             continue
         item = selected[0]
         if code == 'shopping.details':
@@ -201,7 +220,11 @@ def evidence(spec, history, origin):
             continue
         price = money(item['price'])
         if (not price or money(row['model_after']['visible_text']) != price
-                or not any(money(d)==price for d in after['details'])):
+                or not any(money(d)==price and (MONEY.fullmatch(d) or
+                           re.match(r'^(?:(?:price|current price|sale price)\s*:?\s*|[^·]*·(?:[^·]*·)*\s*)'
+                                    + MONEY.pattern + r'(?: including taxes[.].*)?$', d,re.I)
+                           and not re.search(r'\b(?:shipping|delivery|fee|discount|saving|savings|deposit|installment)\b',d,re.I))
+                           for d in after['details'])):
             continue
         if code.endswith('.compare'):
             if len(items)!=2:
@@ -224,10 +247,12 @@ def proof(report, history):
     if not isinstance(spec,dict) or spec.get('mode')!='automatic' or not history:
         return None
     try:
-        source = report['library_source']
-        if (source['version'] != LIBRARY or source['id'] != spec['template']
-                or report['task_contract'].get('endpoint') or report['task_contract']['description'] != report['task']
-                or spec != build(dict(id=source['id'], objective=spec['objective']),report['task'])
+        source = report.get('library_source')
+        if source and source['version'] != LIBRARY:
+            return None
+        selection = dict(id=source['id'], objective=spec['objective']) if source else None
+        if (report['task_contract'].get('endpoint') or report['task_contract']['description'] != report['task']
+                or spec != build(selection,report['task'])
                 or any(r['step']!=i for i,r in enumerate(history,1))):
             return None
         return evidence(spec,history,report['url'])

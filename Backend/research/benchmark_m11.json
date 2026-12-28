@@ -1,0 +1,347 @@
+{
+  "baseline": {
+    "lab": "a35d4eaa87cc36a4faa243a1d42023284e690bc7f69bf9b9fc416ed6f1bb58ec",
+    "results": [
+      {
+        "case": "lab-chair",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "lab-sale",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "grid",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "table",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "dialog",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "custom",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "custom-constraint",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "shipping",
+        "expected": false,
+        "verdict": "TASK COMPLETED",
+        "match": false
+      },
+      {
+        "case": "busy",
+        "expected": false,
+        "verdict": "TASK COMPLETED",
+        "match": false
+      },
+      {
+        "case": "different-item",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "wrong-price",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "missing",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "dialog-mismatch",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "filter",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "stale-filter",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "contradiction",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "drawer",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "basket",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "duplicate",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "false-toast",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "wrong-cart",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      }
+    ],
+    "counts": {
+      "positives": 9,
+      "verified": 3,
+      "negatives": 12,
+      "false_completions": 2
+    }
+  },
+  "updated": {
+    "lab": "a35d4eaa87cc36a4faa243a1d42023284e690bc7f69bf9b9fc416ed6f1bb58ec",
+    "results": [
+      {
+        "case": "lab-chair",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "lab-sale",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "grid",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "table",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "dialog",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "custom",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "custom-constraint",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "shipping",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "busy",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "different-item",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "wrong-price",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "missing",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "dialog-mismatch",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "filter",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "stale-filter",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "contradiction",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "drawer",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "basket",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "duplicate",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "false-toast",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "wrong-cart",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      }
+    ],
+    "counts": {
+      "positives": 9,
+      "verified": 9,
+      "negatives": 12,
+      "false_completions": 0
+    }
+  },
+  "additional": {
+    "lab": null,
+    "results": [
+      {
+        "case": "records",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "sleeve",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "literal",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "structured-only",
+        "expected": true,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": false
+      },
+      {
+        "case": "different-currency",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "subtotal",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "different-pressing",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "studio",
+        "expected": true,
+        "verdict": "TASK COMPLETED",
+        "match": true
+      },
+      {
+        "case": "studio-duplicate",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      },
+      {
+        "case": "studio-busy",
+        "expected": false,
+        "verdict": "COMPLETION UNVERIFIED",
+        "match": true
+      }
+    ],
+    "counts": {
+      "positives": 5,
+      "verified": 4,
+      "negatives": 5,
+      "false_completions": 0
+    }
+  }
+}

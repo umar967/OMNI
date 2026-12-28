@@ -305,8 +305,10 @@ def resolve_plan(plan):
             plan['library_source'] = {k: library[k] for k in ('version','inventory','domain','sample_size')}
             plan['library_source'].update({k: chosen[k] for k in ('id','pattern','support')})
         task = normalize_task(plan)
-        if selection and generator is generate and task.method == 'live':
-            plan['generated_verification'] = build(selection,plan['instructions'],bool(task.contract.endpoint))
+        if task.method == 'live' and (not selection or generator is generate):
+            spec = build(selection,plan['instructions'],bool(task.contract.endpoint))
+            if spec:
+                plan['generated_verification'] = spec
         readiness = resolve_task(task, plan['persona'], plan['url'])
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

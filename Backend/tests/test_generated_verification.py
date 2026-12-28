@@ -87,6 +87,38 @@ class ContractTests(unittest.TestCase):
                       dict(self.after,url=BASE),dict(self.after,url='https://else.test/item')):
             self.assertIsNone(proof(self.report,[row(self.before,after,'Open',after['url'])]))
 
+    def test_custom_literal_and_endpoint_priority(self):
+        from Backend.app.server import resolve_plan
+        task = 'Check the price of River boots'
+        plan = dict(method='live', instructions=task, url=BASE, persona={'name':'Visitor'})
+        resolve_plan(plan)
+        plan.update(task=task,task_contract=plan['task_definition']['contract'])
+        self.assertTrue(proof(plan,[self.click]))
+        self.assertIsNone(build(None,task,True))
+        for suffix in (' under $25',' and add to cart',' below 30',' or shoes'):
+            self.assertIsNone(build(None,task+suffix))
+        other = task.replace('River boots','boots')
+        plan.update(task=other,task_contract={'description':other},generated_verification=build(None,other))
+        self.assertIsNone(proof(plan,[self.click]))
+
+    def test_dialog_requires_new_matching_visible_detail(self):
+        r = report('Test shopping for boots','shopping.discover')
+        modal = dict(self.after,url=BASE,dialog=True)
+        partial = dict(self.before,complete=False,heading='')
+        def check(before,after):
+            return proof(r,[row(before,after,'River boots',None)])
+        self.assertTrue(check(partial,modal))
+        self.assertIsNone(check(dict(partial,dialog=True),modal))
+        for change in (dict(heading='Other boots'),dict(dialog=False),dict(busy=True),
+                       dict(details=['Shipping $30']),dict(details=['$30','$60']),dict(details=[])):
+            self.assertIsNone(check(partial,dict(modal,**change)))
+        self.assertIsNone(proof(self.report,[row(partial,modal,'River boots',None)]))
+
+    def test_price_cannot_be_inferred_from_unrelated_money(self):
+        for text in ('Delivery $30','Discount $30','Shipping · $30','Deposit $30','Saved $30'):
+            after = dict(self.after,details=[text])
+            self.assertIsNone(proof(self.report,[row(self.before,after,'Open',after['url'])]))
+
     def test_filter_needs_actual_subset_and_confirmation(self):
         r = report('Test shopping for boots','shopping.filter')
         after = page('Boots',items=[('River boots','$30')])
