@@ -61,8 +61,10 @@ state.report = {kind: 'exploration', persona: 'Visitor', review_status: 'complet
     limitations: ['Semantic relevance is not proven']}],
   unsupported_claims: [{reason: 'Task outcomes cannot come from the model.', proposal: {issue: 'The task succeeded <script>'}}]};
 html = report();
-assert.ok(html.indexOf('Task outcome and recorded journey') < html.indexOf('Verified observations'));
-assert.ok(html.indexOf('Verified observations') < html.indexOf('Potential UX issues'));
+assert.ok(!html.includes('Verified observations'));
+assert.ok(!html.includes('step-1-text-0'));
+assert.ok(!html.includes('Recorded page text:'));
+assert.ok(html.indexOf('Task outcome and recorded journey') < html.indexOf('Potential UX issues'));
 assert.ok(html.includes('UX hypothesis · Developer review required'));
 assert.ok(html.includes('Reproduction steps from the recorded run'));
 assert.ok(html.includes('Before/after evidence'));
@@ -132,7 +134,7 @@ state.report.interaction_budget = {initial_budget:3, extension_count:1, absolute
   outcome:"Stopped — Resource Limit Reached", execution_status:"partial",
   extensions:[{step:3, reason:"Observed new results"}]};
 html = report();
-for (const text of ["COMPLETION UNVERIFIED","Initial estimate 3","Recorded interactions 5",
+for (const text of ["COMPLETION UNVERIFIED","Initial estimate 3","Journal entries 5",
                     "Browser actions executed 4","Step 3 · Observed new results"])
   assert.ok(html.includes(text));
 console.log("Adaptive interaction budget rendering passed.");

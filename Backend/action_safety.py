@@ -214,7 +214,8 @@ def execute_validated(page, decision, observation, handles, home, on_dispatch=la
     # ElementHandle actions do not retarget replacements. A timeout after dispatch
     # is uncertain, even when Playwright's error text suggests a navigation error.
     if action == 'click':
-        element.click(timeout=1500)
+        # Playwright's click deadline also covers navigation started by a link.
+        element.click(timeout=8000 if expected.get('semantic', {}).get('href') else 1500)
     elif action == 'hover':
         element.hover(timeout=1500)
     elif action == 'fill':

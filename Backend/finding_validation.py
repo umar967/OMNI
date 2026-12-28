@@ -478,7 +478,11 @@ def report_claim_view(report, history, folder=None):
         if report.get('review_disposition') == 'all_rejected' and any(checked['persona_feedback'].values()):
             report.update(review_disposition='partially_accepted', review_status='partial')
             report.pop('review_error', None)
-        report['unsupported_claims'] = report.get('unsupported_claims', []) + checked['unsupported_claims']
+        rejected = list(report.get('unsupported_claims', []))
+        for item in checked['unsupported_claims']:
+            if item not in rejected:
+                rejected.append(item)
+        report['unsupported_claims'] = rejected
     else:
         report['findings'] = [{**f, 'classification':'unsupported_assertion', 'validation_status':'legacy_unverified',
             'limitations':['Historical model assertion; claim-level validation was not run.']} for f in report.get('findings', [])]

@@ -1,5 +1,7 @@
 """Conservative instruction decomposition and read-only interpretation of browser evidence."""
 import re
+from urllib.parse import urlsplit
+from Backend.action_safety import same_origin
 from Backend.objective_interpreter import interpret
 
 from Backend.cart_observations import cart_result, capture_final_cart
@@ -173,8 +175,15 @@ def objective_report(report, history, *, legacy=False):
         status, actual, certainty, refs = 'Unable to verify', 'No independent evidence establishes this objective.', 'Unknown', []
         if kind == 'open' and history:
             before = history[0].get('before') or {}
-            if before.get('url') and before['url'] == report.get('url') and (before.get('controls') or before.get('visible_text')):
-                status, actual, certainty = 'Completed', 'The starting URL and page content were observed.', 'Confirmed'
+            start, landed = report.get('url') or '', before.get('url') or ''
+            nav = report.get('initial_navigation') or {}
+            root_landing = (nav.get('status') == 'response' and 200 <= (nav.get('http_status') or 0) < 300
+                            and same_origin(landed,start) and urlsplit(start).path in ('','/')
+                            and not urlsplit(start).query and not urlsplit(start).fragment)
+            if landed and (landed == start or root_landing) and (before.get('controls') or before.get('visible_text')):
+                actual = ('The starting URL and page content were observed.' if landed == start else
+                          f"The starting website returned HTTP {nav['http_status']}. The first observation contained page content on the same origin at {urlsplit(landed).path}.")
+                status, certainty = 'Completed', 'Confirmed'
                 refs = [history[0].get('step')]
         matches = []
         for row in history:
@@ -245,6 +254,16 @@ def objective_report(report, history, *, legacy=False):
             elif navigation.get('http_status', 0) >= 400:
                 status, actual, certainty = 'Not completed', f"The starting document returned HTTP {navigation['http_status']}.", 'Confirmed'
         source = 'journal' if refs else 'insufficient evidence'
+        if kind == 'video' and status == 'Unable to verify' and matches and re.search(r'\bepisode\b', instruction, re.I):
+            actual += ' The evidence does not establish the requested episode identity and advancing playback together.'
+        if kind != 'open' and status == 'Unable to verify' and history and history[-1].get('action_status') == 'outcome_unknown':
+            last = history[-1]
+            failure = 'timed out' if str(last.get('automation_error')).startswith('TimeoutError:') else 'did not return successfully'
+            actual = (f"Step {last.get('step')} ({last.get('target_label') or 'browser action'}) {failure} after dispatch began. "
+                      "The action may have taken effect. No automatic retry was made.")
+            if not last.get('after'):
+                actual += ' No after-observation was available.'
+            refs, source = [last.get('step')], 'journal'
         if kind == 'cart' and binding and strategy == binding[0] and proofs and certainty == 'Confirmed':
             source = 'independent endpoint'
         if choice and kind == 'select' and transition and transition > 1:

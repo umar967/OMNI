@@ -158,7 +158,14 @@ class ActionJournal:
         try:
             if settle_ms:
                 page.wait_for_timeout(settle_ms)
-            after, handles = observe(page)
+            try:
+                after, handles = observe(page)
+            except Exception as exc:
+                # A navigation can replace the JS context mid-read. Never replay the action.
+                if 'Execution context was destroyed' not in str(exc) or page.is_closed():
+                    raise
+                page.wait_for_load_state('domcontentloaded', timeout=3000)
+                after, handles = observe(page)
             release(handles)
         except BaseException as exc:
             row['evidence_errors']['after_observation'] = type(exc).__name__

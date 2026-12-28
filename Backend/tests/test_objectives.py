@@ -5,6 +5,24 @@ from Backend.task_outcomes import TaskContract, attach_verification, evaluate_sa
 
 
 class ObjectiveTests(unittest.TestCase):
+    def test_root_landing_and_uncertain_click(self):
+        report = dict(url='https://fixture.test',task='Book two tickets',
+                      initial_navigation=dict(status='response',http_status=200))
+        row = dict(step=1,before=dict(url='https://fixture.test/browsing',visible_text='Movies'),
+                   target_label='Movies',action_status='outcome_unknown',automation_error='TimeoutError: click')
+        result = objective_report(report,[row])
+        self.assertEqual(result['objectives'][0]['status'],'Completed')
+        self.assertIn('Movies', result['explanation'])
+        self.assertIn('timed out',result['explanation'])
+        self.assertEqual(result['executive_status'],'COMPLETION UNVERIFIED')
+        for url in ('https://other.test','https://fixture.test/specific'):
+            self.assertNotEqual(objective_report(dict(report,url=url),[row])['objectives'][0]['status'],'Completed')
+
+    def test_play_is_not_episode_identity(self):
+        result = objective_report(dict(self.report,task='Play 1st episode of Garden tour'),[self.row])
+        self.assertIn('episode identity',result['explanation'])
+        self.assertEqual(result['executive_status'],'COMPLETION UNVERIFIED')
+
     def setUp(self):
         self.report = dict(task='Play Garden tour', url='https://fixture.test/')
         self.row = dict(step=1, journal_version=1, before=dict(url=self.report['url'], visible_text='Videos'),

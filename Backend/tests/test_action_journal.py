@@ -143,6 +143,18 @@ class TargetRevalidationTests(unittest.TestCase):
         state, handles = self.target('<form action="/search"><input aria-label="Search" type="search"><button formaction="/payment">Continue</button></form>')
         self.assertTrue(self.act(state, handles, action='press', value='Enter').startswith('blocked:'))
 
+    def test_navigation_retries_only_observation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            journal = ActionJournal(Path(folder)/'history.json', [])
+            row = journal.begin(1,{},dict(action='click',target=0),0)
+            page = Mock()
+            page.is_closed.return_value = False
+            read = Mock(side_effect=[RuntimeError('Execution context was destroyed'),({'url':'https://shop.test/'},[])])
+            journal.observe_after(row,page,read,Mock())
+            self.assertEqual(read.call_count,2)
+            self.assertTrue(row['after'])
+            page.click.assert_not_called()
+
     def test_closed_browser_after_click_preserves_acknowledged_action(self):
         state, handles = self.target()
         with tempfile.TemporaryDirectory() as folder:
