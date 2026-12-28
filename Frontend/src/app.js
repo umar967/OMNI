@@ -338,6 +338,7 @@ document.addEventListener("click", (event) => {
       captureDraft();
       state.draft.instructions = state.draft.library_selection.objective;
       delete state.draft.library_selection;
+      delete state.draft.endpoint;
       draw();
       break;
     case "logout":
@@ -663,11 +664,12 @@ document.addEventListener("change", (event) => {
 document.addEventListener("input", (event) => {
   if (event.target.id === "target" && $("#inspect-authorized")) $("#inspect-authorized").checked = false;
   if (["instructions", "endpoint", "target"].includes(event.target.id)) {
-    delete state.draft.library_selection;
+    // Adding an independent endpoint keeps the chosen library task and its prerequisites.
+    if (event.target.id !== "endpoint") delete state.draft.library_selection;
     delete state.draft._suggestions;
     $("#task-suggestions")?.replaceChildren();
-    if ($("#restore-task-brief")) $("#restore-task-brief").hidden = true;
-    if ($("#task-generator")) $("#task-generator").hidden = false;
+    if ($("#restore-task-brief")) $("#restore-task-brief").hidden = !state.draft.library_selection;
+    if ($("#task-generator")) $("#task-generator").hidden = !!state.draft.library_selection;
   }
   if (["instructions", "endpoint"].includes(event.target.id) && $("#task-preset")) {
     $("#task-preset").value = "";
