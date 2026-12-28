@@ -1,0 +1,315 @@
+[
+  {
+    "case": "inline",
+    "persona": "power_user",
+    "signals": {},
+    "task": "Add Summit Pack to the cart",
+    "selected": null,
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-fd8600aa686b65b2",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Cart updated",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Add to cart"
+    ]
+  },
+  {
+    "case": "visitor",
+    "persona": "first_time_user",
+    "signals": {
+      "products": 2,
+      "priced_products": 2,
+      "same_currency_options": 2,
+      "price_filter": 1,
+      "details_link": 2
+    },
+    "task": "Find one of the backpacks and check how much it costs.",
+    "selected": "shopping.discover",
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-0e9408353c729c32",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Add to cart",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "View details"
+    ]
+  },
+  {
+    "case": "advanced",
+    "persona": "power_user",
+    "signals": {
+      "flight_options": 2,
+      "priced_flights": 2,
+      "same_currency_fares": 2
+    },
+    "task": "Compare two options for flights to Oslo and find the cheaper one.",
+    "selected": "travel.compare",
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-fd42c128522f032c",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Economy \u00b7 USD 92 including taxes. Carry-on included.",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "View economy fare"
+    ]
+  },
+  {
+    "case": "labels",
+    "persona": "low_tech_user",
+    "signals": {
+      "products": 2,
+      "priced_products": 2,
+      "same_currency_options": 2,
+      "price_filter": 1,
+      "details_link": 2
+    },
+    "task": "Find one of the backpacks and check what is included in the price.",
+    "selected": "shopping.details",
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-0e9408353c729c32",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Add to cart",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "View details"
+    ]
+  },
+  {
+    "case": "range",
+    "persona": "filter_user",
+    "signals": {
+      "products": 2,
+      "priced_products": 2,
+      "same_currency_options": 2,
+      "price_filter": 1,
+      "details_link": 2
+    },
+    "task": "Browse backpacks and narrow down the choices to one price range.",
+    "selected": "shopping.filter",
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-d1bf045bb524dae5",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "View details",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Price range under $50"
+    ]
+  },
+  {
+    "case": "support",
+    "persona": "browser",
+    "signals": {
+      "returns_link": 1,
+      "navigation": 1
+    },
+    "task": "Browse the help topics and find guidance about refunds.",
+    "selected": "general.browse",
+    "calls": 3,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 2,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-2-after-page-text-7a9e13344b3d1017",
+    "rendered": true,
+    "screenshots": 4,
+    "quote": "Allow five business days after inspection.",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Returns and refunds",
+      "Refund timing"
+    ]
+  },
+  {
+    "case": "chosen",
+    "persona": "searcher",
+    "signals": {
+      "products": 2,
+      "priced_products": 2,
+      "same_currency_options": 2,
+      "price_filter": 1,
+      "details_link": 2
+    },
+    "task": "Choose one of the backpacks and add it to the cart.",
+    "selected": "shopping.cart",
+    "calls": 4,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "COMPLETION UNVERIFIED",
+    "clicks": 2,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-2-after-page-text-fd8600aa686b65b2",
+    "rendered": true,
+    "screenshots": 4,
+    "quote": "Cart updated",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "View details",
+      "Add to cart"
+    ]
+  },
+  {
+    "case": "correct",
+    "persona": "first_time_user",
+    "signals": {},
+    "task": "Add Summit Pack to the cart",
+    "selected": null,
+    "calls": 3,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "COMPLETION UNVERIFIED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-fd8600aa686b65b2",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Cart updated",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Add to cart"
+    ]
+  },
+  {
+    "case": "wrong",
+    "persona": "searcher",
+    "signals": {},
+    "task": "Add Summit Pack to the cart",
+    "selected": null,
+    "calls": 3,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_incomplete",
+    "verdict": "TASK NOT COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-fd8600aa686b65b2",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Cart updated",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Add to cart"
+    ]
+  },
+  {
+    "case": "linen",
+    "persona": "first_time_user",
+    "signals": {},
+    "task": "Check the price of Linen tote",
+    "selected": null,
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-cacb3ebb9daea349",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "$26",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Open Linen tote"
+    ]
+  },
+  {
+    "case": "canvas",
+    "persona": "browser",
+    "signals": {},
+    "task": "Check the price of Canvas satchel",
+    "selected": null,
+    "calls": 2,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "verified_complete",
+    "verdict": "TASK COMPLETED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-b4bdf0abb7b0de2a",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "$51",
+    "reached": true,
+    "errors": [],
+    "choices": [
+      "Open Canvas satchel"
+    ]
+  },
+  {
+    "case": "reversed",
+    "persona": "power_user",
+    "signals": {
+      "flight_options": 2,
+      "priced_flights": 2,
+      "same_currency_fares": 2
+    },
+    "task": "Compare two options for flights to Oslo and find the cheaper one.",
+    "selected": "travel.compare",
+    "calls": 3,
+    "execution": "finished",
+    "review": "completed",
+    "endpoint": "unknown",
+    "verdict": "COMPLETION UNVERIFIED",
+    "clicks": 1,
+    "feedback": "I would prefer a short summary of what changed after my last click.",
+    "evidence": "step-1-after-page-text-9ba2306e9619f440",
+    "rendered": true,
+    "screenshots": 2,
+    "quote": "Economy \u00b7 USD 178 including taxes.",
+    "reached": false,
+    "errors": [],
+    "choices": [
+      "View economy fare"
+    ]
+  }
+]

@@ -67,6 +67,9 @@ class Script:
                        'review_criteria','required_objectives', 'm9-dummy-key'):
             if marker in prompt:
                 self.errors.append('internal context leaked: '+marker)
+        return self.respond(prompt)
+
+    def respond(self, prompt):
         if 'CURRENT VIEWPORT: ' in prompt:
             controls = field(prompt,'CURRENT VIEWPORT: ')['controls']
             reply = dict(action='stop',target=-1,value='',reason='End of fixture visit',area='Visit')
@@ -129,10 +132,10 @@ def setup(stack, workspace):
     return page,base,origin,client.return_value.__enter__.return_value.models.generate_content
 
 
-def visit(ctx, case, output):
+def visit(ctx, case, output, actor=None):
     page,base,origin,transport = ctx
     code,persona,path,brief,expected,labels,marker,comment = case
-    script = Script(labels,comment,marker)
+    script = actor if actor is not None else Script(labels,comment,marker)
     transport.side_effect = script
     page.goto(base+'#deck')
     page.locator('#target').fill(origin+path)
@@ -181,13 +184,15 @@ def visit(ctx, case, output):
     shots = [folder/'evidence'/r['screenshots'][phase] for r in actions for phase in ('before','after')]
     if not all(f.read_bytes().startswith(b'\x89PNG\r\n\x1a\n') for f in shots):
         script.errors.append('missing screenshot data')
-    if [r['target_label'] for r in actions] != labels or script.labels:
+    if actor is None and ([r['target_label'] for r in actions] != labels or script.labels):
         script.errors.append('action trace mismatch')
-    if report['interaction_budget']['dispatched_interactions'] != len(labels):
+    if report['interaction_budget']['dispatched_interactions'] != len(labels if actor is None else actions):
         script.errors.append('dispatch count mismatch')
     if report['persona_id'] != persona or report.get('library_source',{}).get('id') != expected:
         script.errors.append('plan source mismatch')
-    if not item.get('evidence_id') or marker not in item.get('evidence','') or item.get('classification') != 'ux_hypothesis':
+    if actor is not None:
+        comment = actor.comment
+    if not item.get('evidence_id') or (actor is None and marker not in item.get('evidence','')) or item.get('classification') != 'ux_hypothesis':
         script.errors.append('feedback anchor or classification mismatch')
     if any('m9-dummy-key' in f.read_text(encoding='utf8') for f in folder.glob('*.json')):
         raise AssertionError('key in report')
