@@ -11,7 +11,7 @@ export function adminPanel(data) {
     <div class="grid cols4">${metrics.map(([title,value]) => `<section class="panel stat"><small>${title}</small><strong>${value}</strong></section>`).join("")}</div>
     <section class="panel spacer"><h2>Engineer accounts</h2>
     <p class="muted spacer">Suspension signs the engineer out and prevents new sessions. Running evaluations can finish.</p>
-    ${engineers.map(user => `<div class="listrow"><strong>${esc(user.display_name)}</strong>
+    ${engineers.map(user => `<div class="listrow"><strong>${esc(user.username || user.display_name)}</strong>
     <div class="row"><span class="badge">${user.active ? "Active" : "Suspended"}</span>
-    ${btn(user.active ? "Suspend" : "Reactivate",user.active ? "suspend" : "reactivate","ghost",user.display_name)}</div></div>`).join("")}</section></main>`;
+    ${btn(user.active ? "Suspend" : "Reactivate",user.active ? "suspend" : "reactivate","ghost",user.username || user.display_name)}</div></div>`).join("")}</section></main>`;
 }

@@ -19,11 +19,12 @@ export function login(page="login") {
   const signup = page !== "login";
   const title = signup ? "Sign up" : "Sign in";
   const password = (id, label) => `<label for="${id}">${label}</label>
-    <div class="secret-field"><input id="${id}" required type="password" minlength="12" maxlength="256" autocomplete="${signup?"new":"current"}-password">
+    <div class="secret-field"><input id="${id}" required type="password" ${signup ? 'minlength="12"' : ''} maxlength="256" autocomplete="${signup?"new":"current"}-password">
     ${visibility(id, label.toLowerCase())}</div>`;
   return `<main class="auth"><section class="authArt">${landscape}<div class="logo">◒ OMNI</div><h1>Explore a different perspective.</h1></section>
     <section class="authform" style="overflow:auto"><div class="authinner"><h1>${title}</h1>
     <form data-form="account">
+    ${signup ? '<label for="account-name">Username</label><input id="account-name" required maxlength="80" autocomplete="nickname" placeholder="How you want to appear on OMNI">' : ""}
     <label for="account-email">${signup ? "Email" : "Email or Admin"}</label>
     <input id="account-email" type="${signup ? "email" : "text"}" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false">
     ${password("account-password","Password")}

@@ -42,7 +42,7 @@ def identify(request):
 
 
 def public(user):
-    return {"username": user["display_name"], "role": user["role"]}
+    return {"username": user["username"], "display_name": user["display_name"], "role": user["role"]}
 
 
 @router.get("/api/auth/session")
@@ -53,7 +53,7 @@ def session(request: Request):
     return {"role": None}
 
 
-def create(connection, name, password, role, workspace):
+def create(connection, name, password, role, workspace, display_name=None):
     if role == "engineer" and (not isinstance(name, str) or len(name) > 254 or
             not re.fullmatch(r"[A-Za-z0-9_.+%-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", name)):
         raise HTTPException(400, "Enter a valid email address.")
@@ -63,7 +63,7 @@ def create(connection, name, password, role, workspace):
         connection.execute(text("INSERT INTO workspaces(id) VALUES (:key) ON CONFLICT DO NOTHING"), {"key": workspace})
     connection.execute(text("""INSERT INTO accounts(username,display_name,password_hash,role,workspace,active)
         VALUES (:name,:display,:hash,:role,:workspace,true)"""),
-        dict(name=name.lower(), display=name, hash=password_hash(password), role=role, workspace=workspace))
+        dict(name=name.lower(), display=display_name or name, hash=password_hash(password), role=role, workspace=workspace))
 
 
 @router.post("/api/auth/login")
@@ -81,8 +81,12 @@ def authenticate(body: dict, request: Request, response: Response):
         try:
             with engine().begin() as connection:
                 if mode == "signup":
+                    display = body.get("display_name", name.split("@")[0])
+                    if (not isinstance(display, str) or not 1 <= len(display.strip()) <= 80
+                            or not display.isprintable() or "@" in display or display.strip().casefold() == "admin"):
+                        raise HTTPException(400, "Enter a username of 1–80 characters. Email addresses and Admin are reserved.")
                     workspace = secrets.token_hex(16)
-                    create(connection, name, password, "engineer", workspace)
+                    create(connection, name, password, "engineer", workspace, display.strip())
                     storage.seed_workspace(workspace)
                 user = account(connection, name.lower())
                 stored = user["password_hash"] if user else ""
@@ -90,7 +94,7 @@ def authenticate(body: dict, request: Request, response: Response):
                 if not user or not user["active"] or not secrets.compare_digest(stored, candidate):
                     raise HTTPException(401, "Invalid sign-in details or suspended account.")
         except IntegrityError:
-            raise HTTPException(409, "That username is already taken.") from None
+            raise HTTPException(409, "That email is already registered.") from None
         failures.pop()
         sessions.pop(request.cookies.get(COOKIE), None)
         token = secrets.token_urlsafe(32)
@@ -111,7 +115,7 @@ def logout(request: Request, response: Response):
 @router.get("/api/admin/overview")
 def overview():
     with engine().connect() as connection:
-        users = connection.execute(text("SELECT display_name,role,active FROM accounts ORDER BY username")).mappings().all()
+        users = connection.execute(text("SELECT username,display_name,role,active FROM accounts ORDER BY username")).mappings().all()
     return {"users":[dict(u) for u in users], "database":"Online", **storage.statistics()}
 
 

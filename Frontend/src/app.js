@@ -492,7 +492,8 @@ document.addEventListener("submit", (event) => {
       case "account":
         try {
           await api("/auth/" + page, {method:"POST",body:{
-            username:$("#account-email").value.trim(), password:$("#account-password").value
+            username:$("#account-email").value.trim(), password:$("#account-password").value,
+            ...(page === "signup" ? {display_name:$("#account-name").value.trim()} : {})
           }});
           localStorage.setItem("omni:session-change", crypto.randomUUID());
           location.reload();
@@ -700,7 +701,9 @@ window.addEventListener("pageshow", event => {
 api("/auth/session").then(user => {
   identity = user;
   if (user.username) {
-    state.preferences.name = localStorage.getItem("omni:name:" + user.username) || user.username;
+    const saved = localStorage.getItem("omni:name:" + user.username);
+    state.preferences.name = [saved, user.display_name, user.username.split("@")[0]]
+      .find(name => name && !name.includes("@"));
     window.setInterval(async () => {
       try {
         const current = await api("/auth/session");

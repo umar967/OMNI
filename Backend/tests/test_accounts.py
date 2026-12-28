@@ -60,6 +60,15 @@ class AccountTests(unittest.TestCase):
         self.owner.post("/api/auth/logout")
         self.assertEqual(self.owner.get("/api/projects").status_code,401)
 
+    def test_signup_display_name_survives_login(self):
+        credentials = dict(username='river@example.invalid', password='synthetic-password')
+        for name in ('  ', 'Admin', 'user@example.invalid', 'x'*81):
+            self.assertEqual(self.user.post('/api/auth/signup',json=dict(credentials,display_name=name)).status_code,400)
+        self.assertEqual(self.user.post('/api/auth/signup',json=dict(credentials,display_name=' River ')).json()['display_name'],'River')
+        self.user.post('/api/auth/logout')
+        self.assertEqual(self.user.post('/api/auth/login',json=credentials).json()['display_name'],'River')
+        self.assertEqual(self.user.get('/api/auth/session').json()['username'],credentials['username'])
+
     def test_signup_cannot_create_admin(self):
         for username in ("Admin", "admin", "plain-name"):
             response = self.user.post("/api/auth/signup",json=dict(username=username,password="synthetic-password",role="admin"))
