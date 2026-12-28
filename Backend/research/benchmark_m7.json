@@ -1,0 +1,321 @@
+{
+  "archive": "8f5fbe72afab942fe97cdf7fb397e179885d89b5c16862288e9a14bc6d41ca89",
+  "controlled": {
+    "cases": {
+      "Catalog behind menu": {
+        "browser": "browse",
+        "filter_user": "filter",
+        "first_time_user": "discover",
+        "library": "discover",
+        "low_tech_user": "discover",
+        "power_user": "compare",
+        "searcher": "discover",
+        "signals": "discover"
+      },
+      "Comparison table": {
+        "browser": "compare",
+        "filter_user": "compare",
+        "first_time_user": "compare",
+        "library": "discover",
+        "low_tech_user": "compare",
+        "power_user": "compare",
+        "searcher": "compare",
+        "signals": "compare"
+      },
+      "Dated itineraries": {
+        "browser": "browse",
+        "filter_user": "browse",
+        "first_time_user": "browse",
+        "library": "discover",
+        "low_tech_user": "browse",
+        "power_user": "browse",
+        "searcher": "browse",
+        "signals": "browse"
+      },
+      "Fare table": {
+        "browser": "compare",
+        "filter_user": "compare",
+        "first_time_user": "compare",
+        "library": "discover",
+        "low_tech_user": "compare",
+        "power_user": "compare",
+        "searcher": "compare",
+        "signals": "compare"
+      },
+      "Fares behind form": {
+        "browser": "browse",
+        "filter_user": "discover",
+        "first_time_user": "discover",
+        "library": "discover",
+        "low_tech_user": "discover",
+        "power_user": "compare",
+        "searcher": "discover",
+        "signals": "discover"
+      },
+      "Filterable collection": {
+        "browser": "browse",
+        "filter_user": "filter",
+        "first_time_user": "browse",
+        "library": "discover",
+        "low_tech_user": "browse",
+        "power_user": "filter",
+        "searcher": "browse",
+        "signals": "browse"
+      },
+      "Playable clip": {
+        "browser": "play",
+        "filter_user": "play",
+        "first_time_user": "play",
+        "library": "discover",
+        "low_tech_user": "play",
+        "power_user": "play",
+        "searcher": "play",
+        "signals": "play"
+      },
+      "Returns page": {
+        "browser": "returns",
+        "filter_user": "returns",
+        "first_time_user": "returns",
+        "library": "discover",
+        "low_tech_user": "returns",
+        "power_user": "returns",
+        "searcher": "returns",
+        "signals": "returns"
+      },
+      "Searchable player": {
+        "browser": "play",
+        "filter_user": "play",
+        "first_time_user": "play",
+        "library": "discover",
+        "low_tech_user": "play",
+        "power_user": "find-play",
+        "searcher": "find-play",
+        "signals": "play"
+      },
+      "Single priced item": {
+        "browser": "discover",
+        "filter_user": "discover",
+        "first_time_user": "discover",
+        "library": "discover",
+        "low_tech_user": "discover",
+        "power_user": "discover",
+        "searcher": "discover",
+        "signals": "discover"
+      },
+      "Terms page": {
+        "browser": "terms",
+        "filter_user": "terms",
+        "first_time_user": "terms",
+        "library": "discover",
+        "low_tech_user": "terms",
+        "power_user": "terms",
+        "searcher": "terms",
+        "signals": "terms"
+      },
+      "Titles behind menu": {
+        "browser": "browse",
+        "filter_user": "discover",
+        "first_time_user": "discover",
+        "library": "discover",
+        "low_tech_user": "discover",
+        "power_user": "find-play",
+        "searcher": "discover",
+        "signals": "discover"
+      }
+    },
+    "totals": {
+      "changed": 11,
+      "library": 18,
+      "personalized": 65,
+      "repeatable": 72,
+      "signals": 66,
+      "top_three": 72
+    },
+    "trials": 72
+  },
+  "excluded": [
+    0,
+    0
+  ],
+  "policy": "persona-selection-1",
+  "profiles": [
+    "first_time_user",
+    "power_user",
+    "low_tech_user",
+    "browser",
+    "filter_user",
+    "searcher"
+  ],
+  "test_website": {
+    "counts": {
+      "clarify": 21,
+      "fully_typed": 153,
+      "needs_review": 45,
+      "preserved": 1062,
+      "repeatable": 1062,
+      "specific": 156,
+      "tasks": 177
+    },
+    "domains": {
+      "Entertainment": {
+        "clarify": 5,
+        "fully_typed": 48,
+        "needs_review": 11,
+        "specific": 49,
+        "tasks": 54
+      },
+      "Shopping": {
+        "clarify": 12,
+        "fully_typed": 50,
+        "needs_review": 19,
+        "specific": 51,
+        "tasks": 63
+      },
+      "Travel": {
+        "clarify": 4,
+        "fully_typed": 55,
+        "needs_review": 15,
+        "specific": 56,
+        "tasks": 60
+      }
+    },
+    "labels": {},
+    "sites": 10
+  },
+  "train": "3e8a77b835517a3b88d59d0afb3412448b3bbf7f6791db796459268f73106bdf",
+  "validation": {
+    "counts": {
+      "clarify": 4,
+      "fully_typed": 12,
+      "needs_review": 6,
+      "preserved": 96,
+      "repeatable": 96,
+      "specific": 12,
+      "tasks": 16
+    },
+    "domains": {
+      "Entertainment": {
+        "clarify": 1,
+        "fully_typed": 7,
+        "needs_review": 2,
+        "specific": 7,
+        "tasks": 8
+      },
+      "Shopping": {
+        "clarify": 1,
+        "fully_typed": 3,
+        "needs_review": 1,
+        "specific": 3,
+        "tasks": 4
+      },
+      "Travel": {
+        "clarify": 2,
+        "fully_typed": 2,
+        "needs_review": 3,
+        "specific": 2,
+        "tasks": 4
+      }
+    },
+    "labels": {
+      "112459f9": {
+        "hit": false,
+        "intents": [
+          "browse"
+        ]
+      },
+      "2cdee3d3": {
+        "hit": true,
+        "intents": [
+          "search"
+        ]
+      },
+      "330d5618": {
+        "hit": true,
+        "intents": [
+          "browse"
+        ]
+      },
+      "36ab5d78": {
+        "hit": false,
+        "intents": [
+          "browse"
+        ]
+      },
+      "401c4e6f": {
+        "hit": false,
+        "intents": [
+          "other"
+        ]
+      },
+      "642ac4f9": {
+        "hit": true,
+        "intents": [
+          "search"
+        ]
+      },
+      "66d12284": {
+        "hit": true,
+        "intents": [
+          "purchase"
+        ]
+      },
+      "6b831239": {
+        "hit": true,
+        "intents": [
+          "lookup"
+        ]
+      },
+      "779cec8e": {
+        "hit": true,
+        "intents": [
+          "search"
+        ]
+      },
+      "b28e6a37": {
+        "hit": true,
+        "intents": [
+          "browse",
+          "booking",
+          "booking"
+        ]
+      },
+      "b7cee0c0": {
+        "hit": false,
+        "intents": [
+          "other"
+        ]
+      },
+      "c44cfc8c": {
+        "hit": true,
+        "intents": [
+          "calculate"
+        ]
+      },
+      "cc643c1f": {
+        "hit": true,
+        "intents": [
+          "lookup"
+        ]
+      },
+      "ccf98191": {
+        "hit": false,
+        "intents": [
+          "other"
+        ]
+      },
+      "ee22220c": {
+        "hit": false,
+        "intents": [
+          "other"
+        ]
+      },
+      "fb7741f6": {
+        "hit": true,
+        "intents": [
+          "search"
+        ]
+      }
+    },
+    "sites": 7
+  }
+}
