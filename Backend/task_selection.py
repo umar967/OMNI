@@ -2,10 +2,14 @@
 from Backend.persona_engine.resolver import resolve_persona
 
 
-VERSION = 'persona-selection-1'
+V1 = 'persona-selection-1'
+VERSION = 'persona-selection-2'
 
 # Scenario affordances, not actions the persona must follow.
 FAMILIES = {
+    'general.discover': {'discovery', 'search'},
+    'general.browse': {'discovery', 'browse'},
+    'general.details': {'information'},
     'shopping.discover': {'discovery', 'search'},
     'shopping.browse': {'browse', 'discovery'},
     'shopping.details': {'information', 'search'},
@@ -27,7 +31,7 @@ FAMILIES = {
 }
 
 
-def preferences(profile, domain, tags):
+def preferences(profile, domain, tags, *, legacy=False):
     """Ordered rules. An explicit avoidance overrides positive preference matches."""
     nav = profile.navigation
     context = profile.task_context
@@ -38,6 +42,10 @@ def preferences(profile, domain, tags):
         (nav.filtering == 'prefer' and 'filter' in tags, 'Matches the preference for filtering.'),
         (nav.strategy == 'search_first' and 'search' in tags, 'Suits a search-first approach.'),
         (nav.strategy == 'browse_first' and 'browse' in tags, 'Suits a browse-first approach.'),
+        (not legacy and profile.perception.label_preference == 'explicit' and 'information' in tags and 'terms' not in tags,
+         'Gives this visitor a concrete detail to look for.'),
+        (not legacy and 'select' in nav.preferred_actions and 'filter' in tags,
+         'Offers a choice of ranges for a visitor who prefers selection controls.'),
         (profile.recovery.approach == 'cautious' and 'terms' in tags,
          'Lets a cautious visitor check terms before committing.'),
         (familiar and context.domain_familiarity == 'novice' and 'discovery' in tags,
@@ -56,20 +64,35 @@ def preferences(profile, domain, tags):
     return (False, *(not match for match, _ in rules)), [why for match, why in rules if match]
 
 
-def rank_for_persona(library, person):
+def rank_v1(library, person):
+    return rank_for_persona(library, person, legacy=True)
+
+
+def rank_for_persona(library, person, *, legacy=False):
     if person is None or not library['suggestions']:
         return library
     runtime = resolve_persona(person)
-    policy = dict(version=VERSION, status='provisional', name=runtime.persona.profile.name)
+    policy = dict(version=V1 if legacy else VERSION, status='provisional', name=runtime.persona.profile.name)
     if runtime.unsupported_capabilities:
         return dict(library, selection=dict(policy, supported=False),
                     message='This persona requires unsupported browser capabilities. Choose a compatible persona to run these tasks.')
     ranked = []
+    uncertain = not legacy and all(s.get('evidence', {}).get('status') == 'unknown'
+                                   for s in library['suggestions'])
+    if uncertain:
+        policy['unconfirmed'] = True
+        library = dict(library, message='No relevant controls confirmed on the starting page. '
+                       'Check the prerequisites before choosing a task. Controls may appear later.')
     for candidate in library['suggestions']:
         tags = FAMILIES[candidate['id']]
-        priority, reasons = preferences(runtime.persona.profile, library['domain'], tags)
+        priority, reasons = preferences(runtime.persona.profile, library['domain'], tags, legacy=legacy)
         group = candidate.get('evidence', {}).get('status', 'unknown')
-        rank = (('observed', 'partial', 'unknown').index(group), priority)
+        # With no evidence for any alternative prefer exploration over tasks
+        # requiring specific controls. Never widen a narrow developer brief.
+        exploratory = 'discovery' in tags
+        if uncertain and exploratory:
+            reasons.insert(0, 'Exploratory option while capabilities are unknown.')
+        rank = (('observed', 'partial', 'unknown').index(group), uncertain and not exploratory, priority)
         ranked.append((rank, dict(candidate, persona_reasons=reasons)))
     # Stable tie breaking retains the original Mind2Web ordering.
     ranked.sort(key=lambda row: row[0])

@@ -1,7 +1,7 @@
 """Local-only API and frontend host. Start from the repository root with start.ps1."""
 import base64
 from Backend.task_engine import PRESETS, UniversalTask, normalize_task, resolve_task
-from Backend.task_library import generate
+from Backend.task_library import generate, generate_v1, V1 as LIBRARY_V1
 from Backend.task_selection import rank_for_persona
 from .schemas import LibraryBrief, InspectionBrief
 from Backend.planning import build_cases, update_cases, case_results
@@ -293,7 +293,8 @@ def resolve_plan(plan):
     try:
         selection = plan.get('library_selection')
         if selection:
-            library = generate(selection['objective'], plan['method'])
+            generator = generate_v1 if (plan.get('library_source') or {}).get('version') == LIBRARY_V1 else generate
+            library = generator(selection['objective'], plan['method'])
             chosen = next((s for s in library['suggestions'] if s['id'] == selection['id']), None)
             if (not chosen or plan.get('preset_id') or chosen['instructions'] != plan['instructions']
                     or plan.get('preconditions') not in ([], chosen['preconditions'])):

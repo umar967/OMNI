@@ -22,6 +22,9 @@ SIGNALS = (
 
 # Structural hints only. None of these checks prove actionability or an outcome.
 REQUIREMENTS = {
+    'general.discover': ('search',),
+    'general.browse': ('navigation',),
+    'general.details': ('details_link',),
     'shopping.discover': ('priced_products',),
     'shopping.compare': ('same_currency_options',),
     'shopping.browse': ('products',),

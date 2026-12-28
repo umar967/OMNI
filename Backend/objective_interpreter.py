@@ -2,7 +2,8 @@
 from dataclasses import asdict, dataclass
 import re
 
-VERSION = 'rules-en-1'
+V1 = 'rules-en-1'
+VERSION = 'rules-en-2'
 
 # The first matching phrase wins. Avoid treating every imperative as a known goal.
 RULES = {
@@ -74,12 +75,12 @@ class Goal:
     review: str = ''
 
 
-def clauses(text):
+def clauses(text, separator=SEPARATOR):
     # Hide punctuation and verbs in titles without changing source offsets.
     masked = QUOTED.sub(lambda m: '_' * len(m[0]), text)
     masked = re.sub(r'(?i)\b(?:rs|dr|mr|ms|st|vs)\.', lambda m: m[0][:-1] + '_', masked)
     start = 0
-    for match in SEPARATOR.finditer(masked):
+    for match in separator.finditer(masked):
         if part := text[start:match.start()].strip(' ,.;'):
             yield part
         start = match.end()
@@ -157,13 +158,83 @@ def classify(clause, index):
     return Goal(kind, clause, subject, slots, depends, reason)
 
 
-def interpret(instruction):
+def _interpret(instruction, version, classifier, separator):
     if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 10000:
         raise ValueError('Enter a task of 1 to 10000 characters.')
     text = ' '.join(instruction.split())
-    goals = [classify(part, i) for i, part in enumerate(clauses(text), 1)]
+    goals = [classifier(part, i) for i, part in enumerate(clauses(text, separator), 1)]
     if not goals:
-        goals = [classify(text, 1)]
+        goals = [classifier(text, 1)]
     domains = [name for name, pattern in DOMAINS.items() if re.search(rf'\b(?:{pattern})\b', text, re.I)]
-    return dict(version=VERSION, original=instruction, domains=domains, goals=[asdict(g) for g in goals],
+    return dict(version=version, original=instruction, domains=domains, goals=[asdict(g) for g in goals],
                 needs_review=any(g.review for g in goals))
+
+
+def interpret_v1(instruction):
+    return _interpret(instruction, V1, classify, SEPARATOR)
+
+
+# Keep the original grammar runnable for paired historical studies.
+EXTRA_VERBS = r'rent|hire|retrieve|manage|access|get|request|arrange|check[ -]in|look up|inspect|show me|look at'
+EXTENDED_SEPARATOR = re.compile(SEPARATOR.pattern.replace(VERBS, VERBS + '|' + EXTRA_VERBS), re.I)
+MONTH = r'(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+DAY = r'(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?'
+CALENDAR = rf'\b(?:{MONTH} {DAY}|{DAY} {MONTH})(?:,? \d{{4}})?\b|\b(?:this|next) weekend\b'
+INVERTED_CART = re.compile(r'(?:add|put|place) (?:to|in|into) (?:(?:my|the|a) )?(?:shopping )?(?:bag|basket|cart):? (.+)', re.I)
+RESERVATION = r'(?:reservations?|bookings?|itinerar(?:y|ies)|trips?|flight details)'
+RECOGNIZERS = [
+    ('account', r'(?:browse |start |complete |online )?check[ -]in(?: online)?(?: |$)'),
+    ('lookup', rf'(?:retrieve|manage|access|view|show|look up|find|check|get) (?:me )?(?:(?:my|the|an?|existing|flight|hotel) )*{RESERVATION}\b'),
+    ('booking', r'(?:(?:rent|hire) (?:an? |the )?(?:rental )?(?:cars?|vehicles?|vans?|rooms?)|(?:arrange|request|make) (?:an? |the )?(?:new )?(?:appointments?|reservations?|rentals?))\b'),
+    ('booking', r'(?:get|obtain|request|secure) (?:me )?(?:(?:[\w-]+) ){0,6}(?:tickets?|passes|seats?|flights?|appointments?)\b'),
+    ('search', r'(?:show(?: me)?|list|display|view) .*\b(?:near(?:by)?|closest|nearest|within|playing|showtimes?)\b'),
+    ('lookup', r'(?:tell me|give me information about|look into|inspect|how (?:do|can|much|many)|where (?:can|do)|when (?:does|are)) '),
+    ('search', r'(?:seek|run a search for|do a search for|search up|bring up|look for|i am looking for|i want to find) '),
+    ('browse', r'(?:look at|take a look at|go through|browse through) '),
+]
+LOCATION = r'\b(?:near|in|at|to) ([A-Za-z][\w.-]*(?: [A-Z][\w.-]*){0,3}|\d{5})(?= (?:on|from|for|during|next|this|today|tomorrow|within|in|at|under|between|and)\b|[,.;?!]|$)'
+
+
+def extended_goal(text, index):
+    body = PREFIX.sub('', text).strip()
+    masked = QUOTED.sub(lambda m: '_' * len(m[0]), body)
+    cart = INVERTED_CART.fullmatch(masked)
+    if cart:
+        # Reuse all existing item, quantity, exclusion and review checks.
+        goal = classify('Add ' + body[cart.start(1):] + ' to the cart', index)
+    else:
+        goal = classify(text, index)
+    kind, subject, reason = goal.intent, goal.subject, goal.review
+    slots = goal.constraints
+    if kind not in ('boundary','brief','add_to_cart','save_list'):
+        for intent, pattern in RECOGNIZERS:
+            if re.match(pattern, masked, re.I):
+                kind, subject = intent, body
+                # Alternate phrasing is never sufficient for automatic verification.
+                reason = 'Review the target and permission boundary before proceeding.'
+                break
+    dates = [m[0] for m in re.finditer(CALENDAR, masked, re.I)]
+    if dates:
+        slots.setdefault('date', []).extend(dates)
+    # "from April 9 to April 15" is a date range, never a travel route.
+    if 'origin' in slots and any(re.fullmatch(rf'(?:{CALENDAR}|{CONSTRAINTS["date"]})', slots[k], re.I)
+                                 for k in ('origin', 'destination')):
+        del slots['origin'], slots['destination']
+    if kind in ('booking','search','lookup','browse','filter','add_to_cart'):
+        if match := re.search(r'\b(?:zip(?: code)?|postal code)[: ]+(\d{5}(?:-\d{4})?)\b', masked, re.I):
+            slots['postal_code'] = match[1]
+        if not slots.get('destination'):
+            places = [m[1] for m in re.finditer(LOCATION, masked)
+                      if (m[1][0].isupper() or m[1].isdigit()) and m[1] not in slots.get('date', [])]
+            if places:
+                slots['location'] = places
+        counts = re.findall(rf'\b{COUNT} (?:adults?|children|child|infants?|guests?|tickets?|seats?|rooms?|passengers?)\b', masked, re.I)
+        if counts:
+            slots['party'] = counts
+    if kind == 'add_to_cart' and not reason and (dates or 'location' in slots or 'postal_code' in slots):
+        reason = 'Verify the date or location separately from cart quantity.'
+    return Goal(kind, text, subject, slots, goal.depends_on, reason)
+
+
+def interpret(instruction):
+    return _interpret(instruction, VERSION, extended_goal, EXTENDED_SEPARATOR)

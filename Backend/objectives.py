@@ -51,10 +51,10 @@ def legacy_stages(instruction):
             yield 'other', clause or 'Original task unavailable', None
 
 
-def stages(instruction):
+def stages(instruction, *, parser=interpret):
     """Project intent into evidence stages. New families stay manual by default."""
     yield 'open', 'Open the starting website', None
-    for goal in interpret(instruction or 'Original task unavailable')['goals']:
+    for goal in parser(instruction or 'Original task unavailable')['goals']:
         kind, clause, subject = goal['intent'], goal['text'], goal['subject']
         if kind == 'start':
             continue

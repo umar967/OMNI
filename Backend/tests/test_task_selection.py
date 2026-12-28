@@ -44,7 +44,8 @@ class TaskSelectionTests(unittest.TestCase):
             ranked = rank_for_persona(prioritize(library, dict(signals=signals)), preset(name))
             return ranked['suggestions'][0]['id']
         self.assertEqual(first('first_time_user'), 'shopping.discover')
-        self.assertEqual(first('power_user'), 'shopping.compare')
+        self.assertEqual(first('power_user'), 'shopping.discover')
+        self.assertEqual(rank_for_persona(library, preset('power_user'))['suggestions'][0]['id'], 'shopping.compare')
         self.assertEqual(first('first_time_user', same_currency_options=1), 'shopping.compare')
         self.assertEqual(first('power_user', priced_products=1), 'shopping.discover')
 

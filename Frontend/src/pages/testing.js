@@ -33,7 +33,7 @@ export function taskSuggestions(library) {
     ${s.evidence ? `<small>Page signals: ${esc(s.evidence.status)} · ${esc([
       ...s.evidence.observed.map(k => k.replaceAll("_"," ") + " seen"),
       ...s.evidence.unknown.map(k => k.replaceAll("_"," ") + " unknown")].join(", "))}</small>` : ""}
-    <small>Related pattern in ${esc(s.support)} of ${esc(library.sample_size)} Mind2Web ${esc(library.domain)} tasks</small>
+    <small>Related pattern in ${esc(s.support)} of ${esc(library.sample_size)} Mind2Web ${esc(library.domain === "General" ? "cross-domain" : library.domain)} tasks</small>
     ${s.persona_reasons?.length ? `<small>${esc(s.persona_reasons.join(" "))}</small>` : ""}
     ${btn("Use task", "use-suggestion", "ghost", s.id, selection?.supported === false)}</div>`
   ).join("")}`;
@@ -41,7 +41,7 @@ export function taskSuggestions(library) {
 function taskLibrary(d) {
   return `<div id="restore-task-brief" class="hint" ${d.library_selection ? "" : "hidden"}>From ${esc(d.library_selection?.objective)}
     ${btn("Restore brief", "restore-brief", "ghost")}</div>
-    <div id="task-generator" ${d.library_selection ? "hidden" : ""}><small>For a broader goal, try “Test shopping for beard oils” or “Evaluate video discovery”.</small>
+    <div id="task-generator" ${d.library_selection ? "hidden" : ""}><small>For a broader goal, try “Test shopping for beard oils”, “Evaluate video discovery” or “Test help center for refunds”.</small>
     ${btn("Suggest tasks", "suggest-tasks", "ghost")}
     <label><input id="inspect-authorized" type="checkbox"> I control this staging site and it contains only synthetic data.</label>
     ${btn("Inspect website", "inspect-tasks", "ghost")}

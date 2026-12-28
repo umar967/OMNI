@@ -6,12 +6,12 @@ from pathlib import Path
 import sys
 
 from Backend.capabilities import prioritize
-from Backend.objective_interpreter import interpret
+from Backend.objective_interpreter import interpret_v1 as interpret
 from Backend.persona_engine.resolver import resolve_persona
 from Backend.research.grounding import TRAIN, TEST, digest, member_stream
 from Backend.research.mind2web_stream import events
-from Backend.task_library import generate, PATTERNS
-from Backend.task_selection import rank_for_persona, VERSION
+from Backend.task_library import generate_v1 as generate, PATTERNS
+from Backend.task_selection import rank_v1 as rank_for_persona, V1 as VERSION
 
 ROOT = Path(__file__).resolve().parent
 
@@ -76,7 +76,7 @@ def partitions(folder):
     return fit, validation, official
 
 
-def score(rows, people, labelled=False):
+def score(rows, people, labelled=False, *, interpret=interpret, generate=generate, rank_for_persona=rank_for_persona):
     counts, domains, labels = Counter(), {}, {}
     for row in rows:
         text = row['confirmed_task']
@@ -117,7 +117,7 @@ CASES = [
 ]
 
 
-def controlled(people):
+def controlled(people, *, generate=generate, rank_for_persona=rank_for_persona):
     results, totals = {}, Counter()
     for title, brief, signals, eligible in CASES:
         library = generate(brief)

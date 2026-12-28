@@ -106,7 +106,7 @@ class CapabilityTests(unittest.TestCase):
 
     def test_ranking_never_removes_or_rewrites_goals(self):
         seen = set()
-        for domain in ['shopping','entertainment','travel']:
+        for domain in ['shopping','entertainment','travel','help center']:
             base = generate('Test ' + domain)
             seen.update(s['id'] for s in base['suggestions'])
             result = prioritize(base, {'signals': {'same_currency_options':2, 'add_to_cart':1}})

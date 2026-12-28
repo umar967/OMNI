@@ -4,7 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from Backend.objective_interpreter import VERSION, interpret
+from Backend.objective_interpreter import V1 as VERSION, interpret_v1 as interpret
 from Backend.objectives import legacy_stages, stages
 from Backend.research.grounding import TRAIN, digest
 from Backend.research.mind2web_stream import events
@@ -34,7 +34,7 @@ def measure(tasks, parser):
 def compare(rows):
     tasks = [r['confirmed_task'] for r in rows]
     before, baseline = measure(tasks, legacy_stages)
-    after, current = measure(tasks, stages)
+    after, current = measure(tasks, lambda t: stages(t, parser=interpret))
     if baseline['tasks'] != {'unknown':49, 'mixed':2, 'typed':33} or baseline['multi_stage'] != 5:
         raise ValueError('Baseline drift. Recheck Milestone 1 before comparing.')
     outputs = [interpret(t) for t in tasks]

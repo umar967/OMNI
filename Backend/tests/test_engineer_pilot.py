@@ -117,7 +117,8 @@ class PilotTests(unittest.TestCase):
             self.assertNotIn('x-omni-gemini-key', rerank.value.headers)
             self.assertIn('observed_signals', rerank.value.post_data_json)
             page.get_by_text('Suggested order for Power User', exact=False).wait_for()
-            self.assertEqual(first.get_attribute('data-id'), 'shopping.compare')
+            self.assertEqual(first.get_attribute('data-id'), 'shopping.discover')
+            page.get_by_text('No relevant controls confirmed', exact=False).wait_for()
             page.get_by_text('Starting page signals').wait_for()
             self.assertFalse(target.first_inspection)
             self.assertNotIn('PRIVATE_INSPECTION_MARKER', page.locator('main').inner_text())
@@ -130,7 +131,7 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Prepare review plan →').click()
             page.locator('#planform').wait_for()
             page.get_by_text('Two comparable items priced in the same currency', exact=True).wait_for()
-            self.assertNotIn('persona-selection-1', json.dumps(db.records('plans')))
+            self.assertNotIn('persona-selection-', json.dumps(db.records('plans')))
             self.assertNotIn('persona_reasons', json.dumps(db.records('plans')))
             self.assertNotIn('page-signals-1', json.dumps(db.records('plans')))
             factory.assert_not_called()
@@ -171,7 +172,7 @@ class PilotTests(unittest.TestCase):
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
             for call in calls:
                 self.assertNotIn('PRIVATE_INSPECTION_MARKER', str(call.kwargs['contents']))
-                self.assertNotIn('persona-selection-1', str(call.kwargs['contents']))
+                self.assertNotIn('persona-selection-', str(call.kwargs['contents']))
                 self.assertNotIn('persona_reasons', str(call.kwargs['contents']))
                 self.assertNotIn('page-signals-1', str(call.kwargs['contents']))
                 self.assertNotIn('PRIVATE_DEVELOPER_CHECK', str(call.kwargs['contents']))

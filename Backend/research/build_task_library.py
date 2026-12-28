@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from Backend.objective_interpreter import VERSION, interpret
+from Backend.objective_interpreter import V1 as VERSION, interpret_v1 as interpret
 from Backend.research.compare_interpreters import compare, fit_rows
 
 
