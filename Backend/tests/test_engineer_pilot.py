@@ -104,10 +104,20 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Create project →',exact=True).click()
             page.get_by_text('Test this website',exact=False).click()
             page.locator('#instructions').fill('Test shopping for beard oils')
+            page.locator('#persona').select_option('first_time_user')
             page.locator('#inspect-authorized').check()
             with page.expect_request('**/api/tasks/inspect') as inspection:
                 page.get_by_role('button', name='Inspect website').click()
             self.assertNotIn('x-omni-gemini-key', inspection.value.headers)
+            page.get_by_text('Starting page signals').wait_for()
+            first = page.locator('#task-suggestions [data-action="use-suggestion"]').first
+            self.assertEqual(first.get_attribute('data-id'), 'shopping.discover')
+            with page.expect_request('**/api/tasks/suggest') as rerank:
+                page.locator('#persona').select_option('power_user')
+            self.assertNotIn('x-omni-gemini-key', rerank.value.headers)
+            self.assertIn('observed_signals', rerank.value.post_data_json)
+            page.get_by_text('Suggested order for Power User', exact=False).wait_for()
+            self.assertEqual(first.get_attribute('data-id'), 'shopping.compare')
             page.get_by_text('Starting page signals').wait_for()
             self.assertFalse(target.first_inspection)
             self.assertNotIn('PRIVATE_INSPECTION_MARKER', page.locator('main').inner_text())
@@ -120,6 +130,8 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Prepare review plan →').click()
             page.locator('#planform').wait_for()
             page.get_by_text('Two comparable items priced in the same currency', exact=True).wait_for()
+            self.assertNotIn('persona-selection-1', json.dumps(db.records('plans')))
+            self.assertNotIn('persona_reasons', json.dumps(db.records('plans')))
             self.assertNotIn('page-signals-1', json.dumps(db.records('plans')))
             factory.assert_not_called()
             page.goto(f'http://127.0.0.1:{port}/#deck')
@@ -159,6 +171,8 @@ class PilotTests(unittest.TestCase):
             calls = factory.return_value.__enter__.return_value.models.generate_content.call_args_list
             for call in calls:
                 self.assertNotIn('PRIVATE_INSPECTION_MARKER', str(call.kwargs['contents']))
+                self.assertNotIn('persona-selection-1', str(call.kwargs['contents']))
+                self.assertNotIn('persona_reasons', str(call.kwargs['contents']))
                 self.assertNotIn('page-signals-1', str(call.kwargs['contents']))
                 self.assertNotIn('PRIVATE_DEVELOPER_CHECK', str(call.kwargs['contents']))
                 self.assertNotIn('review_criteria', str(call.kwargs['contents']))

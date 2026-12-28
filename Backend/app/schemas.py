@@ -46,12 +46,15 @@ class ProjectInput(BaseModel):
 
 class LibraryBrief(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    persona_id: str | None = None
+    observed_signals: list[str] | None = Field(default=None, max_length=24)
     objective: str = Field(min_length=1, max_length=10000, pattern=r'\S')
     method: Literal['live','mobile','screenshot'] = 'live'
 
 
 class InspectionBrief(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    persona_id: str | None = None
     url: str = Field(max_length=2000)
     authorized: Literal[True]
     objective: str | None = Field(default=None, min_length=1, max_length=10000, pattern=r'\S')

@@ -2,6 +2,7 @@
 import base64
 from Backend.task_engine import PRESETS, UniversalTask, normalize_task, resolve_task
 from Backend.task_library import generate
+from Backend.task_selection import rank_for_persona
 from .schemas import LibraryBrief, InspectionBrief
 from Backend.planning import build_cases, update_cases, case_results
 from contextvars import copy_context
@@ -260,13 +261,23 @@ def task_presets():
 
 @app.post('/api/tasks/suggest')
 def suggest_tasks(body: LibraryBrief):
-    return generate(body.objective, body.method)
+    library = generate(body.objective, body.method)
+    person = get_record('personas', body.persona_id) if body.persona_id else None
+    if body.observed_signals is not None:
+        # Ephemeral ranking hints only. Never treat client input as inspection evidence.
+        from Backend.capabilities import SIGNALS, prioritize
+        if not set(body.observed_signals).issubset(SIGNALS):
+            raise HTTPException(422, 'Unknown page signal.')
+        library = prioritize(library, {'signals': dict.fromkeys(body.observed_signals, 1)})
+        library.pop('inspection')
+    return rank_for_persona(library, person)
 
 
 @app.post('/api/tasks/inspect')
 async def inspect_tasks(body: InspectionBrief):
     from Backend.capabilities import inspect_site, prioritize
     check_pilot_origin('live', body.url)
+    person = get_record('personas', body.persona_id) if body.persona_id else None
     try:
         inventory = await inspect_site(body.url)
     except ValueError as exc:
@@ -275,7 +286,7 @@ async def inspect_tasks(body: InspectionBrief):
         raise HTTPException(502, str(exc)) from None
     library = generate(body.objective) if body.objective else dict(
         suggestions=[], message='Enter a broad objective to compare task suggestions.')
-    return prioritize(library, inventory)
+    return rank_for_persona(prioritize(library, inventory), person)
 
 
 def resolve_plan(plan):

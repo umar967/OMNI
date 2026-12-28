@@ -208,6 +208,29 @@ async function route() {
     syncArrows();
   }
 }
+async function suggestTasks(inspect, inspection) {
+  captureDraft();
+
+  const {instructions: objective, method, url, persona_id} = state.draft;
+  if (inspect && !$("#target").reportValidity()) return;
+  if (inspect && !$("#inspect-authorized").checked) throw new Error("Confirm staging authorization before inspection.");
+  if (!inspect && !objective?.trim()) throw new Error("Enter a testing objective first.");
+  if ($("#endpoint")?.value.trim()) throw new Error("Keep this task with its verification condition or clear the condition first.");
+  const panel = $("#task-suggestions");
+  delete state.draft._suggestions;
+  panel.replaceChildren();
+  const result = inspect
+    ? await api("/tasks/inspect", {method:"POST", body:{objective:objective?.trim() ? objective : null, url, authorized:true, persona_id:persona_id || null}})
+    : await api("/tasks/suggest", {method:"POST", body:{
+        objective, method, persona_id:persona_id || null,
+        observed_signals:inspection ? Object.keys(inspection.signals) : undefined
+      }});
+  if (!panel?.isConnected || $("#instructions").value !== objective || $("#target").value !== url || $("#persona").value !== persona_id) return;
+  if (inspection) result.inspection = inspection;
+  state.draft._suggestions = result;
+  panel.innerHTML = taskSuggestions(result);
+}
+
 function captureDraft() {
   const form = $('[data-form="deck"]');
   if (!form) return;
@@ -297,24 +320,7 @@ document.addEventListener("click", (event) => {
   switch (action) {
     case "inspect-tasks":
     case "suggest-tasks":
-      busy(async () => {
-        captureDraft();
-        const inspect = action === "inspect-tasks";
-        const {instructions: objective, method, url} = state.draft;
-        if (inspect && !$("#target").reportValidity()) return;
-        if (inspect && !$("#inspect-authorized").checked) throw new Error("Confirm staging authorization before inspection.");
-        if (!inspect && !objective?.trim()) throw new Error("Enter a testing objective first.");
-        if ($("#endpoint")?.value.trim()) throw new Error("Keep this task with its verification condition or clear the condition first.");
-        const panel = $("#task-suggestions");
-        delete state.draft._suggestions;
-        panel.replaceChildren();
-        const result = inspect
-          ? await api("/tasks/inspect", {method:"POST", body:{objective:objective?.trim() ? objective : null, url, authorized:true}})
-          : await api("/tasks/suggest", {method:"POST", body:{objective, method}});
-        if (!panel?.isConnected || $("#instructions").value !== objective || $("#target").value !== url) return;
-        state.draft._suggestions = result;
-        panel.innerHTML = taskSuggestions(result);
-      });
+      busy(() => suggestTasks(action === "inspect-tasks"));
       break;
     case "use-suggestion": {
       captureDraft();
@@ -597,6 +603,14 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.id === "persona" && state.draft._suggestions?.suggestions.length) {
+    captureDraft();
+    const previous = state.draft._suggestions;
+    delete state.draft._suggestions;
+    draw();
+    if (!state.draft.library_selection) busy(() => suggestTasks(false, previous.inspection));
+    return;
+  }
   if (["method", "task-preset"].includes(event.target.id)) {
     delete state.draft.library_selection;
     delete state.draft._suggestions;
