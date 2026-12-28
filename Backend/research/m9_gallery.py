@@ -11,6 +11,16 @@ def render(folder):
     if [r['case'] for r in summary] != [case[0] for case in CASES]:
         raise ValueError('Expected all M9 cases')
     sections = []
+    baseline = json.loads((ROOT/'benchmark_m9.json').read_text(encoding='utf8'))
+    if summary != baseline:
+        entries = []
+        for old, new in zip(baseline, summary, strict=True):
+            if old['case'] != new['case']:
+                raise ValueError('Mismatched case')
+            entries.append(f'<tr><td><a href="#{escape(new["case"])}">{escape(new["case"])}</a></td>'
+                           f'<td>{escape(old["verdict"])}</td><td>{escape(new["verdict"])}</td></tr>')
+        sections.append('<h2>Verification comparison</h2><table><tr><th>Journey</th>'
+                        '<th>Milestone 9</th><th>Current run</th></tr>'+''.join(entries)+'</table>')
     for case, result in zip(CASES, summary):
         code, _, _, brief, _, labels, _, _ = case
         report = json.loads((folder/code/'report.json').read_text(encoding='utf8'))
@@ -40,8 +50,9 @@ def render(folder):
         {''.join(steps)}<p><a href="{code}.png">Dashboard capture</a> ·
         <a href="{code}/report.json">Report JSON</a> · <a href="{code}/history.json">Action journal</a></p></article>""")
     html = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width">
-    <title>OMNI · Milestone 9</title><style>
+    <title>OMNI · Browser evidence</title><style>
     body{background:#f1f5ed;color:#18382d;font:17px/1.55 system-ui;margin:4% auto;max-width:1120px;padding:0 3%}
+    table{width:100%;text-align:left;font-size:0.9em}td,th{padding:6px;border-bottom:1px solid #ccd9cd}
     article{background:white;border:1px solid #d6e2d5;border-radius:16px;margin:28px 0;padding:3%}
     a,summary{color:#1b624c;cursor:pointer}img{width:100%;display:block;border:1px solid #d6e2d5}
     div{display:grid;grid-template-columns:1fr 1fr;gap:2%}li{margin:1em 0}

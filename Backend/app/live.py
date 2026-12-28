@@ -1,6 +1,7 @@
 """Run the selected persona against a real page and retain its interaction journal."""
 import time
 from Backend.planning import case_results
+from Backend.generated_verification import sample
 import os
 from Backend.interaction_budget import BudgetExpired, InteractionBudget
 from Backend.objectives import assess_report, final_inspection, record_navigation
@@ -51,6 +52,9 @@ def run_live(item_id, plan, progress):
     report['task_readiness'] = readiness.model_dump()
     if plan.get('library_source'):
         report['library_source'] = plan['library_source']
+    spec = plan.get('generated_verification')
+    if spec:
+        report['generated_verification'] = spec
     report['perception_policy'] = perception.report(history)
     attach_verification(report, contract, unverified('No endpoint inspection has run yet.'))
     db.write(folder / 'report.json', report)
@@ -110,6 +114,8 @@ def run_live(item_id, plan, progress):
                         perception.record_before(journal, row, perceived)
                         target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
                         journal.capture(row, page, folder, 'before', capture_step, target)
+                        if spec and spec['mode']=='automatic' and decision.get('action')=='click':
+                            journal.update(row, contract_before=sample(page,spec,row['model_before'],target))
                         check_stop()
                         budget.check_time()
                         if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product') and page.url == contract.endpoint.expected_url:
@@ -125,6 +131,8 @@ def run_live(item_id, plan, progress):
                         journal.observe_after(row, page, observe, release, settle_ms=1000)
                         perception.record_after(journal, row)
                         journal.capture(row, page, folder, 'after', capture_step)
+                        if 'contract_before' in row:
+                            journal.update(row, contract_after=sample(page,spec,row.get('model_after')))
                         verification = verify(page, contract, step=step)
                         if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product'):
                             journal.update(row, cart_after=verification.model_dump())
@@ -133,6 +141,8 @@ def run_live(item_id, plan, progress):
                         attach_verification(report, contract, verification)
                         budget.observe(row)
                         budget.ledger(report, history)
+                        if spec and spec['mode']=='automatic':
+                            assess_report(report,history)
                         journal.update(row, related_objective_ids=[o['id'] for o in budget.objectives if step in o['steps']])
                         report['interaction_budget'] = budget.snapshot(history, 'running')
                         report['actions_recorded'] = len(history)

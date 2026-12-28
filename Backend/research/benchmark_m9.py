@@ -59,6 +59,10 @@ class Script:
     def __call__(self, **kwargs):
         self.calls += 1
         prompt = kwargs['contents']
+        from Backend.generated_verification import CHECKS
+        if any(text in prompt for text in (*CHECKS.values(),'contract_before','contract_after',
+                                          'generated_verification','generated-observation-1')):
+            self.errors.append('verification contract leaked')
         for marker in ('persona_reasons','persona-selection-', 'page-signals-', 'M9_PRIVATE',
                        'review_criteria','required_objectives', 'm9-dummy-key'):
             if marker in prompt:
@@ -214,10 +218,16 @@ def main():
             results.append(result)
             print(result,flush=True)
             (output/'summary.json').write_text(json.dumps(results,indent=2),encoding='utf8')
-        for row in results:
+        baseline = json.loads((ROOT/'benchmark_m9.json').read_text(encoding='utf8'))
+        for row, previous in zip(results,baseline,strict=True):
+            for field in ('case','persona','selected','task','clicks','feedback','screenshots','signals'):
+                if row[field] != previous[field]:
+                    raise AssertionError((field,row['case']))
             outcome = dict(inline='verified_complete',correct='verified_complete',chosen='verified_complete',
                            wrong='verified_incomplete').get(row['case'],'unknown')
             verdict = dict(inline='TASK COMPLETED',wrong='TASK NOT COMPLETED').get(row['case'],'COMPLETION UNVERIFIED')
+            if row['case'] in ('visitor','advanced','labels','range','support'):
+                outcome, verdict = 'verified_complete', 'TASK COMPLETED'
             if (row['errors'] or not row['reached'] or not row['rendered'] or row['endpoint'] != outcome
                     or row['verdict'] != verdict or row['review'] != 'completed' or row['execution'] != 'finished'):
                 raise AssertionError(row)

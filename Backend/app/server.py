@@ -290,6 +290,8 @@ async def inspect_tasks(body: InspectionBrief):
 
 
 def resolve_plan(plan):
+    from Backend.generated_verification import build
+    plan.pop('generated_verification', None)
     try:
         selection = plan.get('library_selection')
         if selection:
@@ -303,6 +305,8 @@ def resolve_plan(plan):
             plan['library_source'] = {k: library[k] for k in ('version','inventory','domain','sample_size')}
             plan['library_source'].update({k: chosen[k] for k in ('id','pattern','support')})
         task = normalize_task(plan)
+        if selection and generator is generate and task.method == 'live':
+            plan['generated_verification'] = build(selection,plan['instructions'],bool(task.contract.endpoint))
         readiness = resolve_task(task, plan['persona'], plan['url'])
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -336,6 +340,13 @@ def create_plan(body:PlanInput):
         get_record('projects',body.project_id)
     try:
         cases = build_cases(body.instructions, person, body.method)
+        spec = plan.get('generated_verification')
+        if spec and spec['mode'] == 'automatic':
+            from Backend.objectives import stages
+            for i, (_, title, _) in enumerate(stages(body.instructions),1):
+                if i > 1 and cases[i-1]['title'] == title:
+                    cases[i-1].update(objective_id=f'objective-{i}', expected=spec['condition'],
+                                      verification='Recorded evidence', evidence=spec['condition'])
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     item = dict(plan, id=db.identifier(), created_at=db.now(),

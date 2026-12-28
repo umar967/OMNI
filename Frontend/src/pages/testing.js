@@ -67,6 +67,7 @@ export function credentialControls(ready) {
 }
 function taskReadiness(plan) {
   const info = plan.task_readiness;
+  const automatic = plan.generated_verification?.mode === "automatic";
   if (!info) return "";
   const parsed = info.interpretation;
   const goals = parsed?.goals?.map(g => {
@@ -78,7 +79,7 @@ function taskReadiness(plan) {
   }).join("");
   return `<div class="hint spacer"><strong>Task readiness / ${esc(info.status.replaceAll("_", " "))}</strong>
     ${goals ? `<details><summary>OMNI’s interpretation · ${parsed.goals.length} objectives</summary><ol>${goals}</ol><small>Check these local rule matches against your instructions. They are private to the review plan.</small></details>` : ""}
-    <p>Persona: ${esc(info.persona.replaceAll("_", " "))} · Verification: ${esc(info.verification)} · Calibration: ${esc(info.calibration)}</p>
+    <p>Persona: ${esc(info.persona.replaceAll("_", " "))} · Verification: ${automatic ? "automatic browser checks" : esc(info.verification)} · Calibration: ${esc(info.calibration)}</p>
     ${[...info.reasons, ...(plan.preconditions || [])].map(reason => `<p>${esc(reason)}</p>`).join("")}</div>`;
 }
 

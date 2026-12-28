@@ -96,6 +96,8 @@ def cart_count(record, contract_data, name):
 
 
 def objective_report(report, history, *, legacy=False):
+    from Backend.generated_verification import proof
+    automatic = None if legacy else proof(report,history)
     contract_data = report.get('task_contract') or {}
     instruction = report.get('task') or contract_data.get('description') or ''
     endpoint = contract_data.get('endpoint') or {}
@@ -233,6 +235,9 @@ def objective_report(report, history, *, legacy=False):
             if recognized:
                 status, actual, refs = recognized
                 source, certainty = 'observed cart', 'Confirmed'
+        if automatic and kind != 'open':
+            refs, actual = automatic
+            status, certainty, source = 'Completed', 'Confirmed', 'generated observation'
         evidence_rows = []
         for row in history:
             if row.get('step') in refs:
@@ -260,6 +265,16 @@ def final_inspection(report, contract, page, observe, release):
 def assess_report(report, history, *, legacy=False):
     assessment = objective_report(report, history, legacy=legacy)
     report['objective_report'] = assessment
+    spec = report.get('generated_verification')
+    if isinstance(spec,dict) and spec.get('mode') == 'automatic' and not (report.get('task_contract') or {}).get('endpoint'):
+        from Backend.generated_verification import VERSION
+        facts = [o for o in assessment['objectives'] if o['source']=='generated observation']
+        status = 'verified_complete' if facts and assessment['executive_status']=='TASK COMPLETED' else 'unknown'
+        report['task_outcome'] = status
+        report['outcome_verification'] = dict(verifier=VERSION,task_outcome=status,
+            reason=facts[0]['actual'] if facts else assessment['explanation'],
+            evidence=[dict(id=o['id'],steps=o['steps'],observed=o['actual'],condition=spec.get('condition')) for o in facts],
+            limitations=['Visible browser evidence only. No conclusion about intent, comprehension or backend state.'])
     if not (report.get('task_contract') or {}).get('endpoint'):
         status = {'TASK COMPLETED':'verified_complete', 'TASK NOT COMPLETED':'verified_incomplete'}.get(assessment['executive_status'], 'unknown')
         if any(o['source'] == 'observed cart' for o in assessment['objectives']):
