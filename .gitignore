@@ -46,3 +46,4 @@ Backend/personas/*.json
 
 /Backend/workspaces/
 /Backend/preset_originals/
+/.venv-mcp/

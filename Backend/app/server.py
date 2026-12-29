@@ -120,6 +120,15 @@ def screenshot_path(item_id):
 def health():
     return {'status':'ok','gemini_configured':False, 'provider':'gemini', 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
 
+@app.get('/api/pilot/origin')
+def pilot_origin():
+    """Tell signed-in local clients whether browser operations are restricted."""
+    url = urlsplit(os.getenv('OMNI_PILOT_ORIGIN',''))
+    if url.scheme in ('http','https') and url.hostname and url.username is None:
+        return {'origin':f'{url.scheme}://{url.netloc}'}
+    return {'origin':None}
+
+
 @app.get('/api/personas')
 def list_personas():
     return db.personas()
