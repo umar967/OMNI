@@ -12,6 +12,8 @@ from sqlalchemy.exc import SQLAlchemyError
 import io
 import os
 import re
+import time
+from threading import BoundedSemaphore
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -20,6 +22,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from PIL import Image
 from pydantic import ValidationError
 from Backend.persona_engine.schema import UniversalPersona
@@ -32,6 +35,8 @@ from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
 EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='omni-evaluation')
+CAPACITY = BoundedSemaphore(3)  # One worker and at most two pending evaluations.
+CAPTURES = BoundedSemaphore(1)
 Image.MAX_IMAGE_PIXELS = 25_000_000
 
 @asynccontextmanager
@@ -49,6 +54,7 @@ async def lifespan(app):
     yield
 
 app = FastAPI(title='OMNI local API', lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1500, compresslevel=4)
 app.include_router(auth.router)
 
 
@@ -85,7 +91,7 @@ async def local_access(request: Request, call_next):
             db.workspace.reset(scope)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
-    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Cache-Control'] = 'private, no-cache' if path.startswith('/src/') else 'no-store'
     return response
 
 def get_record(folder, item_id):
@@ -112,7 +118,7 @@ def screenshot_path(item_id):
 
 @app.get('/api/health')
 def health():
-    return {'status':'ok','workspace':str(Path(__file__).resolve().parents[2]),'gemini_configured':False, 'provider':'gemini', 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
+    return {'status':'ok','gemini_configured':False, 'provider':'gemini', 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
 
 @app.get('/api/personas')
 def list_personas():
@@ -221,10 +227,17 @@ def upload_screenshot(body:ScreenshotInput):
 def capture(body:CaptureInput):
     # A screenshot capture only: no interactions or QA assertions are fabricated.
     from playwright.sync_api import sync_playwright
+    if os.getenv('OMNI_CONTAINER_PILOT') == '1':
+        raise HTTPException(403,'Local TestLab capture requires the desktop server. Upload a screenshot instead.')
+    check_pilot_origin('live', body.url)
+    if not CAPTURES.acquire(blocking=False):
+        raise HTTPException(429,'A screenshot capture is already running. Try again shortly.')
     try:
         with sync_playwright() as p:
-            with p.chromium.launch(channel='chrome',headless=False) as browser:
-                page = browser.new_page(viewport={'width':1440,'height':1000},device_scale_factor=1)
+            from Backend.capabilities import browser_options
+            with p.chromium.launch(**browser_options(headless=False)) as browser:
+                page = browser.new_page(viewport={'width':1440,'height':1000},device_scale_factor=1,
+                                        service_workers='block',accept_downloads=False)
                 # Restrict every browser request, including redirects and subresources.
                 def guard(route):
                     u = urlsplit(route.request.url)
@@ -240,13 +253,22 @@ def capture(body:CaptureInput):
         raise
     except Exception:
         raise HTTPException(502,'Chrome capture failed. Start TestLab on 127.0.0.1:5173 and install Google Chrome, or upload a screenshot instead.')
+    finally:
+        CAPTURES.release()
 
 def check_pilot_origin(method, url):
     allowed = os.getenv('OMNI_PILOT_ORIGIN')
+    if os.getenv('OMNI_CONTAINER_PILOT') == '1':
+        if method == 'mobile':
+            raise HTTPException(403,'USB testing requires the local dashboard.')
+        if method == 'live' and not allowed:
+            raise HTTPException(403,'Configure an authorized staging origin before running a browser.')
     if method == 'live' and allowed:
-        from Backend.action_safety import same_origin
-        if not same_origin(url, allowed):
-            raise HTTPException(403,'This website is outside the configured staging origin.')
+        from Backend.capabilities import validate_target
+        try:
+            validate_target(url)
+        except ValueError:
+            raise HTTPException(403,'This website is outside the configured staging origin.') from None
 
 
 @app.get('/api/tasks/schema')
@@ -371,8 +393,20 @@ def update_plan(item_id:str,body:PlanUpdate):
     return item
 
 @app.get('/api/runs/{item_id}')
-def get_run(item_id:str):
-    return get_record('runs',item_id)
+def get_run(item_id:str, since:str=''):
+    # Run journals are atomically replaced. Skip DB synchronization and plan
+    # serialization when a polling client has already seen this file version.
+    try:
+        path = db.safe_file('runs',item_id)
+        stat = path.stat()
+    except ValueError:
+        raise HTTPException(400,'Invalid item identifier.')
+    except FileNotFoundError:
+        raise HTTPException(404,'This item was not found.')
+    revision = f'{stat.st_mtime_ns:x}-{stat.st_size:x}-{stat.st_ino:x}'
+    if since == revision:
+        return {'unchanged': True}
+    return dict(get_record('runs',item_id), revision=revision)
 
 def progress(item_id,message,**changes):
     with db.LOCK:
@@ -425,6 +459,19 @@ def evaluate_with_key(item_id,plan,key,model):
         status_callback.reset(callback_token)
 
 
+def run_queued(item_id, plan, key, model, submitted):
+    try:
+        with db.LOCK:
+            run = get_record('runs',item_id)
+            if run.get('stop_requested') or time.monotonic() - submitted >= 300:
+                reason = 'Cancelled before execution.' if run.get('stop_requested') else 'Queue wait exceeded five minutes. Start a new evaluation.'
+                progress(item_id,reason,status='failed',stage='failed',error=reason)
+                return
+        evaluate_with_key(item_id,plan,key,model)
+    finally:
+        CAPACITY.release()
+
+
 @app.post('/api/runs/{item_id}/stop')
 def stop_run(item_id:str):
     with db.LOCK:
@@ -470,17 +517,25 @@ def create_run(body:RunInput, request:Request):
         if any(r['status'] in ('queued','running') for r in db.records('runs')):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
         item = {'id':db.identifier(),'provider':'gemini','model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
-        db.write(db.safe_file('runs',item['id']),item)
-        EXECUTOR.submit(copy_context().run,evaluate_with_key,item['id'],plan,key,model)
+        if not CAPACITY.acquire(blocking=False):
+            raise HTTPException(429,'The evaluation queue is full. Please try again shortly.')
+        try:
+            db.write(db.safe_file('runs',item['id']),item)
+            EXECUTOR.submit(copy_context().run,run_queued,item['id'],plan,key,model,time.monotonic())
+        except Exception:
+            CAPACITY.release()
+            if db.safe_file('runs',item['id']).exists():
+                progress(item['id'],'Could not queue evaluation.',status='failed',stage='failed',error='Queue unavailable.')
+            raise HTTPException(503,'Evaluation queue unavailable.') from None
     return item
 
 @app.get('/api/reports')
-def list_reports():
-    return db.reports()
+def list_reports(compact:bool=False):
+    return db.report_index() if compact else db.reports()
 
 @app.get('/api/reports/{item_id}')
 def get_report(item_id:str):
-    report=next((r for r in db.reports() if r['id']==item_id),None)
+    report=next(iter(db.reports(only=item_id)),None)
     if report is None:
         raise HTTPException(404,'Report not found.')
     path = db.safe_file('engineer_feedback',item_id)
@@ -505,7 +560,8 @@ def add_feedback(item_id:str,body:FeedbackInput):
 
 @app.get('/api/reports/{item_id}/evidence')
 def get_report_evidence(item_id:str):
-    get_report(item_id)
+    if item_id not in db.report_sources():
+        raise HTTPException(404,'Report not found.')
     return db.report_evidence(item_id)
 
 @app.get('/api/reports/{item_id}/evidence/{filename}')

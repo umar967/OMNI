@@ -1,5 +1,6 @@
 """Atomic JSON storage for the local presentation app."""
 import json
+from functools import lru_cache
 from contextvars import ContextVar
 import os
 import re
@@ -101,9 +102,49 @@ def report_sources():
         sources[report.parent.name] = report
     return sources
 
-def reports():
+def _revision(path):
+    try:
+        stat = path.stat()
+        return stat.st_mtime_ns, stat.st_size, stat.st_ino
+    except FileNotFoundError:
+        return None
+
+
+@lru_cache(maxsize=256)
+def _summary(path, item_id, revision, journal_revision, evidence_revision):
+    """Cache only list metadata keyed by workspace path and file revisions."""
+    data = read(path)
+    row = {key:data.get(key) for key in ('task','project_id','persona','review_status','review_disposition')}
+    exploration = path.name == 'report.json' and path.parent.name.startswith('exploration_')
+    kind = 'mobile' if data.get('kind') == 'mobile' else 'exploration' if exploration else 'screenshot'
+    row.update(id=item_id, kind=kind, imported=kind != 'mobile' and not data.get('run_id'),
+               created_at=data.get('created_at') or datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat())
+    row['findings'] = [str(f.get('issue') or f.get('hypothesis') or '')[:300]
+                       for f in data.get('findings') or [] if isinstance(f,dict)]
+    if exploration:
+        history = read(path.parent/'history.json') if journal_revision else []
+        feedback = data.get('persona_feedback') or {}
+        row.update(actions_recorded=len(history) if journal_revision else data.get('actions_recorded',0),
+                   evidence_incomplete=not history or any(evidence_gaps(r,path.parent) for r in history),
+                   comment_count=int(bool(feedback.get('overall_impression'))) +
+                   sum(len(feedback.get(k) or []) for k in ('what_worked_well','difficult_moments','suggested_improvements')))
+    return row
+
+
+def report_index():
+    rows = []
+    for item_id, path in report_sources().items():
+        folder = path.parent if path.name == 'report.json' else None
+        rows.append(_summary(path,item_id,_revision(path),_revision(folder/'history.json') if folder else None,
+                             _revision(folder/'evidence') if folder else None))
+    return sorted(rows,key=lambda row:row['created_at'],reverse=True)
+
+
+def reports(only=None):
     result = []
     for item_id, p in report_sources().items():
+        if only is not None and item_id != only:
+            continue
         report = read(p)
         if report.get("kind") == "mobile":
             result.append(dict(report, id=item_id, imported=False))

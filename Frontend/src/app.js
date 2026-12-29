@@ -35,7 +35,7 @@ async function loadList(key) {
   if (cached && (cached.pending || Date.now() - cached.time < 15000)) return cached.pending;
   const entry = {};
   lists.set(key, entry);
-  entry.pending = api("/"+key).then(value => {
+  entry.pending = api(key === "reports" ? "/reports?compact=true" : "/"+key).then(value => {
     if (lists.get(key) === entry) state[key] = value;
     entry.time = Date.now();
   }).catch(error => {
@@ -272,8 +272,10 @@ function schedulePoll() {
   poll = setTimeout(async () => {
     if (page !== "execution" || itemId !== id) return;
     try {
-      const run = await api(`/runs/${id}`);
+      const cursor = state.run.revision ? "?since=" + encodeURIComponent(state.run.revision) : "";
+      const run = await api(`/runs/${id}${cursor}`);
       if (page !== "execution" || itemId !== id) return;
+      if (run.unchanged) return schedulePoll();
       state.run = run;
       if (run.report_id) lists.delete("reports");
       draw();
@@ -282,7 +284,7 @@ function schedulePoll() {
       toast(e.message);
       schedulePoll();
     }
-  }, 1200);
+  }, document.hidden ? 6000 : 1200);
 }
 async function busy(action) {
   if (state.busy) return;

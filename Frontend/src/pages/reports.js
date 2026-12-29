@@ -4,6 +4,7 @@ import { esc, btn, link, heading, empty, date, steps } from "../components/ui.js
 
 const exploration = (r) => r.kind === "exploration";
 const feedbackCount = (r) => {
+  if (r.comment_count != null) return r.comment_count;
   const f = r.persona_feedback || {};
   return (f.overall_impression ? 1 : 0) + ["what_worked_well", "difficult_moments", "suggested_improvements"].reduce((n, key) => n + (f[key]?.length || 0), 0);
 };

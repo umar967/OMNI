@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from threading import BoundedSemaphore
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -18,6 +19,7 @@ HEADERS = {'X-OMNI-Client':'workspace'}
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch('Backend.app.server.CAPACITY', BoundedSemaphore(3)))
         self.temp = tempfile.TemporaryDirectory()
         self.original = db.ROOT
         db.ROOT = Path(self.temp.name)
@@ -55,6 +57,86 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(all('score' not in r for r in reports))
         self.assertIn('src/app.js',self.client.get('/').text)
         self.assertEqual(self.client.get('/api/screenshots/signup.png').status_code,200)
+
+    def test_compact_reports_cache_and_workspace_separation(self):
+        url = '/api/reports?compact=true'
+        first = self.client.get(url).json()
+        self.assertEqual(len(first),2)
+        with patch.object(db,'read',side_effect=AssertionError('cache miss')):
+            self.assertEqual(first,self.client.get(url).json())
+        item_id = first[0]['id']
+        file = db.safe_file('results',item_id)
+        db.write(file,dict(task='Edited',findings=[],private='not for list'))
+        with patch.object(db,'read',wraps=db.read) as read:
+            self.assertEqual(self.client.get('/api/reports/'+item_id).json()['task'],'Edited')
+            read.assert_called_once_with(file)
+        self.assertNotIn('not for list', self.client.get(url).text)
+        self.assertIn('Edited', self.client.get(url).text)
+        token = db.workspace.set('another')
+        try:
+            self.assertEqual(db.report_index(),[])
+            db.write(db.safe_file('results',item_id),dict(task='Separate',findings=[]))
+            self.assertEqual(db.report_index()[0]['task'],'Separate')
+        finally:
+            db.workspace.reset(token)
+        self.assertNotIn('Separate',self.client.get(url).text)
+
+    def test_poll_skips_unchanged_run_until_update(self):
+        path = db.safe_file('runs','pilot')
+        db.write(path,dict(status='queued'))
+        url = '/api/runs/pilot'
+        revision = self.client.get(url).json()['revision']
+        with patch.object(db,'read',side_effect=AssertionError('unchanged file read')):
+            self.assertEqual(self.client.get(url,params={'since':revision}).json(),{'unchanged':True})
+        db.write(path,dict(status='completed'))
+        self.assertEqual(self.client.get(url,params={'since':revision}).json()['status'],'completed')
+
+    def test_queue_full_and_expired(self):
+        from Backend.app import server
+        plan = self.plan()
+        with patch.object(server,'CAPACITY',BoundedSemaphore(0)):
+            self.assertEqual(self.post('/api/runs',{'plan_id':plan['id']}).status_code,429)
+            self.assertFalse(db.records('runs'))
+        with patch.object(server.EXECUTOR,'submit') as submit:
+            run=self.post('/api/runs',{'plan_id':plan['id']}).json()
+        self.assertNotIn('fixture-workspace',str(run))
+        invoke,job,*args = submit.call_args.args
+        with patch.object(server,'evaluate_with_key') as evaluate:
+            invoke(job,*args[:-1],args[-1]-301)
+            evaluate.assert_not_called()
+        self.assertEqual(self.client.get('/api/runs/'+run['id']).json()['status'],'failed')
+
+    def test_queue_isolated_across_engineers_and_cancelled_before_execution(self):
+        from Backend.app import server
+        plan = self.post('/api/plans',dict(method='live',url='https://example.com/',
+                         instructions='Explore help',persona_id='older_user')).json()
+        payload = {'plan_id':plan['id']}
+        with patch.object(server.EXECUTOR,'submit') as submit:
+            first = self.post('/api/runs',payload).json()
+            self.assertEqual(self.post('/api/runs',payload).status_code,409)
+            self.assertEqual(self.post('/api/runs/'+first['id']+'/stop',{}).status_code,200)
+            with patch.object(server.auth,'identify',return_value=dict(role='engineer',workspace='second')):
+                self.assertEqual(self.client.get('/api/runs/'+first['id']).status_code,404)
+                self.assertEqual(self.post('/api/runs',payload).status_code,404)
+                db.seed_workspace('second')
+                second_plan = self.post('/api/plans',dict(method='live',url='https://example.com/',
+                                        instructions='Explore help',persona_id='older_user')).json()
+                self.assertEqual(self.post('/api/runs',{'plan_id':second_plan['id']}).status_code,202)
+        workspaces = []
+        with patch.object(server,'evaluate_with_key',side_effect=lambda *args:workspaces.append(db.workspace.get())):
+            for call in submit.call_args_list:
+                invoke, *args = call.args
+                invoke(*args)
+        self.assertEqual(workspaces,['second'])
+        self.assertIn('Cancelled',self.client.get('/api/runs/'+first['id']).json()['error'])
+
+    def test_pilot_requires_explicit_staging_origin(self):
+        with patch.dict(os.environ,OMNI_CONTAINER_PILOT='1',OMNI_PILOT_ORIGIN=''):
+            body=dict(url='https://example.com/',instructions='Find help',persona_id='older_user',method='live')
+            self.assertEqual(self.post('/api/plans',body).status_code,403)
+            os.environ['OMNI_PILOT_ORIGIN']='https://example.com'
+            self.assertEqual(self.post('/api/plans',body).status_code,201)
+            self.assertEqual(self.post('/api/plans',dict(body,url='https://other.test/')).status_code,403)
 
     def test_live_plan_without_screenshot_and_partial_report(self):
         body = {'url':'https://example.com/', 'instructions':'Find the help page',

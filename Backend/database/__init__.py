@@ -11,8 +11,9 @@ import sqlalchemy as sa
 from . import relational
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
-ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT.parent / ".omni-db"
+CODE = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ['OMNI_DATA_DIR']).resolve() if os.getenv('OMNI_CONTAINER_PILOT') == '1' else CODE
+CONFIG = CODE.parent / ".omni-db"
 FOLDERS = ("projects", "personas", "plans", "runs", "engineer_feedback", "results", "screenshot_meta")
 documents = sa.Table("workspace_documents", sa.MetaData(),
     sa.Column("path", sa.Text, primary_key=True),
@@ -24,9 +25,11 @@ retry_at = 0
 
 @lru_cache
 def engine(admin=False):
+    container = os.getenv('OMNI_CONTAINER_PILOT') == '1'
+    password = Path('/run/secrets/db_password') if container and admin else CONFIG / ("password" if admin else "app_password")
     url = sa.URL.create("postgresql+psycopg", username="postgres" if admin else "omni_app",
-                        password=(CONFIG / ("password" if admin else "app_password")).read_text().strip(),
-                        host="127.0.0.1", port=55432, database="omni")
+                        password=password.read_text().strip(),
+                        host="db" if container else "127.0.0.1", port=5432 if container else 55432, database="omni")
     return sa.create_engine(url, hide_parameters=True, pool_pre_ping=True,
                             connect_args={"connect_timeout": 2, "options": "-c statement_timeout=10000"})
 

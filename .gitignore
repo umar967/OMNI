@@ -1,4 +1,5 @@
 .env
+/Backend/*.log
 .venv/
 __pycache__/
 *.py[cod]

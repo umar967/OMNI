@@ -1,5 +1,6 @@
 """Run migrations, import and verify every allowed file before enabling local storage."""
 from collections import Counter
+from pathlib import Path
 import json
 import secrets
 from psycopg import sql
@@ -11,7 +12,7 @@ from . import ROOT, CONFIG, FOLDERS, category, documents, engine, sync
 
 
 def migrate():
-    command.upgrade(Config(str(ROOT.parent / "alembic.ini")), "head")
+    command.upgrade(Config(str(Path(__file__).resolve().parents[2] / "alembic.ini")), "head")
     password = CONFIG / "app_password"
     if not password.exists():
         with password.open("x") as stream:

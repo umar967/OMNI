@@ -60,6 +60,12 @@ def prioritize(library, inspection):
     return dict(library, inspection=inspection, suggestions=choices)
 
 
+def browser_options(headless=True):
+    if os.getenv('OMNI_CONTAINER_PILOT') == '1':
+        return dict(headless=True, chromium_sandbox=True)
+    return dict(channel='chrome',headless=headless)
+
+
 def validate_target(url):
     parts = urlsplit(url)
     allowed = os.getenv('OMNI_PILOT_ORIGIN')
@@ -131,7 +137,7 @@ async def inspect_site(url):
         raise RuntimeError('Inspection is busy. Try again when another scan finishes.')
     try:
         async with async_playwright() as pw:
-            async with await pw.chromium.launch(channel='chrome', headless=True, timeout=10000) as browser:
+            async with await pw.chromium.launch(**browser_options(), timeout=10000) as browser:
                 return await asyncio.wait_for(_read(browser, url), timeout=15)
     except (Error, asyncio.TimeoutError, ValueError, AttributeError):
         raise RuntimeError('Inspection unavailable. Check Chrome and the direct staging URL. You can still suggest tasks without inspection.') from None
