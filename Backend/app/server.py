@@ -392,8 +392,8 @@ def create_plan(body:PlanInput):
         if spec and spec['mode'] == 'automatic':
             from Backend.objectives import stages
             for i, (_, title, _) in enumerate(stages(body.instructions),1):
-                if i > 1 and cases[i-1]['title'] == title:
-                    cases[i-1].update(objective_id=f'objective-{i}', expected=spec['condition'],
+                if i > 1 and len(title) <= 500:
+                    cases[i-1].update(objective_id=f'objective-{i}', objective_text=title, expected=spec['condition'],
                                       verification='Recorded evidence', evidence=spec['condition'])
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

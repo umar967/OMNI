@@ -102,3 +102,8 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 | Date | Milestone | Evidence |
 |---|---|---|
 | 2026-12-31 | P2 | Enabled a limited public website pilot on existing AWS capacity. No new paid resources provisioned. Incremental credit consumption, developer hours, real Gemini usage, revenue and conversion remain unmeasured. Cap each workspace at 10 evaluation starts per UTC day. Exclude simulated smoke tests and imported reports from customer KPIs. |
+
+
+### 2026-12-31 — Review plan checks
+
+The review plan separates the customer’s task from the checks used to evaluate it. This change adds no model calls or services. Its effect on review time has not been measured.

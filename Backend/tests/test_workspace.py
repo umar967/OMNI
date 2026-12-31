@@ -178,7 +178,7 @@ class WorkspaceTests(unittest.TestCase):
         report = self.client.get('/api/reports/' + saved['report_id']).json()
         self.assertEqual(report['kind'], 'exploration')
         self.assertEqual(report['task'], body['instructions'])
-        self.assertEqual(report['case_results'][1]['title'], 'Find the help page')
+        self.assertEqual(report['case_results'][1]['title'], 'Search result relevance')
         self.assertFalse(any(c['status'] == 'Passed' for c in report['case_results']))
         self.assertEqual(report['actions_recorded'], 0)
         self.assertEqual(report['review_status'], 'unavailable')

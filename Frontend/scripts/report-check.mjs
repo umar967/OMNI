@@ -178,4 +178,5 @@ assert.ok(html.includes('under $30') && html.includes('2 &lt;lamp&gt;'));
 assert.ok(!html.includes('<lamp>') && !html.includes('[object Object]'));
 delete state.plan.task_readiness.interpretation;
 assert.ok(plan().includes('Task readiness'));
+assert.ok(plan().includes('Test cases') && plan().includes('Persona task'));
 console.log('Interpreter constraints, escaping and legacy plans passed.');

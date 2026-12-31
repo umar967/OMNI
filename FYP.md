@@ -68,3 +68,8 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 | Date | Milestone | Evidence |
 |---|---|---|
 | 2026-12-31 | P2 | Can a persona inspect and use a public page without direct network access? The AWS test used real sandboxed Chromium, synthetic HTML and simulated Gemini replies. A queued HTTP evaluation saved one report and four captures. A separate live HTTPS inspection of example.com succeeded. No live Gemini or video playback result was measured. All 356 Python tests passed with PostgreSQL enabled. |
+
+
+### 2026-12-31 — Review plan checks
+
+The persona follows the original task. The engineer sees separate checks for observable outcomes and persona experience. For episode playback, the review looks for the requested episode and advancing playback time. Subjective checks remain for human review.

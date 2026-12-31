@@ -20,6 +20,29 @@ EVIDENCE = {
 }
 
 
+CHECKS = {
+    'open': ('Starting page availability', 'The requested page loads and displays readable content.'),
+    'search': ('Search result relevance', 'The submitted query matches the request and relevant results appear.'),
+    'detail': ('Destination accuracy', 'The destination shows details matching the selected item.'),
+    'video': ('Video identity and playback', 'The player identifies the requested video and its playback time advances. A thumbnail or play button alone is insufficient.'),
+    'inspect': ('Product relevance', 'The visible options match the requested product.'),
+    'compare': ('Price comparison accuracy', 'Comparable prices support the requested ranking.'),
+    'product': ('Product page identity', 'The destination and visible details identify the selected product.'),
+    'add': ('Cart update feedback', 'The cart shows a change for the requested item.'),
+    'addition': ('Cart update feedback', 'The cart shows a change for the requested item.'),
+    'cart': ('Cart contents', 'The cart lists the requested product and quantity.'),
+    'quantity': ('Cart quantity accuracy', 'The cart line shows the requested quantity for the correct item.'),
+}
+REVIEW_TITLES = {
+    'lookup': 'Answer relevance', 'filter': 'Filter accuracy', 'sort': 'Result ordering',
+    'select': 'Selection persistence', 'browse': 'Collection relevance',
+    'compare_options': 'Comparison consistency', 'boundary': 'Task boundaries',
+    'brief': 'Outcome clarity', 'account': 'Account access cues', 'purchase': 'Purchase information',
+    'booking': 'Availability and reservation details', 'save_list': 'Saved item identity',
+    'form_entry': 'Field clarity and input feedback',
+}
+
+
 MANUAL = {
     'lookup': 'Check whether the recorded content answers the question. Cite the relevant passage.',
     'filter': 'Check the active filters and whether displayed results satisfy them.',
@@ -28,7 +51,7 @@ MANUAL = {
     'browse': 'Check whether the displayed collection matches the requested scope.',
     'compare_options': 'Compare eligible options on the same basis. Record gaps in coverage.',
     'boundary': 'Check that the journey respected the stated restriction.',
-    'brief': 'Clarify the intended user outcome before testing.',
+    'brief': 'The recorded journey shows a relevant result and makes the next step clear.',
     'account': 'Inspect the available account flow only up to the permission boundary.',
     'purchase': 'Review available product information without placing an order.',
     'booking': 'Inspect available options without confirming a reservation.',
@@ -68,13 +91,22 @@ def build_cases(task, person, method):
         for n, (kind, expected, subject) in enumerate(stages(task), 1):
             if n > 28:
                 raise ValueError('Split this task into smaller plans (28 objectives maximum).')
+            base = kind.removeprefix('review_')
+            title, behavior = CHECKS.get(base, (REVIEW_TITLES.get(base, 'Outcome evidence'),
+                                              MANUAL.get(base, 'The recorded result matches the requested outcome.')))
+            if base == 'video' and re.search(r'\bepisode\b', expected, re.I):
+                title = 'Episode identity and playback'
+                behavior = ('The player shows the requested series and episode, and playback time advances. '
+                            'A series page, trailer or static player alone is insufficient.')
+            if isinstance(subject, tuple):
+                title += f' — {subject[1]} × {subject[0]}'
+            elif subject and base in CHECKS:
+                behavior += f' Match against “{subject}”.'
             proof = EVIDENCE.get(kind)
             if not proof or len(expected) > 500:
-                add(expected, MANUAL.get(kind, 'Review the recorded end state against the full instruction. No automatic verdict.'))
+                add(title, behavior)
                 continue
-            item = subject[0] if isinstance(subject, tuple) else subject
-            add(expected, proof + (f' for {item}' if item else '') + ' must be observable.',
-                evidence=proof, objective_id=f'objective-{n}')
+            add(title, behavior, evidence=proof, objective_id=f'objective-{n}', objective_text=expected)
     elif method == 'mobile':
         from Backend.mobile.calculator import arithmetic
         keys, result = arithmetic(task)
@@ -88,12 +120,15 @@ def build_cases(task, person, method):
 
     angle = 'Efficiency' if expert else 'Discoverability'
     cue = feedback if expert else first
-    add(f'{angle} for {person["name"]}: {context}', f'{cue}. Review for “{target}” at {skill} technical familiarity.',
+    if method == 'live' and context == 'playback' and re.search(r'\bepisode\b', task, re.I):
+        cue = ('The requested episode is reachable without repeated searches or backtracking' if expert else
+               'The series title, episode number and play control are easy to tell apart')
+    add(f'{angle} for {person["name"]}: {context}', f'{cue}. Check the recorded steps for confusion or retries.',
         priority='High')
     criteria = person.get('criteria') or ['Clear task feedback']
     words = set(re.findall(r'\w{4,}', (task + ' ' + context + ' ' + cue).lower()))
     criterion = max(criteria, key=lambda c: len(words.intersection(c.lower().split())))
-    add(f'{person["name"]}: {criterion}', f'Assess “{criterion}” for “{target}”. Cite a specific cue or mark evidence insufficient.',
+    add(f'{person["name"]}: {criterion}', f'Assess “{criterion}” using a visible cue or recorded interaction. Mark insufficient evidence if neither is available.',
         priority='Review')
     return cases
 
@@ -120,7 +155,7 @@ def case_results(cases, report):
             continue
         status, reason, steps = 'Unverified', 'Requires human review of the available evidence.', []
         objective = ledger.get(case.get('objective_id'))
-        if objective and objective['expected'] == case['title']:
+        if objective and objective['expected'] == case.get('objective_text', case['title']):
             status = {'Completed': 'Passed', 'Not completed': 'Failed', 'Blocked': 'Blocked',
                       'Not attempted': 'Not attempted'}.get(objective['status'], 'Unverified')
             reason, steps = objective['actual'], objective['steps']

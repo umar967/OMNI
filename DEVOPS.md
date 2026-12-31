@@ -69,3 +69,8 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 | Date | Milestone | Evidence |
 |---|---|---|
 | 2026-12-31 | P2 | Deployed authenticated browser evaluation with Caddy, Docker and one shared browser slot. A Linux network namespace isolates Chromium. The application connects to a pinned public IPv4 address with same-origin GET and HEAD only. Both containers passed health checks. Signed-out inspection, planning, run and feedback requests returned 401. Off-allowlist admin access returned 403. See AWS_DEPLOYMENT.md for rollback. Rollback configuration validated, full rollback drill pending. |
+
+
+### 2026-12-31 — Review plan checks
+
+New browser plans bind evidence to the original objective independently of the displayed test title. Older plans fall back to their saved titles. No database migration is required. Deployment remains pending.

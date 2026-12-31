@@ -7,6 +7,21 @@ from Backend.planning import build_cases, case_results, update_cases
 class PlanningTests(unittest.TestCase):
     person = dict(name='Visitor', technical_skill='basic', criteria=['Search feedback', 'Cart quantity'])
 
+    def test_episode_task_is_separate_from_evidence_checks(self):
+        task = 'play first episode of mere pass tum ho'
+        cases = build_cases(task, self.person, 'live')
+        self.assertTrue(all(task not in c['title'] and task not in c['expected'] for c in cases))
+        check = cases[1]
+        self.assertEqual(check['title'], 'Episode identity and playback')
+        objective = dict(id='objective-2', expected=task, status='Completed', actual='Playing', steps=[2])
+        report = dict(objective_report=dict(objectives=[objective]))
+        self.assertEqual(case_results([check], report)[0]['status'], 'Passed')
+        legacy = dict(check, title=task)
+        del legacy['objective_text']
+        self.assertEqual(case_results([legacy], report)[0]['status'], 'Passed')
+        objective['expected'] = 'Play another show'
+        self.assertEqual(case_results([check], report)[0]['status'], 'Unverified')
+
     def test_shopping_and_persona(self):
         task = 'Search for oil and add 2 oils and 1 soap to the cart'
         cases = build_cases(task, self.person, 'live')
