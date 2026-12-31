@@ -13,6 +13,7 @@ import io
 import os
 import re
 import time
+import shutil
 from threading import BoundedSemaphore
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -34,6 +35,7 @@ from Backend.agents.gemini_requests import GeminiTemporaryError, verify_access, 
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
+from Backend import public_browser
 EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='omni-evaluation')
 CAPACITY = BoundedSemaphore(3)  # One worker and at most two pending evaluations.
 CAPTURES = BoundedSemaphore(1)
@@ -83,6 +85,9 @@ async def local_access(request: Request, call_next):
         if (user["role"] == "admin") != path.startswith("/api/admin/"):
             return JSONResponse({"detail":"This page is unavailable for your role."}, status_code=403)
         if user["role"] == "engineer":
+            if public_browser.enabled() and request.method in ('POST','PUT') and not path.endswith('/stop'):
+                if shutil.disk_usage(db.ROOT).free < 2 * 1024**3:
+                    return JSONResponse({"detail":"Pilot storage is low. Contact the administrator."}, status_code=507)
             scope = db.workspace.set(user["workspace"])
     try:
         response = await call_next(request)
@@ -270,7 +275,13 @@ def check_pilot_origin(method, url):
     if os.getenv('OMNI_CONTAINER_PILOT') == '1':
         if method == 'mobile':
             raise HTTPException(403,'USB testing requires the local dashboard.')
-        if method == 'live' and not allowed:
+        if method == 'live' and public_browser.enabled():
+            try:
+                site = public_browser.origin(url)
+                public_browser.resolve(*site[1:])
+            except ValueError as exc:
+                raise HTTPException(403, public_browser.INVALID) from exc
+        elif method == 'live' and not allowed:
             raise HTTPException(403,'Configure an authorized staging origin before running a browser.')
     if method == 'live' and allowed:
         from Backend.capabilities import validate_target
@@ -307,7 +318,8 @@ def suggest_tasks(body: LibraryBrief):
 @app.post('/api/tasks/inspect')
 async def inspect_tasks(body: InspectionBrief):
     from Backend.capabilities import inspect_site, prioritize
-    check_pilot_origin('live', body.url)
+    import asyncio
+    await asyncio.to_thread(check_pilot_origin, 'live', body.url)
     person = get_record('personas', body.persona_id) if body.persona_id else None
     try:
         inventory = await inspect_site(body.url)
@@ -357,7 +369,10 @@ def validate_task(body: PlanInput):
 
 @app.post('/api/plans',status_code=201)
 def create_plan(body:PlanInput):
-    check_pilot_origin(body.method, body.url)
+    review_only = (body.method == 'live' and os.getenv('OMNI_CONTAINER_PILOT') == '1'
+                   and not os.getenv('OMNI_PILOT_ORIGIN') and not public_browser.enabled())
+    if not review_only:
+        check_pilot_origin(body.method, body.url)
     person = get_record('personas',body.persona_id)
     plan = dict(body.model_dump(), persona=person)
     resolve_plan(plan)
@@ -384,6 +399,8 @@ def create_plan(body:PlanInput):
         raise HTTPException(422, str(exc)) from exc
     item = dict(plan, id=db.identifier(), created_at=db.now(),
                 planner='task_persona_v1', cases=cases)
+    if review_only:
+        item['review_only'] = True
     db.write(db.safe_file('plans',item['id']),item)
     return item
 
@@ -476,7 +493,17 @@ def run_queued(item_id, plan, key, model, submitted):
                 reason = 'Cancelled before execution.' if run.get('stop_requested') else 'Queue wait exceeded five minutes. Start a new evaluation.'
                 progress(item_id,reason,status='failed',stage='failed',error=reason)
                 return
-        evaluate_with_key(item_id,plan,key,model)
+        if public_browser.enabled():
+            if not public_browser.slot.acquire(timeout=20):
+                reason = 'Browser busy. Try again after the current inspection.'
+                progress(item_id,reason,status='failed',stage='failed',error=reason)
+                return
+            try:
+                evaluate_with_key(item_id,plan,key,model)
+            finally:
+                public_browser.slot.release()
+        else:
+            evaluate_with_key(item_id,plan,key,model)
     finally:
         CAPACITY.release()
 
@@ -509,6 +536,10 @@ def verify_settings(body:dict, request:Request):
 @app.post('/api/runs',status_code=202)
 def create_run(body:RunInput, request:Request):
     plan = get_record('plans',body.plan_id)
+    if plan.get('review_only'):
+        raise HTTPException(403, 'Review-only plan. Prepare a new plan on an authorized runner.')
+    if public_browser.enabled() and (plan.get('method') != 'live' or not body.authorized):
+        raise HTTPException(403, 'Confirm authorization for this website before starting.')
     check_pilot_origin(plan.get('method'),plan['url'])
     readiness = resolve_plan(plan)
     if readiness.status == 'blocked':
@@ -523,7 +554,10 @@ def create_run(body:RunInput, request:Request):
     if not valid_model(model) or key == model:
         raise HTTPException(400, 'Choose a valid Gemini model ID.')
     with db.LOCK:
-        if any(r['status'] in ('queued','running') for r in db.records('runs')):
+        runs = db.records('runs')
+        if public_browser.enabled() and sum(str(r.get('created_at',''))[:10] == db.now()[:10] for r in runs) >= 10:
+            raise HTTPException(429,'Daily pilot limit of 10 evaluations reached. Try again after midnight UTC.')
+        if any(r['status'] in ('queued','running') for r in runs):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
         item = {'id':db.identifier(),'provider':'gemini','model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
         if not CAPACITY.acquire(blocking=False):

@@ -2,10 +2,10 @@
 
 ## Current handoff
 
-**Current priority � P1, verified email signup and dashboard access.** Read [AGENTS.md](AGENTS.md) and the latest pilot record below. This sequence supersedes the original numerical order. Do not start advanced infrastructure work based on its number.
+**Current priority — P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Keep admin and SSH restricted. Read AGENTS.md before changes.
 
-1. **P1 (15B subset)** � Anyone with a verified mailbox can register as an engineer. Connect Resend Free, verify DNS, test real delivery and safe cross-network registration, login, logout and private workspaces. Keep SSH and admin access restricted. No public launch until negative tests pass.
-2. **P2 (small pilot)** � Enable safe supervised evaluations on authorized targets, quota limits, isolation, feedback and recoverable backups. Start with a handful of engineers. Record failures and measured costs. Keep browser restrictions until validated.
+1. **2026-12-31** — See Backend/public_browser.py, Backend/isolated-chrome, compose.browser.yaml and AWS_DEPLOYMENT.md. All 356 tests passed including PostgreSQL. AWS browser smoke passed with a mocked model. A separate public HTTPS inspection succeeded.
+2. **Next** — Observe a signed-in engineer completing one approved synthetic-data evaluation with their own Gemini key and reviewing evidence. Measure actual costs, confirm workspace separation and rehearse restoration before expanding. Direct same-origin pages only. No live model call was made during deployment.
 3. **17 and 18** � Prioritize remote MCP and general app testing. Start with one end-to-end workflow per integration. Reuse the authorization, evidence and feedback contracts.
 4. **Later** � Resume remaining infrastructure, load balancing, CI/CD, Terraform, Kubernetes and growth milestones based on measured demand. Expand to the 30-person cohort only after readiness checks. Essential safety work stays a prerequisite throughout.
 

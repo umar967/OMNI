@@ -130,11 +130,35 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(workspaces,['second'])
         self.assertIn('Cancelled',self.client.get('/api/runs/'+first['id']).json()['error'])
 
+    def test_hosted_browser_consent_and_revalidation(self):
+        with patch.dict(os.environ, OMNI_CONTAINER_PILOT='1', OMNI_PUBLIC_BROWSER='1', OMNI_PILOT_ORIGIN=''), \
+                patch('Backend.public_browser.resolve',return_value='8.8.8.8') as resolve, \
+                patch('Backend.app.server.EXECUTOR.submit') as submit:
+            body=dict(url='https://example.org/',instructions='Find help',persona_id='older_user',method='live')
+            plan = self.post('/api/plans',body).json()
+            self.assertFalse(plan.get('review_only'))
+            run = dict(plan_id=plan['id'])
+            self.assertEqual(self.post('/api/runs',run).status_code,403)
+            run['authorized'] = True
+            resolve.side_effect = ValueError()
+            self.assertEqual(self.post('/api/runs',run).status_code,403)
+            submit.assert_not_called()
+            resolve.side_effect = None
+            self.assertEqual(self.post('/api/runs',run).status_code,202)
+
     def test_pilot_requires_explicit_staging_origin(self):
         with patch.dict(os.environ,OMNI_CONTAINER_PILOT='1',OMNI_PILOT_ORIGIN=''):
             body=dict(url='https://example.com/',instructions='Find help',persona_id='older_user',method='live')
-            self.assertEqual(self.post('/api/plans',body).status_code,403)
+            body['instructions'] = 'Play episode 1 of "RUTBA"'
+            preview = self.post('/api/plans',body)
+            self.assertEqual(preview.status_code,201)
+            self.assertTrue(preview.json()['review_only'])
+            self.assertTrue(preview.json()['cases'])
+            self.assertEqual(preview.json()['instructions'],body['instructions'])
+            run = {'plan_id':preview.json()['id']}
+            self.assertEqual(self.post('/api/runs',run).status_code,403)
             os.environ['OMNI_PILOT_ORIGIN']='https://example.com'
+            self.assertEqual(self.post('/api/runs',run).status_code,403)
             self.assertEqual(self.post('/api/plans',body).status_code,201)
             self.assertEqual(self.post('/api/plans',dict(body,url='https://other.test/')).status_code,403)
 

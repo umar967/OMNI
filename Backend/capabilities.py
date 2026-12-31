@@ -11,6 +11,7 @@ from playwright.async_api import async_playwright, Error
 
 from Backend.action_safety import same_origin
 
+from Backend import public_browser
 _slots = BoundedSemaphore(2)
 
 SIGNALS = (
@@ -61,6 +62,8 @@ def prioritize(library, inspection):
 
 
 def browser_options(headless=True):
+    if public_browser.enabled():
+        return public_browser.launch()
     if os.getenv('OMNI_CONTAINER_PILOT') == '1':
         return dict(headless=True, chromium_sandbox=True)
     return dict(channel='chrome',headless=headless)
@@ -82,6 +85,7 @@ def validate_target(url):
 
 
 async def _read(browser, url):
+    reader = await asyncio.to_thread(public_browser.Reader, url, 15) if public_browser.enabled() else None
     async with await browser.new_context(service_workers='block', accept_downloads=False,
                                          viewport={'width':1366, 'height':768}) as context:
         page = await context.new_page()
@@ -99,6 +103,13 @@ async def _read(browser, url):
                         (req.frame != page.main_frame or counts['requests'] != 1))):
                 counts['blocked'] += 1
                 return await route.abort()
+            if reader:
+                try:
+                    reply = await asyncio.to_thread(reader.fetch, req.url, req.method)
+                    return await route.fulfill(**reply)
+                except Exception:
+                    counts['blocked'] += 1
+                    return await route.abort()
             # route.continue_ can follow redirects outside the interception callback.
             response = await route.fetch(max_redirects=0, timeout=6000)
             try:
@@ -133,7 +144,8 @@ async def _read(browser, url):
 
 async def inspect_site(url):
     validate_target(url)
-    if not _slots.acquire(blocking=False):
+    slots = public_browser.slot if public_browser.enabled() else _slots
+    if not slots.acquire(blocking=False):
         raise RuntimeError('Inspection is busy. Try again when another scan finishes.')
     try:
         async with async_playwright() as pw:
@@ -142,4 +154,4 @@ async def inspect_site(url):
     except (Error, asyncio.TimeoutError, ValueError, AttributeError):
         raise RuntimeError('Inspection unavailable. Check Chrome and the direct staging URL. You can still suggest tasks without inspection.') from None
     finally:
-        _slots.release()
+        slots.release()

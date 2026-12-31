@@ -3,6 +3,7 @@
 !alembic.ini
 !Backend/*.py
 !Backend/*.js
+!Backend/isolated-chrome
 !Backend/task_patterns.json
 !Backend/flow_catalog.json
 !Backend/agents/*.py

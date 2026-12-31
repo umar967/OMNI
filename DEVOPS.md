@@ -63,3 +63,9 @@ Resend confirmed myomni.tech for outbound email in Tokyo. DKIM and both sending 
 On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.
 
 The subsequent engineer workspace migration verified 454/454 file checksums and 175 PostgreSQL documents. The AWS dashboard index returned 42 browser, 4 mobile and 2 screenshot reports, 2 projects and 9 personas. These imported records are historical data, not new pilot usage. Local copies were retained.
+
+### Hosted browser pilot
+
+| Date | Milestone | Evidence |
+|---|---|---|
+| 2026-12-31 | P2 | Deployed authenticated browser evaluation with Caddy, Docker and one shared browser slot. A Linux network namespace isolates Chromium. The application connects to a pinned public IPv4 address with same-origin GET and HEAD only. Both containers passed health checks. Signed-out inspection, planning, run and feedback requests returned 401. Off-allowlist admin access returned 403. See AWS_DEPLOYMENT.md for rollback. Rollback configuration validated, full rollback drill pending. |

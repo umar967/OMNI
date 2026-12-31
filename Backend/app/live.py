@@ -8,6 +8,7 @@ from Backend.objectives import assess_report, final_inspection, record_navigatio
 from Backend.action_journal import ActionJournal
 from Backend.action_safety import install_navigation_guard
 from Backend.capabilities import browser_options
+from Backend import public_browser
 
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 from Backend.explore_website import observe, execute, release
@@ -72,6 +73,7 @@ def run_live(item_id, plan, progress):
 
     try:
         check_stop()
+        reader = public_browser.Reader(plan['url'], budget.seconds) if public_browser.enabled() else None
         with sync_playwright() as p:
             browser = p.chromium.launch(**browser_options(headless=False))
             try:
@@ -79,11 +81,17 @@ def run_live(item_id, plan, progress):
                 context.set_default_timeout(6000)
                 context.set_default_navigation_timeout(30000)
                 install_navigation_guard(context, plan['url'])
-                if os.getenv('OMNI_PILOT_ORIGIN'):
+                if reader or os.getenv('OMNI_PILOT_ORIGIN'):
                     from Backend.action_safety import same_origin
                     def pilot_route(route):
                         if route.request.method not in ('GET','HEAD') or not same_origin(route.request.url, plan['url']):
                             return route.abort()
+                        if reader:
+                            try:
+                                reply = reader.fetch(route.request.url, route.request.method)
+                            except Exception:
+                                return route.abort()
+                            return route.fulfill(**reply)
                         if os.getenv('OMNI_CONTAINER_PILOT') == '1':
                             # Require a direct URL. Redirect hops can escape routing callbacks.
                             response = route.fetch(max_redirects=0,timeout=10000)

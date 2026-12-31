@@ -13,7 +13,7 @@ myomni.tech {
         method POST PUT PATCH DELETE
         not header Origin https://myomni.tech
     }
-    @closed path /docs* /openapi.json /redoc* /api/runs* /api/tasks/inspect* /api/capture* /api/gemini*
+    @closed path /docs* /openapi.json /redoc* /api/capture* /api/gemini*
     @private {
         not remote_ip {$OMNI_OPERATOR_CIDR}
         path /api/admin*
@@ -21,7 +21,7 @@ myomni.tech {
     @writes {
         not remote_ip {$OMNI_OPERATOR_CIDR}
         not method GET HEAD
-        not path /api/auth/signup /api/auth/login /api/auth/logout
+        not path /api/auth/signup /api/auth/login /api/auth/logout /api/tasks/inspect /api/tasks/suggest /api/plans /api/plans/* /api/runs /api/runs/*/stop /api/reports/*/feedback /api/projects /api/personas /api/personas/validate
     }
     route {
         respond @badOrigin 403

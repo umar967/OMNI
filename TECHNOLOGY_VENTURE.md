@@ -96,3 +96,9 @@ Resend confirmed myomni.tech for outbound email in Tokyo. DKIM and both sending 
 On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.
 
 The subsequent engineer workspace migration verified 454/454 file checksums and 175 PostgreSQL documents. The AWS dashboard index returned 42 browser, 4 mobile and 2 screenshot reports, 2 projects and 9 personas. These imported records are historical data, not new pilot usage. Local copies were retained.
+
+### Hosted browser pilot
+
+| Date | Milestone | Evidence |
+|---|---|---|
+| 2026-12-31 | P2 | Enabled a limited public website pilot on existing AWS capacity. No new paid resources provisioned. Incremental credit consumption, developer hours, real Gemini usage, revenue and conversion remain unmeasured. Cap each workspace at 10 evaluation starts per UTC day. Exclude simulated smoke tests and imported reports from customer KPIs. |

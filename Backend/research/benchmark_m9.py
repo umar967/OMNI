@@ -147,11 +147,13 @@ def visit(ctx, case, output, actor=None):
         with page.expect_response('**/api/tasks/inspect') as response:
             page.get_by_text('Prepare review plan →').click()
         signals = response.value.json()['inspection']['signals']
+        page.get_by_text('Optional related tasks').click()
         first = page.locator('#task-suggestions [data-action="use-suggestion"]').first
         actual = first.get_attribute('data-id')
         if actual != expected:
             raise AssertionError((code,actual,expected,signals))
         first.click()
+        page.locator("#instructions").wait_for()
     if code in ('chosen','correct','wrong','inline'):
         endpoint = dict(strategy='cart_product',expected_url=origin+dict(wrong='/wrong-cart',inline='/inline').get(code,'/cart'),
                         container_selector='#cart',ready_selector='[role=status]',item_selector='.item',

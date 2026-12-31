@@ -72,3 +72,17 @@ For the registration-only rollout, render Caddyfile.pilot with OMNI_OPERATOR_CID
 On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.
 
 The subsequent engineer workspace migration verified 454/454 file checksums and 175 PostgreSQL documents. The AWS dashboard index returned 42 browser, 4 mobile and 2 screenshot reports, 2 projects and 9 personas. These imported records are historical data, not new pilot usage. Local copies were retained.
+
+### 2026-12-31 — Authenticated website runner
+
+This supersedes the registration-only instructions. Use the existing single-worker web service. Build the Dockerfile on Linux x86-64 with the included headless shell, util-linux unshare and existing seccomp profile. The deployed image layers the reviewed files onto the previous pilot image. Preserve the database and /data volumes. Keep the backend loopback binding and Caddy operator header overwrite.
+
+Use compose.pilot.yaml, compose.resend.yaml and compose.browser.yaml in that order, with --env-file .browser.env containing OMNI_HOST_IPV4 set to the server public IPv4. Leave OMNI_PILOT_ORIGIN empty for public mode. Render Caddyfile.pilot with the existing operator /32, validate with caddy validate and reload. Check health, registered account isolation and mail secret mount after each restart. Sessions and pending verification codes expire on restart.
+
+The isolated browser has no external interface. A separate application reader resolves a public IPv4 at visit start and connects only to that address. TLS checks the hostname. Only direct standard-port same-origin GET and HEAD are served. No redirects, cookies, cross-origin CDNs, sockets, authenticated flows, payments or form submissions. Use the final URL. Some modern apps and video players will be incomplete. Local sites require local OMNI. Public mode is opt-in and existing review-only plans remain non-executable.
+
+One browser at a time across scans and runs. One evaluation worker and two queue places. Five-minute queue timeout and five-minute browser budget at action boundaries. Provider requests and review can extend elapsed time. Up to 360 requests per visit, 6 MiB per response and 48 MiB total, 10 runs per workspace per UTC day and a 2 GiB disk reserve for new engineer writes. Monitor storage and credit balance. No automatic evidence deletion.
+
+Rollback on this host by restoring /etc/caddy/Caddyfile.pre-browser to /etc/caddy/Caddyfile and reloading Caddy first. Retag omni-pilot:pre-browser as omni-pilot:local and recreate only web with the pilot and resend files, omitting the browser overlay. Restore the previous restart policy. Never remove volumes. Both configurations validated. Live rollback was not exercised.
+
+Deployment checks passed for the hosted HTTPS assets, read-only example.com inspection, 48 imported reports and 2 projects. A disposable offline container passed a mocked API journey. Live signed-in Gemini verification remains pending.

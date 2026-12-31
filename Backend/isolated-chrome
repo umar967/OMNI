@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+set -- /opt/browser/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell "$@"
+test -x "$1"
+exec /usr/bin/unshare --user --map-current-user --net -- "$@"

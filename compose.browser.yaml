@@ -1,0 +1,9 @@
+services:
+  web:
+    environment:
+      OMNI_PUBLIC_BROWSER: "1"
+      OMNI_HOST_IPV4: ${OMNI_HOST_IPV4:?Set the pilot public address}
+      OMNI_EXECUTION_TIMEOUT_SECONDS: "300"
+    restart: unless-stopped
+    ulimits:
+      core: 0

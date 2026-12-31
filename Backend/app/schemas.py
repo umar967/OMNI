@@ -141,6 +141,7 @@ class FeedbackInput(BaseModel):
 
 
 class RunInput(BaseModel):
+    authorized: bool = Field(default=False, strict=True)
     technical_analysis: bool = Field(default=False, strict=True)
     plan_id: str
     model: str | None = None

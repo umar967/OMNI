@@ -1,5 +1,6 @@
 import { adminPanel } from "./pages/admin.js";
 let identity;
+let selectedBrief;
 import { api } from "./api.js";
 import { state, persist } from "./state.js";
 import { toast, empty, link } from "./components/ui.js";
@@ -7,7 +8,7 @@ import { layout, breadcrumb } from "./components/layout.js";
 import { dashboard } from "./pages/dashboard.js";
 import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
-import { deck, plan, execution, credentialControls, taskSuggestions } from "./pages/testing.js";
+import { deck, plan, execution, credentialControls } from "./pages/testing.js";
 import { reports, report, reportPanel, filteredRows } from "./pages/reports.js";
 import { settings, login, onboarding } from "./pages/settings.js";
 import { captureScroll } from "./scroll.js";
@@ -167,7 +168,10 @@ async function route() {
     try {
       await Promise.all((dependencies[page] || []).map(loadList));
       if (rev !== revision) return;
-      if (page === "deck") state.draft = {};
+      if (page === "deck") {
+        state.draft = selectedBrief || {};
+        selectedBrief = undefined;
+      }
       if (page === "deck" && itemId?.startsWith("persona-")) state.draft.persona_id = itemId.slice(8);
       if (page === "deck" && itemId) {
         let p = state.projects.find((p) => p.id === itemId);
@@ -224,7 +228,7 @@ async function suggestTasks(inspect, inspection) {
     if (!["http:", "https:"].includes(site.protocol) || site.username || site.password)
       throw new Error("Enter a website address without credentials.");
     if (!approvedInspections.has(site.origin)) {
-      if (!window.confirm(`Inspect ${site.origin}?\n\nConfirm that you control this test site and it contains only synthetic data. This approval lasts until you refresh, close this tab or sign out.`)) return;
+      if (!window.confirm(`Inspect ${site.origin}?\n\nConfirm that you have permission to test this site and will use only synthetic data. This approval lasts until you refresh, close this tab or sign out.`)) return;
       approvedInspections.add(site.origin);
     }
   }
@@ -249,16 +253,12 @@ async function suggestTasks(inspect, inspection) {
       if (fallback.status !== 403) throw fallback;
       throw new Error(message + " Task suggestions are also disabled here.");
     }
-    result.message = message + " Suggestions use only the objective and persona. " + result.message;
+    result.inspectionNotice = message;
   }
   if (!panel?.isConnected || $("#instructions").value !== objective || $("#target").value !== url || $("#persona").value !== persona_id) return;
   if (inspection) result.inspection = inspection;
   state.draft._suggestions = result;
-  panel.innerHTML = taskSuggestions(result);
-  if (inspect && !result.inspection) {
-    panel.scrollIntoView({block:"start"});
-    return;
-  }
+
   return result;
 }
 
@@ -359,7 +359,8 @@ document.addEventListener("click", (event) => {
       if (!choice || library.objective !== draft.instructions || draft.method !== "live") break;
       draft.instructions = choice.instructions;
       draft.library_selection = {objective: library.objective, id};
-      draw();
+      selectedBrief = draft;
+      navigate("deck");
       break;
     }
     case "restore-brief":
@@ -569,17 +570,15 @@ document.addEventListener("submit", (event) => {
           try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
-        if (state.draft.method === "live" && !state.draft._suggestions?.inspection) {
+        if (state.draft.method === "live" && !state.draft._suggestions) {
           const ranked = await suggestTasks(true);
           if (!ranked || !form.isConnected) return;
-          if (!condition && !state.draft.library_selection && ranked.suggestions.length) {
-            $("#task-suggestions").scrollIntoView({block:"start"});
-            return;
-          }
         }
         const {endpoint, _suggestions, ...brief} = state.draft;
         if (brief.method !== "mobile") delete brief.device_serial;
         state.plan = await api("/plans", { method: "POST", body: {...brief, task_contract} });
+        state.relatedTasks = !condition && !brief.library_selection && _suggestions?.suggestions.length
+          ? {planId:state.plan.id, library:_suggestions} : null;
         navigate(`plan/${state.plan.id}`);
         break;
       case "engineer-feedback": {
@@ -591,6 +590,7 @@ document.addEventListener("submit", (event) => {
         break;
       }
       case "plan":
+        if (state.plan.review_only) throw new Error("This plan is for review only.");
         if (state.health?.provider !== "gemini") {
           throw new Error("This backend does not support Gemini BYOK evaluations. Restart OMNI with start.ps1 from the current checkout, then reopen the review plan.");
         }
@@ -603,7 +603,7 @@ document.addEventListener("submit", (event) => {
         state.run = await api("/runs", {
           method: "POST",
           geminiKey: active.key,
-          body: { plan_id: state.plan.id, model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
+          body: { plan_id: state.plan.id, authorized: values.authorized === "on", model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
         });
         navigate(`execution/${state.run.id}`);
         break;

@@ -10,6 +10,7 @@ RUN PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000 python -m playwright install -
 RUN useradd --create-home --uid 10001 omni && mkdir /data .omni-db && chown omni /data .omni-db
 COPY alembic.ini .
 COPY Backend Backend
+RUN sed -i 's/\r$//' Backend/isolated-chrome && chmod 755 Backend/isolated-chrome
 COPY Frontend Frontend
 COPY --chown=omni:omni Backend/personas /data/personas
 USER omni
