@@ -125,3 +125,7 @@ A 20-step run now targets 20 evidence files instead of 40. Actual disk and bandw
 ### Milestone 17A — Local MCP over HTTP
 
 The MCP feasibility test reused the existing laptop, Chrome and a simulated provider. No new cloud resources or paid model calls were used. Customer demand, hosted operating costs and compatibility with commercial assistant clients remain unmeasured.
+
+### Milestone 17B — Dashboard authorization for MCP
+
+The local prototype supports assistant-initiated evaluation requests with engineer consent before model use. The test used local infrastructure and simulated replies. No new cloud resources or paid API calls were used. Adoption, hosted client compatibility and customer savings are unmeasured.

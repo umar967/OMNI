@@ -121,7 +121,9 @@ Use one milestone per chat. All items below are planned unless explicitly marked
 
 **17A implemented locally.** See [Streamable HTTP instructions](local_mcp/README.md). The Python MCP SDK exercised all ten HTTP tools and the existing eleven stdio tools against synthetic staging data with real Chrome and mocked Gemini. Single-engineer, loopback-only access. No public endpoint.
 
-**17B next.** Replace local desktop prompts and temporary bridge access with scoped OAuth grants and dashboard consent bound to the engineer, plan, model and budget. Provide revocation and hosted report links. Keep keys outside tool inputs and outputs. Test tenant isolation again with concurrent hosted grants.
+**17B local OAuth pilot implemented.** [Setup and integration tests](local_mcp/README.md). Local opt-in only. One preregistered public client, S256 PKCE, four scopes, per-session grants, dashboard run consent, cancellation and report links. The integrated server exposes nine tools. Standalone site inspection remains in 17A. Tests use two engineers, Chrome, Python MCP SDK and mocked model responses. No cloud endpoint or hosted assistant connection.
+
+**17C prerequisites.** Configure trusted HTTPS origin and callback registration for each real client, protect discovery and authorization routes through the reverse proxy, enforce request limits and review grant storage and revocation for the deployment lifecycle. The current loopback configuration refuses hosted mode. Retest workspace isolation and key handling before public access.
 
 **17C–D pending.** Deploy separately after access controls are tested. Verify each assistant individually and document compatibility. Preserve pending survey and screenshot release work.
 

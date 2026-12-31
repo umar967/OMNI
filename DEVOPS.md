@@ -92,3 +92,7 @@ The dashboard and CLI mark new browser journal entries after_only. Each step att
 ### Milestone 17A — Local MCP over HTTP
 
 The optional local Streamable HTTP bridge binds to 127.0.0.1:8765/mcp with a short-lived bearer token and one engineer per process. Six tools are enabled by default and ten in run mode. The original stdio flow remains available. Checks cover origin rejection, payload limits, session expiry, logout and scope denial. No AWS configuration or public routing changed. Keep this bridge off public networks.
+
+### Milestone 17B — Dashboard authorization for MCP
+
+The local OAuth service is opt-in and uses the backend virtual environment. It supports one registered loopback callback, S256 PKCE, scoped access tokens, revocation, and single-use dashboard approvals. Restarting the worker clears in-memory grants. The hosted container refuses this development mode. No AWS, DNS, database or reverse proxy migration is part of 17B.

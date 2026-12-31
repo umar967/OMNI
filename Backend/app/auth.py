@@ -57,7 +57,10 @@ def public(user):
 def session(request: Request):
     user = identify(request)
     if user:
-        return public(user)
+        data = public(user)
+        if os.getenv('OMNI_MCP_LOCAL') == '1' and user['role'] == 'engineer':
+            data['mcp'] = True
+        return data
     return {"role": None}
 
 

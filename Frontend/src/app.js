@@ -7,6 +7,7 @@ function renderAnalytics(filters) {
   document.getElementById("survey-analytics").innerHTML = result.html;
 }
 
+import { connections } from "./pages/connections.js";
 import { adminPanel } from "./pages/admin.js";
 let identity;
 let selectedBrief;
@@ -92,6 +93,7 @@ function draw({ preserveScroll = true } = {}) {
     execution,
     reports,
     report,
+    connections: () => connections(state.connections, itemId, sessionCredentials()?.model),
     feedback: () => survey(state.survey),
     settings: () => settings(Boolean(sessionCredentials()), itemId),
   };
@@ -152,6 +154,7 @@ async function route() {
   [page, itemId] = location.hash.slice(1).split("/");
   page ||= "dashboard";
   if (!identity.role) {
+    if (page === "connections" && /^[A-Za-z0-9_-]{20,100}$/.test(itemId || "")) sessionStorage.setItem("omni:connect",itemId);
     page = page === "signup" ? "signup" : "login";
     history.replaceState(history.state, "", "#" + page);
     $("#app").innerHTML = login(page);
@@ -183,6 +186,11 @@ async function route() {
     try {
       await Promise.all((dependencies[page] || []).map(loadList));
       if (rev !== revision) return;
+      if (page === "connections") {
+        const data = await api("/connections?key="+encodeURIComponent(itemId || ""));
+        if (rev !== revision) return;
+        state.connections = data;
+      }
       if (page === "feedback" || (page === "dashboard" && state.reports.length >= 3)) {
         const info = page === "feedback" ? await api("/survey") : await api("/survey").catch(()=>null);
         if (rev !== revision) return;
@@ -399,6 +407,27 @@ document.addEventListener("click", (event) => {
       delete state.draft.library_selection;
       delete state.draft.endpoint;
       draw();
+      break;
+    case "disconnect":
+      busy(async () => {
+        await api("/connections/"+encodeURIComponent(id)+"/revoke",{method:"POST"});
+        state.connections = await api("/connections");
+        draw();
+      });
+      break;
+    case "connection-approve":
+    case "connection-deny":
+      busy(async () => {
+        const approve = action === "connection-approve";
+        const run = state.connections.request.kind === "run";
+        const credentials = sessionCredentials();
+        if (run && approve && credentials?.model !== state.connections.request.model)
+          throw new Error("Configure the requested model and key in Settings first.");
+        const response = await api("/connections/"+encodeURIComponent(itemId),{
+          method:"POST",body:{approve},geminiKey:run && approve ? credentials.key : undefined});
+        if (response.redirect) location.replace(response.redirect);
+        else navigate(response.run_id ? "execution/"+response.run_id : "connections");
+      });
       break;
     case "dismiss-survey":
       busy(async () => {
@@ -789,6 +818,13 @@ window.addEventListener("pageshow", event => {
 });
 api("/auth/session").then(user => {
   identity = user;
+  state.mcp = user.mcp;
+  if (user.role) {
+    const pending = sessionStorage.getItem("omni:connect");
+    sessionStorage.removeItem("omni:connect");
+    if (pending && state.mcp && /^[A-Za-z0-9_-]{20,100}$/.test(pending))
+      history.replaceState(history.state,"","#connections/"+pending);
+  }
   if (user.username) {
     const saved = localStorage.getItem("omni:name:" + user.username);
     state.preferences.name = [saved, user.display_name, user.username.split("@")[0]]

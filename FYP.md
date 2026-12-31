@@ -91,3 +91,7 @@ New browser journeys save one masked viewport image after each step. Both page o
 ### Milestone 17A — Local MCP over HTTP
 
 The local HTTP bridge completed persona selection, task generation, staging inspection, planning, authorized evaluation, status polling and report retrieval. A second run exercised cancellation. The Python MCP SDK and Chrome ran against synthetic fixtures with simulated Gemini replies. Tests covered denial across engineer workspaces and handling of untrusted report fields. Hosted assistants remain untested.
+
+### Milestone 17B — Dashboard authorization for MCP
+
+The integrated local MCP service can request a browser evaluation with dashboard approval. The engineer reviews the task, site, selected checks, persona, model and interaction ceiling. A temporary Chrome fixture and the Python MCP SDK exercised account consent, approval, execution and report retrieval using a simulated model. Two sessions verified workspace separation. Hosted assistant compatibility remains untested.

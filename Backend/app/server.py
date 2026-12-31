@@ -53,8 +53,14 @@ async def lifespan(app):
                     db.write(db.safe_file("runs", run["id"]), run)
         finally:
             db.workspace.reset(token)
-    yield
+    if MCP_ENABLED:
+        async with mcp.session_manager.run():
+            yield
+    else:
+        yield
 
+
+MCP_ENABLED = os.getenv('OMNI_MCP_LOCAL') == '1'
 app = FastAPI(title='OMNI local API', lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1500, compresslevel=4)
 from . import survey
@@ -73,7 +79,20 @@ async def local_access(request: Request, call_next):
     host = (request.headers.get('host') or '').split(':')[0]
     if host not in ('localhost','127.0.0.1','testserver'):
         return JSONResponse({'detail':'OMNI is a local-only application.'}, status_code=403)
-    if request.method in ('POST','PUT','PATCH','DELETE'):
+    protocol = MCP_ENABLED and request.url.path in ('/mcp','/token','/authorize','/revoke')
+    if protocol:
+        if request.headers.get('host') != MCP_BASE.removeprefix('http://') or request.headers.get('origin', MCP_BASE) != MCP_BASE:
+            return JSONResponse({'error':'invalid_request'},status_code=403)
+        if request.method == 'POST':
+            length = request.headers.get('content-length','')
+            if not length.isdigit() or len(length)>6 or int(length)>65536:
+                return JSONResponse({'error':'invalid_request'},status_code=413)
+            if request.url.path == '/token':
+                from urllib.parse import parse_qs
+                fields = parse_qs((await request.body()).decode('ascii','replace'),keep_blank_values=True)
+                if fields.get('resource') != [MCP_BASE+'/mcp'] or any(len(v)!=1 for v in fields.values()):
+                    return JSONResponse({'error':'invalid_target'},status_code=400)
+    elif request.method in ('POST','PUT','PATCH','DELETE'):
         origin = request.headers.get('origin')
         if request.headers.get('x-omni-client') != 'workspace' or (origin and urlsplit(origin).netloc != request.headers.get('host')):
             return JSONResponse({'detail':'Use the local OMNI workspace to make changes.'}, status_code=403)
@@ -97,6 +116,8 @@ async def local_access(request: Request, call_next):
     finally:
         if scope is not None:
             db.workspace.reset(scope)
+    if MCP_ENABLED:
+        response.headers['X-Frame-Options'] = 'DENY'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
     response.headers['Cache-Control'] = 'private, no-cache' if path.startswith('/src/') else 'no-store'
@@ -413,13 +434,15 @@ def get_plan(item_id:str):
 
 @app.put('/api/plans/{item_id}')
 def update_plan(item_id:str,body:PlanUpdate):
-    item = get_record('plans',item_id)
-    try:
-        item['cases'] = update_cases(item['cases'], body.cases)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    db.write(db.safe_file('plans',item_id),item)
-    return item
+    # Serialize edits with the MCP consent snapshot check and dispatch.
+    with db.LOCK:
+        item = get_record('plans',item_id)
+        try:
+            item['cases'] = update_cases(item['cases'], body.cases)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        db.write(db.safe_file('plans',item_id),item)
+        return item
 
 @app.get('/api/runs/{item_id}')
 def get_run(item_id:str, since:str=''):
@@ -629,4 +652,13 @@ def get_evidence_image(item_id:str, filename:str):
     return FileResponse(path, media_type='image/png')
 
 FRONTEND = Path(__file__).resolve().parents[2] / 'Frontend'
-app.mount('/',StaticFiles(directory=FRONTEND,html=True),name='frontend')
+if MCP_ENABLED:
+    from . import mcp_service
+    if os.getenv('OMNI_CONTAINER_PILOT') == '1':
+        raise RuntimeError('Local MCP development mode is disabled in hosted deployments.')
+    MCP_BASE = 'http://127.0.0.1:' + str(int(os.getenv('OMNI_MCP_PORT','8000')))
+    mcp, transport = mcp_service.install(app, MCP_BASE, 'http://127.0.0.1:8766/callback')
+    transport.mount('/',StaticFiles(directory=FRONTEND,html=True),name='frontend')
+    app.mount('/',transport)
+else:
+    app.mount('/',StaticFiles(directory=FRONTEND,html=True),name='frontend')

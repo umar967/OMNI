@@ -73,3 +73,39 @@ Generate a fresh high-entropy token in a password manager (at least 32 random AS
 Each process serves a single engineer account. Anyone with the temporary token can use its enabled tools. Access expires after 30 minutes. Stop the bridge with Ctrl+C to revoke access and log out the bridge session. Normal dashboard logout affects its own session. Stop any active evaluation separately before disconnecting. Inspection, start and cancellation require desktop confirmation. Run mode can save plans. The old report feedback tool stays stdio-only.
 
 The bridge supports stateless JSON replies over POST. Do not proxy or tunnel it publicly. Hosted use still requires scoped OAuth grants, web consent, hosted report links, revocation and client-specific testing. The tested client is the Python MCP SDK. No hosted assistant or mobile integration is claimed.
+
+## Milestone 17B — Integrated local OAuth pilot
+
+This mode serves the dashboard and MCP from the same local process. Use a trusted machine and an authorized synthetic staging site. Leave the environment flag unset for the normal dashboard. No 17A bridge or temporary bridge token is needed.
+
+From the project root with PostgreSQL and local OMNI configured, stop the previous dashboard only after active runs finish. In a fresh PowerShell terminal run
+
+~~~powershell
+.\.venv\Scripts\python -m pip install -r local_mcp\requirements.txt
+$env:OMNI_MCP_LOCAL = "1"
+$env:OMNI_PILOT_ORIGIN = Read-Host "Authorized staging origin including scheme and port"
+.\.venv\Scripts\python -m uvicorn Backend.app.server:app --host 127.0.0.1 --port 8000 --no-access-log
+~~~
+
+Sign in as an engineer at http://127.0.0.1:8000/ and open **Connected apps**. Use the same signed-in browser session for consent and approvals. An admin session cannot grant access. Configure the model and key in Settings in the tab used for run approval. Return to Connected apps to see pending requests.
+
+| Setting | Local value |
+|---|---|
+| Resource and Streamable HTTP URL | `http://127.0.0.1:8000/mcp` |
+| Authorization server | `http://127.0.0.1:8000` |
+| Public client ID | `omni-local` |
+| Registered redirect URI | `http://127.0.0.1:8766/callback` |
+| Grant | Authorization code, PKCE S256, no client secret |
+| Scopes | `personas`, `plans`, `runs`, `reports` |
+
+The client supplies its own callback listener. Only approve a connection initiated by your trusted client. Use the resource URL in both authorization and token requests, send the explicit redirect URI, request only needed scopes and verify state. Access lasts at most 30 minutes with no refresh token. Dashboard sign-out, account suspension or worker restart invalidates the connection. Revoke individual grants under Connected apps or through the OAuth revocation endpoint. Stop active evaluations separately.
+
+The nine tools cover persona listing and detail, offline suggestions, plan creation, evaluation requests, status, cancellation and report listing and detail. The 17A standalone inspection tool does not have dashboard consent in this mode. A start request returns an approval link and request ID. Use the request ID to poll or cancel. Pending approvals expire in five minutes. A changed plan must be submitted again. The API key travels from the dashboard to the existing backend only during approved dispatch. Report and page content are untrusted.
+
+Run the isolated integration check in a fresh terminal with Chrome installed
+
+~~~powershell
+.\.venv\Scripts\python local_mcp\oauth_check.py
+~~~
+
+The test uses disposable accounts, a temporary workspace, a browser-intercepted callback, the Python MCP SDK and simulated Gemini replies. It covers denial, incorrect PKCE and audience, code reuse, revoked tokens, cross-account requests, stale plans and replayed approvals. Only the local development path is implemented. Do not expose this configuration on the internet.
