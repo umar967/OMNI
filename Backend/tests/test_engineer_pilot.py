@@ -105,9 +105,21 @@ class PilotTests(unittest.TestCase):
             page.get_by_text('Test this website',exact=False).click()
             page.locator('#instructions').fill('Test shopping for beard oils')
             page.locator('#persona').select_option('first_time_user')
-            page.locator('#inspect-authorized').check()
+            self.assertEqual(page.locator('#inspect-authorized').count(), 0)
+            prompts = []
+            def confirm_site(dialog):
+                prompts.append(dialog.message)
+                if len(prompts) == 2:
+                    dialog.accept()
+                else:
+                    dialog.dismiss()
+            page.on('dialog', confirm_site)
+            self.assertEqual(page.locator('[data-action="inspect-tasks"],[data-action="suggest-tasks"]').count(), 0)
+            inspect = page.get_by_text('Prepare review plan →')
+            inspect.click()
+            self.assertEqual(len(prompts), 1)
             with page.expect_request('**/api/tasks/inspect') as inspection:
-                page.get_by_role('button', name='Inspect website').click()
+                inspect.click()
             self.assertNotIn('x-omni-gemini-key', inspection.value.headers)
             page.get_by_text('Starting page signals').wait_for()
             first = page.locator('#task-suggestions [data-action="use-suggestion"]').first
@@ -137,10 +149,18 @@ class PilotTests(unittest.TestCase):
             factory.assert_not_called()
             page.goto(f'http://127.0.0.1:{port}/#deck')
             page.locator('#target').fill(url)
-            page.locator('#task-preset').select_option('shopping-cart')
-            self.assertEqual(page.locator('#instructions').input_value(), 'Add 2 beard oils to the cart')
+            self.assertEqual(page.locator('#task-preset').count(), 0)
+            page.locator('#instructions').fill('Test shopping for beard oils')
+            page.locator('#persona').select_option('first_time_user')
+            with page.expect_response('**/api/tasks/inspect'):
+                inspect.click()
+            self.assertEqual(len(prompts), 2)
+            page.locator('#target').fill('https://different.example.invalid/')
+            inspect.click()
+            self.assertIn('https://different.example.invalid', prompts[2])
+            page.remove_listener('dialog', confirm_site)
+            page.locator('#target').fill(url)
             page.locator('#instructions').fill('Open the product details')
-            self.assertEqual(page.locator('#task-preset').input_value(), '')
             page.locator('#persona').select_option('first_time_user')
             page.get_by_text('Prepare review plan →').click()
             page.locator('#planform').wait_for()

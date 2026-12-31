@@ -129,6 +129,7 @@ def setup(stack, workspace):
     page.locator('#provider-key').fill('m9-dummy-key')
     page.get_by_text('Save configuration').click()
     page.locator('#remove-key:enabled').wait_for()
+    page.on('dialog', lambda dialog: dialog.accept() if dialog.message.startswith('Inspect ' + origin + '?') else dialog.dismiss())
     return page,base,origin,client.return_value.__enter__.return_value.models.generate_content
 
 
@@ -143,9 +144,8 @@ def visit(ctx, case, output, actor=None):
     page.locator('#instructions').fill(brief)
     signals = {}
     if expected:
-        page.locator('#inspect-authorized').check()
         with page.expect_response('**/api/tasks/inspect') as response:
-            page.get_by_role('button',name='Inspect website').click()
+            page.get_by_text('Prepare review plan →').click()
         signals = response.value.json()['inspection']['signals']
         first = page.locator('#task-suggestions [data-action="use-suggestion"]').first
         actual = first.get_attribute('data-id')

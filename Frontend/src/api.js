@@ -19,15 +19,18 @@ export async function api(path, { method = "GET", body, geminiKey } = {}) {
       "Cannot reach the OMNI backend. Start it with start.ps1, then refresh.",
     );
   }
-  const data = await response.json();
+  const data = await response.json().catch(error => {
+    if (response.ok) throw error;
+    return {detail: "This action is unavailable on this host."};
+  });
   if (response.status === 401 && !path.startsWith("/auth/")) location.reload();
   if (!response.ok) {
     const detail = data.detail;
-    throw new Error(
+    throw Object.assign(new Error(
       Array.isArray(detail)
         ? detail.map((x) => x.msg).join(" · ")
         : detail || "The request failed.",
-    );
+    ), {status: response.status});
   }
   return data;
 }

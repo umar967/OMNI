@@ -26,7 +26,7 @@ export function navigate(to) {
 const dependencies = {
   dashboard: ["personas","projects","reports"], projects: ["projects","reports"],
   project: ["projects","reports"], reports: ["projects","reports"], report: ["projects"],
-  personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots","tasks/presets"],
+  personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots"],
   settings: ["health"], plan: ["health"],
 };
 const lists = new Map();
@@ -62,7 +62,11 @@ function sessionCredentials() {
   if (credentials && Date.now() >= credentials.expiresAt) clearCredentials();
   return credentials;
 }
-window.addEventListener("pagehide", clearCredentials);
+const approvedInspections = new Set();
+window.addEventListener("pagehide", () => {
+  approvedInspections.clear();
+  clearCredentials();
+});
 function draw({ preserveScroll = true } = {}) {
   const restoreScroll = preserveScroll ? captureScroll($("#app")) : null;
   document.body.classList.toggle("dark", state.preferences.theme === "dark");
@@ -213,22 +217,49 @@ async function suggestTasks(inspect, inspection) {
 
   const {instructions: objective, method, url, persona_id} = state.draft;
   if (inspect && !$("#target").reportValidity()) return;
-  if (inspect && !$("#inspect-authorized").checked) throw new Error("Confirm staging authorization before inspection.");
   if (!inspect && !objective?.trim()) throw new Error("Enter a testing objective first.");
-  if ($("#endpoint")?.value.trim()) throw new Error("Keep this task with its verification condition or clear the condition first.");
+
+  if (inspect) {
+    const site = new URL(url);
+    if (!["http:", "https:"].includes(site.protocol) || site.username || site.password)
+      throw new Error("Enter a website address without credentials.");
+    if (!approvedInspections.has(site.origin)) {
+      if (!window.confirm(`Inspect ${site.origin}?\n\nConfirm that you control this test site and it contains only synthetic data. This approval lasts until you refresh, close this tab or sign out.`)) return;
+      approvedInspections.add(site.origin);
+    }
+  }
   const panel = $("#task-suggestions");
   delete state.draft._suggestions;
   panel.replaceChildren();
-  const result = inspect
+  let result;
+  try {
+    result = inspect
     ? await api("/tasks/inspect", {method:"POST", body:{objective:objective?.trim() ? objective : null, url, authorized:true, persona_id:persona_id || null}})
     : await api("/tasks/suggest", {method:"POST", body:{
         objective, method, persona_id:persona_id || null,
         observed_signals:inspection ? Object.keys(inspection.signals) : undefined
       }});
+  } catch (error) {
+    if (!inspect || ![403, 502].includes(error.status)) throw error;
+    if (!panel.isConnected) return;
+    const message = error.status === 403 ? "This host restricts website inspection." : "The starting page could not be inspected.";
+    try {
+      result = await api("/tasks/suggest", {method:"POST", body:{objective, method, persona_id}});
+    } catch (fallback) {
+      if (fallback.status !== 403) throw fallback;
+      throw new Error(message + " Task suggestions are also disabled here.");
+    }
+    result.message = message + " Suggestions use only the objective and persona. " + result.message;
+  }
   if (!panel?.isConnected || $("#instructions").value !== objective || $("#target").value !== url || $("#persona").value !== persona_id) return;
   if (inspection) result.inspection = inspection;
   state.draft._suggestions = result;
   panel.innerHTML = taskSuggestions(result);
+  if (inspect && !result.inspection) {
+    panel.scrollIntoView({block:"start"});
+    return;
+  }
+  return result;
 }
 
 function captureDraft() {
@@ -320,10 +351,6 @@ document.addEventListener("click", (event) => {
   const action = button.dataset.action,
     id = button.dataset.id;
   switch (action) {
-    case "inspect-tasks":
-    case "suggest-tasks":
-      busy(() => suggestTasks(action === "inspect-tasks"));
-      break;
     case "use-suggestion": {
       captureDraft();
       const draft = state.draft;
@@ -332,7 +359,6 @@ document.addEventListener("click", (event) => {
       if (!choice || library.objective !== draft.instructions || draft.method !== "live") break;
       draft.instructions = choice.instructions;
       draft.library_selection = {objective: library.objective, id};
-      delete draft.preset_id;
       draw();
       break;
     }
@@ -344,6 +370,7 @@ document.addEventListener("click", (event) => {
       draw();
       break;
     case "logout":
+      approvedInspections.clear();
       clearCredentials();
       busy(async () => {
         await api("/auth/logout", {method:"POST"});
@@ -542,10 +569,15 @@ document.addEventListener("submit", (event) => {
           try { task_contract = {description:state.draft.instructions, endpoint:JSON.parse(condition)}; }
           catch { throw new Error("The verification condition must be valid JSON."); }
         }
+        if (state.draft.method === "live" && !state.draft._suggestions?.inspection) {
+          const ranked = await suggestTasks(true);
+          if (!ranked || !form.isConnected) return;
+          if (!condition && !state.draft.library_selection && ranked.suggestions.length) {
+            $("#task-suggestions").scrollIntoView({block:"start"});
+            return;
+          }
+        }
         const {endpoint, _suggestions, ...brief} = state.draft;
-        const preset = state["tasks/presets"]?.[brief.preset_id];
-        if (task_contract || !preset || preset.method !== brief.method || preset.contract.description !== brief.instructions)
-          delete brief.preset_id;
         if (brief.method !== "mobile") delete brief.device_serial;
         state.plan = await api("/plans", { method: "POST", body: {...brief, task_contract} });
         navigate(`plan/${state.plan.id}`);
@@ -627,21 +659,10 @@ document.addEventListener("change", (event) => {
     if (!state.draft.library_selection) busy(() => suggestTasks(false, previous.inspection));
     return;
   }
-  if (["method", "task-preset"].includes(event.target.id)) {
+  if (event.target.id === "method") {
     delete state.draft.library_selection;
     delete state.draft._suggestions;
   }
-  if (event.target.id === "task-preset") {
-    const preset = state["tasks/presets"]?.[event.target.value];
-    state.draft.preset_id = event.target.value;
-    if (preset) {
-      $("#instructions").value = preset.contract.description;
-      if ($("#endpoint")) $("#endpoint").value = "";
-      captureDraft();
-    }
-    draw();
-  }
-  if (event.target.id === "method") delete state.draft.preset_id;
   if (event.target.id === "method" || event.target.id === "screenshot" || event.target.id === "persona") {
     captureDraft();
     draw();
@@ -677,18 +698,16 @@ document.addEventListener("change", (event) => {
   }
 });
 document.addEventListener("input", (event) => {
-  if (event.target.id === "target" && $("#inspect-authorized")) $("#inspect-authorized").checked = false;
   if (["instructions", "endpoint", "target"].includes(event.target.id)) {
     // Adding an independent endpoint keeps the chosen library task and its prerequisites.
     if (event.target.id !== "endpoint") delete state.draft.library_selection;
-    delete state.draft._suggestions;
-    $("#task-suggestions")?.replaceChildren();
+    if (event.target.id !== "endpoint") {
+      delete state.draft._suggestions;
+      $("#task-suggestions")?.replaceChildren();
+    }
+    if ($("#task-suggestions")) $("#task-suggestions").hidden = !!$("#endpoint")?.value.trim();
     if ($("#restore-task-brief")) $("#restore-task-brief").hidden = !state.draft.library_selection;
     if ($("#task-generator")) $("#task-generator").hidden = !!state.draft.library_selection;
-  }
-  if (["instructions", "endpoint"].includes(event.target.id) && $("#task-preset")) {
-    $("#task-preset").value = "";
-    delete state.draft.preset_id;
   }
   if (["account-password","account-confirm"].includes(event.target.id) && $("#account-confirm")) {
     $("#account-confirm").setCustomValidity($("#account-password").value === $("#account-confirm").value ? "" : "Passwords must match.");
