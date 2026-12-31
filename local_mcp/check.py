@@ -20,7 +20,7 @@ from Backend.tests.test_accounts import test_engine
 from Backend.research.benchmark_m9 import Script,Site
 
 
-def main():
+def main(client="client_check.py"):
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         root=Path(tmp)
         shutil.copytree(ROOT/'Backend'/'personas',root/'personas')
@@ -29,6 +29,8 @@ def main():
         database=test_engine(root)
         with database.begin() as conn:
             auth.create(conn,'test@example.invalid','fixture-sign-in','engineer','legacy')
+            if client == 'http_check.py':
+                auth.create(conn,'second@example.invalid','fixture-sign-in','engineer','other')
         site=ThreadingHTTPServer(('127.0.0.1',0),Site)
         os.environ['OMNI_PILOT_ORIGIN']=origin=f'http://127.0.0.1:{site.server_port}'
         threading.Thread(target=site.serve_forever,daemon=True).start()
@@ -46,7 +48,7 @@ def main():
             with patch('Backend.agents.gemini_requests.genai.Client') as provider:
                 provider.return_value.__enter__.return_value.models.generate_content.side_effect=script
                 py=ROOT/'.venv-mcp'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-                subprocess.run([str(py),'client_check.py',backend,origin],cwd=Path(__file__).parent,check=True,timeout=150)
+                subprocess.run([str(py),client,backend,origin],cwd=Path(__file__).parent,check=True,timeout=150)
                 assert provider.called and all(call.kwargs.get('api_key')=='synthetic-byok' for call in provider.call_args_list)
                 assert not script.errors,script.errors
                 assert all('synthetic-byok' not in p.read_text(encoding='utf8') for p in root.rglob('*.json'))
@@ -61,3 +63,4 @@ def main():
 
 if __name__=='__main__':
     main()
+    main('http_check.py')

@@ -87,3 +87,7 @@ Replaced the per-report feedback form with an optional account-linked pilot surv
 ### 2026-12-31 — Browser evidence
 
 New browser journeys save one masked viewport image after each step. Both page observations remain available for verification. An acknowledged click by itself cannot establish that the task was completed. Existing paired evidence remains intact.
+
+### Milestone 17A — Local MCP over HTTP
+
+The local HTTP bridge completed persona selection, task generation, staging inspection, planning, authorized evaluation, status polling and report retrieval. A second run exercised cancellation. The Python MCP SDK and Chrome ran against synthetic fixtures with simulated Gemini replies. Tests covered denial across engineer workspaces and handling of untrusted report fields. Hosted assistants remain untested.

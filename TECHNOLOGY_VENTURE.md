@@ -121,3 +121,7 @@ The pilot now asks about willingness to pay and optional monthly PKR amounts. An
 ### 2026-12-31 — Browser evidence
 
 A 20-step run now targets 20 evidence files instead of 40. Actual disk and bandwidth savings depend on image sizes, retries and preview activity. No measured cost reduction is claimed.
+
+### Milestone 17A — Local MCP over HTTP
+
+The MCP feasibility test reused the existing laptop, Chrome and a simulated provider. No new cloud resources or paid model calls were used. Customer demand, hosted operating costs and compatibility with commercial assistant clients remain unmeasured.

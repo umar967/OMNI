@@ -53,7 +53,7 @@ The execution quality track adds independent verification, durable journaling, t
 | T13 | [Completion consistency benchmark](Backend/research/benchmark_m13.json) |
 | 14 | [Pilot stabilization](PILOT_READINESS.md), compact reports, bounded execution and container rehearsal |
 
-Other foundations include PostgreSQL migration, role-based dashboards, email code handling, the Android calculator proof of concept and [local MCP](local_mcp/README.md). Its historical label 15A refers to the desktop adapter. The active 15A below is infrastructure. Remote MCP and general mobile testing remain planned.
+Other foundations include PostgreSQL migration, role-based dashboards, email code handling, the Android calculator proof of concept and [local MCP](local_mcp/README.md). Its historical label 15A refers to the desktop adapter. The active 15A below is infrastructure. Local HTTP development transport is tested. Hosted MCP and general mobile testing remain planned.
 
 ## Implementation backlog
 
@@ -118,6 +118,13 @@ Use one milestone per chat. All items below are planned unless explicitly marked
 - Deliver an investor narrative with customer evidence, acquisition plan, costed use of funds, measurable milestones and risks. Recalculate the preliminary $300 classroom ask from the uncovered budget. Label forecasts clearly.
 
 ### 17 — Remote MCP
+
+**17A implemented locally.** See [Streamable HTTP instructions](local_mcp/README.md). The Python MCP SDK exercised all ten HTTP tools and the existing eleven stdio tools against synthetic staging data with real Chrome and mocked Gemini. Single-engineer, loopback-only access. No public endpoint.
+
+**17B next.** Replace local desktop prompts and temporary bridge access with scoped OAuth grants and dashboard consent bound to the engineer, plan, model and budget. Provide revocation and hosted report links. Keep keys outside tool inputs and outputs. Test tenant isolation again with concurrent hosted grants.
+
+**17C–D pending.** Deploy separately after access controls are tested. Verify each assistant individually and document compatibility. Preserve pending survey and screenshot release work.
+
 
 - Extend the existing desktop adapter with authenticated remote transport, scoped OAuth grants, tenant checks, explicit run consent, bounded tools and report links. Preserve the dashboard for administration, credentials and detailed review.
 - Verify revocation, hostile tool content, cross-tenant denial and cancellation. List only clients actually tested. Do not expose raw keys to assistants.

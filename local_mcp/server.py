@@ -1,4 +1,5 @@
 """OMNI's local stdio adapter. Run as a script with the separate MCP interpreter."""
+from contextvars import ContextVar
 import logging
 import re
 import threading
@@ -114,9 +115,13 @@ class Session:
 session = Session()
 
 
+# HTTP requests bind an independent authenticated session. Stdio keeps its own.
+active_session = ContextVar("omni_session", default=session)
+
+
 def api(path, body=None):
-    session.authenticate()
-    return session.request(path,body)
+    active_session.get().authenticate()
+    return active_session.get().request(path,body)
 
 
 @server.tool()
@@ -143,8 +148,8 @@ def omni_generate_tasks(objective:str, persona_id:str) -> dict[str, Any]:
 @server.tool()
 def omni_inspect_website(url:str, objective:str, persona_id:str) -> dict[str, Any]:
     """With local approval, inspect the configured staging page and rank tasks."""
-    session.authenticate()
-    session.staging(url)
+    active_session.get().authenticate()
+    active_session.get().staging(url)
     confirm('Inspect staging website',f'Authorize a browser visit to this staging URL?\n{url}')
     return api('tasks/inspect',dict(url=url,objective=objective,persona_id=persona_id,authorized=True))
 
@@ -153,8 +158,8 @@ def omni_inspect_website(url:str, objective:str, persona_id:str) -> dict[str, An
 def omni_create_plan(url:str, persona_id:str, instructions:str, objective:str|None=None,
                      suggestion_id:str|None=None) -> dict[str, Any]:
     """Save a live plan. For a suggestion pass its exact instructions, original objective and ID."""
-    session.authenticate()
-    session.staging(url)
+    active_session.get().authenticate()
+    active_session.get().staging(url)
     body = dict(url=url,persona_id=persona_id,instructions=instructions,method='live')
     if objective or suggestion_id:
         if not objective or not suggestion_id:
@@ -170,11 +175,11 @@ def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
     plan = api('plans/'+identifier(plan_id))
     if plan['method'] != 'live' or not re.fullmatch('gemini-[a-z0-9][a-z0-9.-]{0,78}',model):
         raise ToolError("Choose a live website plan and a Gemini model ID.")
-    session.staging(plan['url'])
+    active_session.get().staging(plan['url'])
     confirm('Start evaluation',f"Authorize staging exploration and Gemini usage?\n"
             f"URL: {plan['url']}\nPersona: {plan['persona_id']}\nModel: {model}\n"
             f"Initial budget: {plan['max_actions']}\nTask: {plan['instructions']}")
-    run = session.request('runs',dict(plan_id=plan_id,model=model),dispatch=True)
+    run = active_session.get().request('runs',dict(plan_id=plan_id,model=model),dispatch=True)
     return pick(run,'id status stage')
 
 
@@ -182,14 +187,14 @@ def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
 def omni_get_status(run_id:str) -> dict[str, Any]:
     """Read evaluation progress and report ID. A finished run does not prove task success."""
     run = api('runs/'+identifier(run_id))
-    return dict(pick(run,'id status stage report_id stop_requested retryable'),events=len(run.get('logs',[])))
+    return dict(pick(run,'id status stage report_id stop_requested retryable task_outcome task_reason'),events=len(run.get('logs',[])))
 
 
 @server.tool()
 def omni_stop_evaluation(run_id:str) -> dict[str, Any]:
     """Request a safe stop after local confirmation."""
     identifier(run_id)
-    session.authenticate()
+    active_session.get().authenticate()
     confirm('Stop evaluation',f'Stop evaluation {run_id}?')
     return api('runs/'+run_id+'/stop',{})
 
@@ -223,7 +228,7 @@ def omni_submit_feedback(report_id:str, disposition:Literal['accepted','rejected
                          comment:str='', finding_index:int|None=None, severity:Literal['Low','Medium','High']|None=None) -> dict[str, Any]:
     """Record engineer-approved feedback. Use the zero-based finding index for finding reviews."""
     identifier(report_id)
-    session.authenticate()
+    active_session.get().authenticate()
     confirm('Save feedback',f'Save {disposition} on {report_id}, finding {finding_index}, severity {severity}?\n{comment}')
     return pick(api('reports/'+report_id+'/feedback',dict(disposition=disposition,comment=comment,
                     finding_index=finding_index,severity=severity)),'id disposition')

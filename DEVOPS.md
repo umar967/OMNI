@@ -88,3 +88,7 @@ Local PostgreSQL migrated to 0004_platform_feedback. The app role needs SELECT a
 ### 2026-12-31 — Browser evidence
 
 The dashboard and CLI mark new browser journal entries after_only. Each step attempts capture even when reading the resulting page fails. Masked PNG capture retries twice on failure, never repeating the interaction. Historical reports retain the old evidence policy.
+
+### Milestone 17A — Local MCP over HTTP
+
+The optional local Streamable HTTP bridge binds to 127.0.0.1:8765/mcp with a short-lived bearer token and one engineer per process. Six tools are enabled by default and ten in run mode. The original stdio flow remains available. Checks cover origin rejection, payload limits, session expiry, logout and scope denial. No AWS configuration or public routing changed. Keep this bridge off public networks.
