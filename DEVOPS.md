@@ -50,3 +50,14 @@ Thirty invited engineers do not establish support for thirty simultaneous browse
 | 15A | Private AWS deployment, DNS and Caddy | HTTPS verified during setup. Retain the prior image and compatible database backup before future changes |
 
 At every milestone append a dated row with revision, deployment status, tests, rollback path and spending impact. Update [FYP](FYP.md) and [Technology Venture](TECHNOLOGY_VENTURE.md) together. Never include credentials, customer evidence or unrestricted infrastructure exports.
+
+## P1 • 31 December 2026 • Pilot first
+
+Priority is verified signup, a small controlled cohort, then MCP and mobile before scaling. The optional compose.resend.yaml uses a separate SMTP login and sender with a host-mounted secret. Docker Compose validation passed. Python ran 350 tests, 348 passed and two skipped. Frontend and report checks passed. Retain the private Caddy configuration until delivery and access tests succeed. Rollback uses the pre-mail image and base Compose file. No database migration required.
+The two skipped PostgreSQL checks passed separately after starting the local container. The AWS web update returned HTTP 200 on /api/health. Real email delivery and external access remain pending.
+
+### 2026-12-31 — Sender domain verified
+
+Resend confirmed myomni.tech for outbound email in Tokyo. DKIM and both sending aliases passed. DMARC is monitoring only. The pilot uses Resend Free. AWS web and database containers passed health checks. The web container authenticated to Resend over TLS (SMTP 235) with its mounted secret. Resend reported one backend verification email delivered to Gmail. The owner confirmed receipt. Public email-verified engineer registration and dashboard reads opened on HTTPS. Checks from EC2 loopback outside the operator allowlist reached signup validation and rejected admin and run requests. No hosted signup has yet been completed. The local Chrome test used simulated delivery. Public users cannot start evaluations or save dashboard changes.
+
+On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.

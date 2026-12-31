@@ -58,3 +58,15 @@ The database migration exited 0. Database and web health checks passed. The heal
 Set OMNI_PILOT_ORIGIN to one authorized synthetic staging origin before live testing and recreate the web service. Reapply restart policies. Configure SMTP before public registration. Keep Gemini keys in Settings only. Validate browser isolation, resource limits, HTTPS, backups and access controls before public use. Caddy is configured for myomni.tech with www redirected to the apex. Verify the apex A record and certificate issuance before relying on HTTPS. Public signup is blocked at the proxy. Before releasing the address remove its DNS records. Oracle A1 checker disabled indefinitely. Existing Dubai VM untouched.
 
 References: [AWS Free Plan](https://aws.amazon.com/free/), [EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/), [EBS pricing](https://aws.amazon.com/ebs/pricing/), [IPv4 pricing](https://aws.amazon.com/vpc/pricing/).
+
+## P1 • December 31, 2026
+
+Use the optional compose.resend.yaml override only after verifying the sender domain. Mount the sending-only SMTP credential at /etc/omni/resend-key on the host, readable by container UID 10001 under a protected parent directory. Keep it outside Git. Use both Compose files for subsequent web updates, preserve volumes and verify restart policy. Test real inbox receipt, invalid code rejection, verified engineer login and role denial before removing the Caddy signup block. Restrict admin and SSH independently. Maintain one worker. The 100-send rolling limit is in memory and cannot enforce a provider-wide budget.
+
+### 2026-12-31 — Sender domain verified
+
+Resend confirmed myomni.tech for outbound email in Tokyo. DKIM and both sending aliases passed. DMARC is monitoring only. The pilot uses Resend Free. AWS web and database containers passed health checks. The web container authenticated to Resend over TLS (SMTP 235) with its mounted secret. Resend reported one backend verification email delivered to Gmail. The owner confirmed receipt. Public email-verified engineer registration and dashboard reads opened on HTTPS. Checks from EC2 loopback outside the operator allowlist reached signup validation and rejected admin and run requests. No hosted signup has yet been completed. The local Chrome test used simulated delivery. Public users cannot start evaluations or save dashboard changes.
+
+For the registration-only rollout, render Caddyfile.pilot with OMNI_OPERATOR_CIDR set to the trusted operator IPv4 /32 before validation and reload. Keep the backend loopback-only. Caddy strips incoming operator headers and supplies its own to trusted clients. Restore the private Caddyfile backup to close public access.
+
+On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.

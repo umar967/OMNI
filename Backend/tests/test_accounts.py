@@ -90,6 +90,16 @@ class AccountTests(unittest.TestCase):
         self.assertNotIn("private SMTP error",result.text)
         self.assertFalse(auth.signup_mail.pending)
 
+    def test_pilot_admin_requires_operator_on_every_request(self):
+        with patch.dict(auth.os.environ, OMNI_CONTAINER_PILOT="1"):
+            body = dict(username="Admin", password="test-only-admin")
+            operator = {"X-Omni-Operator": "1"}
+            self.assertEqual(self.admin.post("/api/auth/login", json=body).status_code, 401)
+            self.assertEqual(self.admin.post("/api/auth/login", json=body, headers=operator).status_code, 200)
+            self.assertIsNone(self.admin.get("/api/auth/session").json()["role"])
+            self.assertEqual(self.admin.get("/api/admin/overview").status_code, 401)
+            self.assertEqual(self.admin.get("/api/admin/overview", headers=operator).status_code, 200)
+
     def test_roles_and_workspace_isolation(self):
         self.assertEqual(self.admin.get("/api/projects").status_code,401)
         self.assertEqual(self.admin.post("/api/auth/login",json=dict(username="Admin",password="test-only-admin")).json()["role"],"admin")
@@ -123,3 +133,69 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(response.status_code,400)
         self.assertEqual(self.user.post("/api/auth/login",json=dict(username="Admin",password="incorrect")).status_code,401)
         self.assertEqual(self.user.post("/api/auth/setup",json={}).status_code,401)
+
+    def test_verified_signup_in_chrome(self):
+        import socket
+        import threading
+        import time
+        import uvicorn
+        from playwright.sync_api import sync_playwright
+
+        sock = self.enterContext(socket.socket())
+        sock.bind(("127.0.0.1", 0))
+        server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 8)
+        self.addCleanup(setattr, server, "should_exit", True)
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(.05)
+        self.assertTrue(server.started)
+        pw = self.enterContext(sync_playwright())
+        browser = pw.chromium.launch(channel="chrome", headless=True)
+        self.addCleanup(browser.close)
+        page = browser.new_page()
+        page.set_default_timeout(10000)
+        url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+        page.goto(url + "/#signup")
+        page.fill("#account-name", "Pilot Engineer")
+        page.fill("#account-email", "pilot@example.invalid")
+        for field in ["#account-password", "#account-confirm"]:
+            page.fill(field, "abcd1234")
+        page.click("form button.primary")
+        page.wait_for_selector("#signup-code")
+        self.assertEqual(page.request.get(url + "/api/projects").status, 401)
+        page.fill("#signup-code", self.delivery.call_args.args[1])
+        page.click("form button.primary")
+        page.wait_for_selector(".perspective-hero")
+        self.assertIn("Pilot Engineer", page.locator("body").inner_text())
+        self.assertEqual(page.request.get(url + "/api/admin/overview").status, 403)
+
+
+class PilotMailTests(unittest.TestCase):
+    def test_smtp_login_can_differ_from_sender(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            secret = Path(tmp) / "password"
+            secret.write_text("synthetic-token\n")
+            with patch.dict(os.environ, OMNI_SMTP_HOST="smtp.example.invalid",
+                            OMNI_SMTP_PORT="587", OMNI_SMTP_USER="relay",
+                            OMNI_SMTP_FROM="pilot@example.invalid",
+                            OMNI_SMTP_PASSWORD_FILE=str(secret)), patch("smtplib.SMTP") as smtp:
+                auth.signup_mail.deliver("test@example.invalid", "123456")
+                client = smtp.return_value
+                client.starttls.assert_called_once()
+                client.login.assert_called_once_with("relay", "synthetic-token")
+                msg = client.send_message.call_args.args[0]
+                self.assertEqual(msg["From"], "pilot@example.invalid")
+                self.assertNotIn("synthetic-token", str(msg))
+
+    def test_daily_limit_blocks_delivery(self):
+        mail = auth.signup_mail
+        with patch.object(mail, "sent", [mail.monotonic() - 120] * 100), patch.object(mail, "deliver") as deliver:
+            with self.assertRaises(auth.HTTPException) as error:
+                mail.request_code("test@example.invalid")
+            self.assertEqual(error.exception.status_code, 429)
+            deliver.assert_not_called()

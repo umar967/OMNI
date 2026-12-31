@@ -1,0 +1,14 @@
+# Load after compose.pilot.yaml only on a host with the protected sending key.
+services:
+  web:
+    environment:
+      OMNI_SMTP_HOST: smtp.resend.com
+      OMNI_SMTP_PORT: "465"
+      OMNI_SMTP_USER: resend
+      OMNI_SMTP_FROM: verify@myomni.tech
+      OMNI_SMTP_PASSWORD: ""
+      OMNI_SMTP_PASSWORD_FILE: /run/secrets/mail_password
+    secrets: [mail_password]
+secrets:
+  mail_password:
+    file: /etc/omni/resend-key

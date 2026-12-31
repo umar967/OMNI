@@ -1,5 +1,6 @@
 """Single-worker, short-lived inbox challenges. Never persist or return codes."""
 from email.message import EmailMessage
+from pathlib import Path
 from threading import Lock
 from time import monotonic
 import hashlib
@@ -17,9 +18,12 @@ lock = Lock()
 
 def deliver(address, code):
     host = os.getenv("OMNI_SMTP_HOST")
-    sender = os.getenv("OMNI_SMTP_USER")
-    password = os.getenv("OMNI_SMTP_PASSWORD")
-    if not all((host, sender, password)):
+    username = os.getenv("OMNI_SMTP_USER")
+    sender = os.getenv("OMNI_SMTP_FROM") or username
+    secret = os.getenv("OMNI_SMTP_PASSWORD_FILE")
+    password = (Path(secret).read_text(encoding="utf-8").rstrip("\r\n")
+                if secret else os.getenv("OMNI_SMTP_PASSWORD"))
+    if not all((host, username, sender, password)):
         raise HTTPException(503, "Email verification is not configured. Ask the OMNI administrator to set up SMTP.")
     message = EmailMessage()
     message["From"], message["To"] = sender, address
@@ -33,7 +37,7 @@ def deliver(address, code):
     with client:
         if port != 465:
             client.starttls(context=tls)
-        client.login(sender, password)
+        client.login(username, password)
         client.send_message(message)
 
 
@@ -43,8 +47,10 @@ def request_code(address):
         for key, (_, created, _) in list(pending.items()):
             if now - created >= 600:
                 del pending[key]
-        sent[:] = [t for t in sent if now - t < 60]
-        if len(sent) >= 10 or (address in pending and now - pending[address][1] < 60):
+        sent[:] = [t for t in sent if now - t < 86400]
+        if len(sent) >= 100:
+            raise HTTPException(429, "Daily pilot email limit reached. Try again tomorrow.")
+        if sum(now - t < 60 for t in sent) >= 10 or (address in pending and now - pending[address][1] < 60):
             raise HTTPException(429, "Wait a minute before requesting another code.")
         sent.append(now)
         code = f"{secrets.randbelow(1000000):06d}"

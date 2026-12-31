@@ -50,3 +50,13 @@ Report raw counts, missing evidence and unreviewed cases. Separate blocked, inte
 | 15A | AWS health and signed-out access checks passed. No hosted persona study yet | Run a supervised paired task after isolation checks |
 
 At every milestone append a dated row with the research question, evidence link, denominator, limitation and next experiment. Record no new experiment explicitly when appropriate. Update [DevOps](DEVOPS.md) and [Technology Venture](TECHNOLOGY_VENTURE.md) in the same change.
+
+## P1 • 31 December 2026 • Engineer access
+
+A local Chrome test exercised one synthetic registration through the real dashboard and API with mocked delivery. Project access returned 401 before verification. The verified engineer saw their display name and received 403 for admin data. This measures application behaviour only. Inbox delivery, external usability and customer feedback remain unmeasured.
+
+### 2026-12-31 — Sender domain verified
+
+Resend confirmed myomni.tech for outbound email in Tokyo. DKIM and both sending aliases passed. DMARC is monitoring only. The pilot uses Resend Free. AWS web and database containers passed health checks. The web container authenticated to Resend over TLS (SMTP 235) with its mounted secret. Resend reported one backend verification email delivered to Gmail. The owner confirmed receipt. Public email-verified engineer registration and dashboard reads opened on HTTPS. Checks from EC2 loopback outside the operator allowlist reached signup validation and rejected admin and run requests. No hosted signup has yet been completed. The local Chrome test used simulated delivery. Public users cannot start evaluations or save dashboard changes.
+
+On 2026-12-31 both existing accounts (one admin and one engineer) were copied to the empty AWS accounts table and verified after commit. No local records were removed. Historical projects and reports were outside this transfer. Exclude both accounts from new signup metrics. Live sign-in remains to be tested.

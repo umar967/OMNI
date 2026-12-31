@@ -1,0 +1,42 @@
+www.myomni.tech {
+    redir https://myomni.tech{uri} permanent
+}
+myomni.tech {
+    header {
+        X-Frame-Options DENY
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    @operator remote_ip {$OMNI_OPERATOR_CIDR}
+
+    @badOrigin {
+        method POST PUT PATCH DELETE
+        not header Origin https://myomni.tech
+    }
+    @closed path /docs* /openapi.json /redoc* /api/runs* /api/tasks/inspect* /api/capture* /api/gemini*
+    @private {
+        not remote_ip {$OMNI_OPERATOR_CIDR}
+        path /api/admin*
+    }
+    @writes {
+        not remote_ip {$OMNI_OPERATOR_CIDR}
+        not method GET HEAD
+        not path /api/auth/signup /api/auth/login /api/auth/logout
+    }
+    route {
+        respond @badOrigin 403
+        respond @closed 403
+        respond @private 403
+        respond @writes 403
+        request_body {
+            max_size 32KB
+        }
+        request_header -X-Omni-Operator
+        request_header @operator X-Omni-Operator 1
+        reverse_proxy 127.0.0.1:18000 {
+            header_up Host 127.0.0.1:18000
+            header_up Origin http://127.0.0.1:18000
+            header_down Set-Cookie "(.*)" "$1; Secure"
+        }
+    }
+}

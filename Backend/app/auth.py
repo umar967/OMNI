@@ -1,6 +1,7 @@
 """Local, single-worker sessions. Restarting OMNI invalidates every cookie."""
 from hashlib import scrypt
 import re
+import os
 import secrets
 from threading import RLock
 from time import monotonic
@@ -31,12 +32,19 @@ def account(connection, name):
     return connection.execute(text("SELECT * FROM accounts WHERE username=:name"), {"name": name}).mappings().first()
 
 
+def operator_access(request):
+    # Caddy overwrites this header on every request to the loopback-only pilot.
+    return os.getenv("OMNI_CONTAINER_PILOT") != "1" or request.headers.get("x-omni-operator") == "1"
+
+
 def identify(request):
     token = request.cookies.get(COOKIE)
     with lock:
         session = sessions.get(token)
         if not session or session[1] <= monotonic():
             sessions.pop(token, None)
+            return None
+        if session[0]["role"] == "admin" and not operator_access(request):
             return None
         return session[0]
 
@@ -98,6 +106,8 @@ def authenticate(body: dict, request: Request, response: Response):
                     create(connection, name, password, "engineer", workspace, display.strip())
                     storage.seed_workspace(workspace)
                 user = account(connection, name.lower())
+                if user and user["role"] == "admin" and not operator_access(request):
+                    raise HTTPException(401, "Invalid sign-in details or suspended account.")
                 stored = user["password_hash"] if user else ""
                 candidate = password_hash(password, stored.partition(".")[0])
                 if not user or not user["active"] or not secrets.compare_digest(stored, candidate):
