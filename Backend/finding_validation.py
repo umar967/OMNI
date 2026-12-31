@@ -103,6 +103,8 @@ def evidence_refs(row, phase, field, folder=None, control_id=None, cache=None):
     state = row.get(phase, {})
     refs = [EvidenceReference(source='history', step=row['step'], phase=phase,
                               field=field, url=state.get('url'), control_id=control_id).model_dump()]
+    if phase == 'before' and row.get('capture_policy') == 'after_only':
+        return refs
     filename = f"step-{row['step']}-{phase}.png"
     recorded = row.get('screenshots', {}).get(phase) == filename
     available = recorded and folder is not None and (Path(folder)/'evidence'/filename).is_file()

@@ -1,5 +1,7 @@
 """Capture actual browser viewports with the current interaction highlighted."""
 import hashlib
+import os
+import tempfile
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 
@@ -35,10 +37,18 @@ def capture_step(page, folder, step, phase, target=None, metadata=None):
     filename = f'step-{step}-{phase}.png'
     directory = folder / 'evidence'
     directory.mkdir(exist_ok=True)
-    readiness = wait_for_capture(page)
+    try:
+        readiness = wait_for_capture(page)
+    except Exception as exc:
+        readiness = dict(ready=False, readiness_error=type(exc).__name__)
     if metadata is not None:
         metadata.update(readiness)
-        metadata.update(title=page.title(), url=page.url)
+        try:
+            title, url = page.title(), page.url
+            if isinstance(title, str) and isinstance(url, str):
+                metadata.update(title=title, url=url)
+        except Exception as exc:
+            metadata['title_error'] = type(exc).__name__
     marked = False
     original = None
     try:
@@ -49,9 +59,34 @@ def capture_step(page, folder, step, phase, target=None, metadata=None):
                 marked = True
             except Exception:
                 pass  # A navigation can detach the previous target.
-        image = page.screenshot(path=str(directory / filename), animations='disabled', full_page=False,
-                        mask=[page.locator('input[type="password"], input[type="file"]')])
+        for attempt in range(3):
+            try:
+                image = page.screenshot(type='png', animations='disabled', full_page=False,
+                    timeout=3000, mask=[page.locator('input[type="password"], input[type="file"]')])
+                if not isinstance(image, bytes) or not image.startswith(b'\x89PNG\r\n\x1a\n') or not image.endswith(b'IEND\xaeB`\x82'):
+                    raise ValueError('Incomplete PNG capture')
+                break
+            except Exception:
+                if attempt == 2 or page.is_closed() is True:
+                    raise
+                page.wait_for_timeout(200 * (attempt + 1))
+        # Publish only a complete frame. Never replace it with a different step's image.
+        with tempfile.NamedTemporaryFile(dir=directory, delete=False) as tmp:
+            try:
+                tmp.write(image)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            except BaseException:
+                tmp.close()
+                os.unlink(tmp.name)
+                raise
+        try:
+            os.replace(tmp.name, directory / filename)
+        finally:
+            if os.path.exists(tmp.name):
+                os.unlink(tmp.name)
         if metadata is not None:
+            metadata['attempts'] = attempt + 1
             metadata['sha256'] = hashlib.sha256(image).hexdigest()
         return filename
     finally:

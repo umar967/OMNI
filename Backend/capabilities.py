@@ -97,7 +97,7 @@ async def _read(browser, url):
             req = route.request
             counts['requests'] += 1
             if (counts['requests'] > 120 or req.method not in ('GET','HEAD') or
-                    not same_origin(req.url, url) or
+                    (not reader and not same_origin(req.url, url)) or
                     req.resource_type not in ('document','stylesheet','script','xhr','fetch','image','font')
                     or (req.is_navigation_request() and
                         (req.frame != page.main_frame or counts['requests'] != 1))):
@@ -105,7 +105,7 @@ async def _read(browser, url):
                 return await route.abort()
             if reader:
                 try:
-                    reply = await asyncio.to_thread(reader.fetch, req.url, req.method)
+                    reply = await asyncio.to_thread(reader.request, req)
                     return await route.fulfill(**reply)
                 except Exception:
                     counts['blocked'] += 1

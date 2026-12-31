@@ -45,6 +45,19 @@ class JourneyReportTests(unittest.TestCase):
         self.assertEqual(status['pending_images'], 1)
         self.assertEqual(page.wait_for_function.call_args.kwargs['timeout'], 25)
 
+    def test_capture_retries_masked_frame_when_readiness_fails(self):
+        page = Mock()
+        page.is_closed.return_value = False
+        frame = b'\x89PNG\r\n\x1a\nIEND\xaeB`\x82'
+        page.screenshot.side_effect = [RuntimeError('navigation'), b'partial', frame]
+        with tempfile.TemporaryDirectory() as folder, patch('Backend.app.visual_evidence.wait_for_capture', side_effect=RuntimeError):
+            metadata = {}
+            filename = capture_step(page, Path(folder), 1, 'after', metadata=metadata)
+            self.assertEqual((Path(folder)/'evidence'/filename).read_bytes(), frame)
+            self.assertEqual(metadata['attempts'],3)
+            self.assertFalse(metadata['ready'])
+            self.assertTrue(all(c.kwargs['mask'] for c in page.screenshot.call_args_list))
+
     def test_capture_keeps_masking_and_restores_target_after_failure(self):
         page, target = Mock(), Mock()
         target.evaluate.return_value = 'color:red'

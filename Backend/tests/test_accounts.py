@@ -22,6 +22,13 @@ def test_engine(root):
         conn.execute(sa.text("CREATE TABLE workspaces(id TEXT PRIMARY KEY)"))
         conn.execute(sa.text("""CREATE TABLE accounts(username TEXT PRIMARY KEY, display_name TEXT,
             password_hash TEXT, role TEXT, workspace TEXT UNIQUE, active BOOLEAN)"""))
+        conn.execute(sa.text("CREATE TABLE evaluation_runs(workspace TEXT,status TEXT)"))
+        from alembic.migration import MigrationContext
+        from alembic.operations import Operations
+        from importlib import import_module
+        migration = import_module("Backend.database.versions.0004_platform_feedback")
+        with patch.object(migration, "op", Operations(MigrationContext.configure(conn))):
+            migration.upgrade()
     return engine
 
 
@@ -52,6 +59,32 @@ class AccountTests(unittest.TestCase):
         address, code = self.delivery.call_args.args
         self.assertEqual(address,body["username"].lower())
         return self.user.post("/api/auth/signup",json=dict(body,code=code))
+
+    def test_platform_survey(self):
+        self.owner.post('/api/auth/login',json=self.credentials)
+        self.admin.post('/api/auth/login',json=dict(username='Admin',password='test-only-admin'))
+        url = '/api/survey'
+        self.assertFalse(self.owner.get(url).json()['invite'])
+        with self.engine.begin() as conn:
+            conn.execute(sa.text("INSERT INTO evaluation_runs VALUES ('legacy','completed')"),[{}]*3)
+        self.assertTrue(self.owner.get(url).json()['invite'])
+        self.owner.post(url+'/dismiss')
+        self.assertFalse(self.owner.get(url).json()['invite'])
+        body = dict(overall=5,ease=4,realism=3,usefulness=4,recommend=10,overlooked='Yes',
+                    reuse='Maybe',pay='Depends on pricing',monthly_pkr=1500)
+        for invalid in [dict(username='other'),dict(overall=6),dict(monthly_pkr=-1),dict(pay='No')]:
+            self.assertEqual(self.owner.post(url,json=body|invalid).status_code,422)
+        for comment in ['', 'Great']:
+            self.assertEqual(self.owner.post(url,json=body|dict(comments=comment)).status_code,201)
+        self.assertEqual(self.owner.get(url).json()['latest']['answers']['monthly_pkr'],1500)
+        self.assertEqual(self.owner.get('/api/admin/surveys').status_code,403)
+        self.assertEqual(self.admin.get(url).status_code,403)
+        rows=self.admin.get('/api/admin/surveys').json()
+        self.assertEqual(len(rows),2)
+        self.assertEqual(rows[0]['evaluations'],3)
+        self.assertEqual(rows[0]['username'],self.credentials['username'])
+        self.signup(dict(username='new@example.invalid',password='synthetic-password'))
+        self.assertIsNone(self.user.get(url).json()['latest'])
 
     def test_code_bound_to_email_and_single_use(self):
         body = dict(username='test@example.invalid',password='12345678')
@@ -171,7 +204,34 @@ class AccountTests(unittest.TestCase):
         page.click("form button.primary")
         page.wait_for_selector(".perspective-hero")
         self.assertIn("Pilot Engineer", page.locator("body").inner_text())
+        page.locator('[data-id="feedback"]').click()
+        for field in ('overall','ease','realism','usefulness'):
+            page.locator(f'[name="{field}"][value="5"]').check()
+        for field in ('pay','reuse','overlooked'):
+            page.select_option(f'[name="{field}"]','Yes')
+        page.select_option('[name="recommend"]','9')
+        page.fill('[name="monthly_pkr"]','1250')
+        page.fill('[name="comments"]','Pilot thoughts')
+        page.click('[data-form="survey"] button.primary')
+        page.get_by_text("Update feedback").wait_for(timeout=5000)
+        page.reload()
+        self.assertEqual(page.input_value('[name="monthly_pkr"]'),'1250')
+        self.assertEqual(page.input_value('[name="comments"]'),'Pilot thoughts')
         self.assertEqual(page.request.get(url + "/api/admin/overview").status, 403)
+        login = page.request.post(url + '/api/auth/login',headers=HEADERS,
+            data=dict(username='Admin',password='test-only-admin'))
+        self.assertEqual(login.status,200)
+        page.goto(url + '/')
+        page.locator('#survey-analytics summary').click(timeout=5000)
+        self.assertIn('Pilot thoughts',page.locator('#survey-analytics').inner_text())
+        page.select_option('[name="rating"]','1')
+        page.click('[data-form="survey-filter"] button.primary')
+        page.get_by_text('No matching responses.').wait_for(timeout=3000)
+        with page.expect_download(timeout=3000) as download:
+            page.select_option('[name="rating"]','5')
+            page.click('[data-form="survey-filter"] button.primary')
+            page.click('[data-action="survey-csv"]')
+        self.assertIn('Pilot thoughts',download.value.path().read_text())
 
 
 class PilotMailTests(unittest.TestCase):

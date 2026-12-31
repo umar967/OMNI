@@ -107,3 +107,17 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 ### 2026-12-31 — Review plan checks
 
 The review plan separates the customer’s task from the checks used to evaluate it. This change adds no model calls or services. Its effect on review time has not been measured.
+
+The update uses the existing AWS pilot infrastructure.
+
+### 2026-12-31 — Hosted browser preview and outcomes
+
+Step previews use the existing pilot server without another streaming service. Additional bandwidth and browser time depend on page assets and viewer activity. Cost impact has not been measured.
+
+### 2026-12-31 — Pilot survey
+
+The pilot now asks about willingness to pay and optional monthly PKR amounts. Analytics use the latest answer per account. Median price excludes blanks, counts explicit zero and includes conditional responses. Stated preferences do not establish revenue. Keep exported names, emails and free text private and present aggregate results.
+
+### 2026-12-31 — Browser evidence
+
+A 20-step run now targets 20 evidence files instead of 40. Actual disk and bandwidth savings depend on image sizes, retries and preview activity. No measured cost reduction is claimed.

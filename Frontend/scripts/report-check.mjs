@@ -7,7 +7,7 @@ state.report = { kind: 'exploration', persona: 'Visitor', findings: [],
   review_status: 'not_completed' };
 let html = report();
 assert.ok(html.includes('Recorded task &lt;example&gt;'));
-assert.ok(html.includes('COMPLETION UNVERIFIED'));
+assert.ok(html.includes('Task completion confirmed? No'));
 assert.ok(!html.includes('Flow coverage'));
 state.report.outcome_verification = {reason: 'Endpoint inspected', evidence: [
   {id: 'sample-1', at: '2026-11-07', step: 1, conditions: {product_name: '<Lamp>'}, observed: {quantity: '2'}}
@@ -15,7 +15,7 @@ state.report.outcome_verification = {reason: 'Endpoint inspected', evidence: [
 state.report.execution_status = 'finished';
 state.report.journey_summary = {text: 'Cart inspected', outcome: 'Configured endpoint not satisfied'};
 html = report();
-assert.ok(html.includes('COMPLETION UNVERIFIED'));
+assert.ok(html.includes('Task completion confirmed? No'));
 assert.ok(html.includes('verification-sample-1'));
 assert.ok(html.includes('&lt;Lamp&gt;'));
 assert.ok(html.includes('Observable endpoint only'));
@@ -24,11 +24,15 @@ state.evidence = [1, 2].map(step => ({step, action: 'click', result: 'executed',
   before: {}, after: {url: 'https://example.test/'}, screenshots: {after: `/step-${step}.png`},
   capture_metadata: {after: {sha256: 'identical', ready: false, pending_images: 1}}}));
 html = report();
-assert.equal((html.match(/<img /g) || []).length, 1);
+assert.equal((html.match(/<img /g) || []).length, 2);
 assert.ok(html.includes('View earlier capture'));
 assert.ok(html.includes('01:05'));
 assert.ok(html.includes('Time not recorded'));
-assert.ok(html.includes('capture unavailable'));
+assert.ok(html.includes('No saved image'));
+state.evidence = state.evidence.map(row=>({...row,capture_policy:'after_only'}));
+html = report();
+assert.equal((html.match(/<img /g) || []).length, 2);
+assert.ok(!html.includes('No saved image') && !html.includes('Before action'));
 assert.ok(html.includes('evidence limitation'));
 state.report = {kind: 'screenshot', persona: 'Visitor', findings: []};
 state.reportTab = 'Overview';
@@ -125,7 +129,7 @@ state.report.objective_report = {
     reason_certainty: "Unknown", steps: [2]}]
 };
 html = report();
-for (const text of ["COMPLETION UNVERIFIED", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
+for (const text of ["Task completion confirmed? No", "Search &lt;catalog&gt;", "Unable to verify", "Journey evidence, steps 2"])
   assert.ok(html.includes(text));
 console.log("Objective verdict, uncertainty, evidence and escaping checks passed.");
 
@@ -134,7 +138,7 @@ state.report.interaction_budget = {initial_budget:3, extension_count:1, absolute
   outcome:"Stopped — Resource Limit Reached", execution_status:"partial",
   extensions:[{step:3, reason:"Observed new results"}]};
 html = report();
-for (const text of ["COMPLETION UNVERIFIED","Initial estimate 3","Journal entries 5",
+for (const text of ["Task completion confirmed? No","Initial estimate 3","Journal entries 5",
                     "Browser actions executed 4","Step 3 · Observed new results"])
   assert.ok(html.includes(text));
 console.log("Adaptive interaction budget rendering passed.");
@@ -145,7 +149,7 @@ state.report.objective_report.objectives[0].evidence = [{
   step:2, action:"click", execution:"executed", dispatch:"acknowledged", after_available:false
 }];
 html = report();
-assert.ok(html.includes("COMPLETION UNVERIFIED"));
+assert.ok(html.includes("Task completion confirmed? No"));
 assert.ok(html.includes("click · executed · acknowledged"));
 assert.ok(html.includes("After-observation unavailable"));
 console.log("Independent verdict and execution evidence rendering passed.");
@@ -158,7 +162,7 @@ state.report.interaction_budget.extensions = [];
 html = report();
 assert.ok(html.includes("Fixed pilot limit 25"));
 assert.ok(html.includes("Dispatched 25"));
-assert.ok(html.includes("COMPLETION UNVERIFIED"));
+assert.ok(html.includes("Task completion confirmed? No"));
 console.log("Fixed pilot limit and independent verdict rendering passed.");
 state.report.case_results = [{title: "<script>check</script>", expected: "Cart", status: "Blocked", reason: "Consent", steps: [3]}];
 html = report();
@@ -180,3 +184,25 @@ delete state.plan.task_readiness.interpretation;
 assert.ok(plan().includes('Task readiness'));
 assert.ok(plan().includes('Test cases') && plan().includes('Persona task'));
 console.log('Interpreter constraints, escaping and legacy plans passed.');
+
+const { execution } = await import('../src/pages/testing.js');
+state.run = { id:'demo', status:'running', stage:'exploring', provider:'gemini', model:'test-model',
+  plan:{ method:'live', cases:[], persona:{ name:'Tester' } }, logs:[], preview:'YWJj' };
+html = execution();
+assert.ok(html.includes('AI Model · test-model') && html.includes('#execution/demo/watch'));
+assert.ok(html.includes('data:image/jpeg;base64,YWJj'));
+Object.assign(state.run, {status:'completed', task_outcome:'COMPLETION UNVERIFIED', task_reason:'No cart change'});
+html = execution();
+assert.ok(!html.includes('data:image/jpeg') && html.includes('No cart change'));
+console.log('Execution preview, model label and outcome passed.');
+
+const { analytics, surveyCSV } = await import('../src/pages/survey.js');
+const sample = {username:"pilot@test.invalid",display_name:"<admin>",submitted_at:"2026-12-01T10:00:00Z",
+  answers:{overall:5,ease:4,usefulness:5,realism:4,monthly_pkr:1200,pay:"Yes",reuse:"Yes",recommend:10,comments:"=1+1"}};
+const history = [sample,{...sample,answers:{...sample.answers,overall:1,recommend:0}}];
+const stats = analytics(history,2,{rating:"5",from:"2026-11-01",to:"2026-12-24"});
+assert.equal(stats.visible.length,1);
+assert.ok(stats.html.includes("50%") && stats.html.includes("5.0/5") && stats.html.includes(">100<"));
+assert.ok(stats.html.includes("&lt;admin&gt;") && surveyCSV(stats.visible).includes("'=1+1"));
+assert.equal(analytics(history,2,{from:"2027-01-01"}).visible.length,0);
+console.log("Survey deduplication, filters, NPS, escaping and CSV passed.");

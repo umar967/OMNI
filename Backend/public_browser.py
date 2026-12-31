@@ -1,4 +1,4 @@
-"""Hosted Chromium has no network. Fulfill read-only requests from one pinned public origin."""
+"""Hosted Chromium has no network. Fulfill read-only requests from pinned public origins."""
 import http.client
 import ipaddress
 import os
@@ -56,24 +56,42 @@ def resolve(host, port):
     return candidates[0]
 
 
+ASSETS = {'stylesheet': ('text/css',), 'image': ('image/',),
+          'font': ('font/', 'application/font-woff', 'application/vnd.ms-fontobject')}
+
+
 class Reader:
     def __init__(self, url, seconds=600):
         self.site = origin(url)
-        self.ip = resolve(*self.site[1:])
+        self.pins = {self.site: resolve(*self.site[1:])}
         self.remaining = 48 * 1024 * 1024
         self.requests = 360
         self.deadline = time.monotonic() + seconds
         self.lock = threading.Lock()
 
-    def fetch(self, url, method):
-        with self.lock:
-            return self._fetch(url, method)
+    def request(self, req):
+        if origin(req.url) == self.site:
+            return self.fetch(req.url, req.method)
+        if req.is_navigation_request() or req.resource_type not in ASSETS:
+            raise ValueError(INVALID)
+        return self.fetch(req.url, req.method, req.resource_type)
 
-    def _fetch(self, url, method):
-        if method not in ('GET', 'HEAD') or origin(url) != self.site or self.requests <= 0:
+    def fetch(self, url, method, asset=None):
+        with self.lock:
+            return self._fetch(url, method, asset)
+
+    def _fetch(self, url, method, asset):
+        site = origin(url)
+        external = site != self.site
+        if method not in ('GET', 'HEAD') or self.requests <= 0 or (
+                external and (asset not in ASSETS or site[0] != 'https')):
             raise ValueError('Outside the authorized visit.')
         self.requests -= 1
-        scheme, host, port = self.site
+        scheme, host, port = site
+        if site not in self.pins:
+            if len(self.pins) >= 13 or time.monotonic() >= self.deadline:
+                raise ValueError(INVALID)
+            self.pins[site] = resolve(host, port)
         path = urlsplit(url)
         target = (path.path or '/') + ('?' + path.query if path.query else '')
         if target.startswith('//'):
@@ -88,7 +106,7 @@ class Reader:
         timer = None
         try:
             sock.settimeout(6)
-            sock.connect((self.ip, port))
+            sock.connect((self.pins[site], port))
             conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host) if scheme == 'https' else sock
             timer = threading.Timer(max(0, end-time.monotonic()), self._interrupt, (conn.sock,))
             timer.start()
@@ -97,12 +115,16 @@ class Reader:
             with response:
                 if response.status < 200 or 300 <= response.status < 400 or response.getheader('Content-Encoding','identity') != 'identity':
                     raise ValueError('Use a direct page URL without redirects.')
+                if external:
+                    mime = response.getheader('Content-Type', '').split(';')[0].strip().lower()
+                    if not any(mime.startswith(t) if t.endswith('/') else mime == t for t in ASSETS[asset]):
+                        raise ValueError(INVALID)
                 body = response.read(limit+1)
                 self.remaining -= len(body)
                 if len(body) > limit or time.monotonic() > end:
                     raise ValueError('Page resource limit reached.')
                 headers = {k:v for k,v in response.getheaders() if k.lower() in
-                           ('content-type','content-security-policy','x-content-type-options','x-frame-options')}
+                           ('content-type','access-control-allow-origin','content-security-policy','x-content-type-options','x-frame-options')}
                 return dict(status=response.status, headers=headers, body=body)
         finally:
             if timer:

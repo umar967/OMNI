@@ -100,7 +100,12 @@ def relevant_items(topic, heading, items):
 def context(row, origin):
     if (row.get('action_status') != 'executed' or row.get('result') != 'executed'
             or row.get('dispatch_state') != 'acknowledged' or row['decision']['action'] != 'click'
-            or row.get('evidence_errors') or not all(row['screenshots'].get(k) for k in ('before','after'))):
+            or set(row.get('evidence_errors') or {}) - {'before_screenshot', 'after_screenshot'}):
+        return None
+    # Legacy contracts required paired images. New runs verify the observed transition
+    # from both browser samples below, independently of PNG storage.
+    if row.get('capture_policy') != 'after_only' and not all(
+            row.get('screenshots', {}).get(k) for k in ('before','after')):
         return None
     target = row['decision']['target']
     if type(target) is not int or target not in row['permitted_target_ids']:

@@ -86,3 +86,15 @@ One browser at a time across scans and runs. One evaluation worker and two queue
 Rollback on this host by restoring /etc/caddy/Caddyfile.pre-browser to /etc/caddy/Caddyfile and reloading Caddy first. Retag omni-pilot:pre-browser as omni-pilot:local and recreate only web with the pilot and resend files, omitting the browser overlay. Restore the previous restart policy. Never remove volumes. Both configurations validated. Live rollback was not exercised.
 
 Deployment checks passed for the hosted HTTPS assets, read-only example.com inspection, 48 imported reports and 2 projects. A disposable offline container passed a mocked API journey. Live signed-in Gemini verification remains pending.
+
+2026-12-31 - Deployed the three review plan files from 5b0b324 over the existing pilot image. Rollback image: omni-pilot:before-review-cases. No database changes.
+
+2026-12-31 - Hosted preview release 6fab2089233e deployed and healthy over HTTPS. Rollback image omni-pilot:before-preview. Browser assets now include pinned public HTTPS image, stylesheet and font origins. Offline rendering tested with synthetic content. No live Steam retest.
+
+### 2026-12-31 — Pilot survey
+
+Pending survey release. AWS CLI authentication expired and pinned SSH timed out after hours. Layer the survey changes on the deployed preview release, including Backend/app/server.py, Backend/app/survey.py, Backend/database/__main__.py, Backend/database/versions/0004_platform_feedback.py and updated Frontend/src files. Run the Alembic upgrade and grant SELECT, INSERT on both new tables before replacing web. Check active runs, retain previous image and keep the additive tables on rollback. No AWS changes made for this release.
+
+### 2026-12-31 — Browser evidence
+
+Pending single-frame release also needs the updated journal, capture, CLI, verification, finding, storage, browser runner, frontend components and reports. Verify a two-step fixture produces two PNGs. Keep the historical evidence volume unchanged.

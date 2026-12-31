@@ -73,4 +73,18 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 
 ### 2026-12-31 — Review plan checks
 
-New browser plans bind evidence to the original objective independently of the displayed test title. Older plans fall back to their saved titles. No database migration is required. Deployment remains pending.
+New browser plans bind evidence to the original objective independently of the displayed test title. Older plans fall back to their saved titles. No database migration is required.
+
+The AWS pilot passed the isolated browser smoke test with simulated model replies. The web container is healthy and HTTPS served both new labels.
+
+### 2026-12-31 — Hosted browser preview and outcomes
+
+Hosted inspection and execution now accept HTTPS stylesheets, images and fonts from up to 12 additional public origins with pinned addresses and MIME checks. Navigation and active scripts remain restricted to the starting origin. A network-isolated Chromium fixture verified the rendered image dimensions and JPEG background color.
+
+### 2026-12-31 — Pilot survey
+
+Local PostgreSQL migrated to 0004_platform_feedback. The app role needs SELECT and INSERT on platform_feedback and survey_dismissals. Chrome verified submission, reload, admin filters and CSV export with synthetic accounts. Previous report feedback remains stored. Pilot rollout pending.
+
+### 2026-12-31 — Browser evidence
+
+The dashboard and CLI mark new browser journal entries after_only. Each step attempts capture even when reading the resulting page fails. Masked PNG capture retries twice on failure, never repeating the interaction. Historical reports retain the old evidence policy.

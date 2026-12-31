@@ -35,6 +35,23 @@ class PublicBrowserTests(unittest.TestCase):
             dns.assert_called_once()
             self.assertLessEqual(reader.remaining,0)
 
+    def test_public_assets_only_and_pinned(self):
+        with patch.object(web, 'resolve', side_effect=['8.8.8.8','1.1.1.1']) as dns, \
+                patch.object(web.socket,'socket') as sock, patch.object(web.ssl,'create_default_context'), \
+                patch.object(web.http.client,'HTTPConnection') as http:
+            reader = web.Reader('https://example.org')
+            url = 'https://cdn.example.org/style.css'
+            for kind in ('script', 'document', 'xhr', 'fetch'):
+                self.assertRaises(ValueError, reader.fetch, url, 'GET', kind)
+            response = http.return_value.getresponse.return_value
+            response.status = 200
+            response.getheader.side_effect = lambda k,d: 'text/css' if k == 'Content-Type' else d
+            response.read.return_value = b'body{color:red}'
+            self.assertEqual(reader.fetch(url,'GET','stylesheet')['body'], response.read.return_value)
+            self.assertRaises(ValueError, reader.fetch, url,'GET','image')
+            sock.return_value.connect.assert_called_with(('1.1.1.1',443))
+            self.assertEqual(dns.call_count, 2)
+
     def test_busy_slot_blocks_scan(self):
         import asyncio
         from Backend.capabilities import inspect_site

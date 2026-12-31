@@ -158,4 +158,18 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 
 ### 2026-12-31 — Review plan checks
 
-Browser review plans now separate the persona task from generated test titles locally. Existing saved plans retain their original wording.
+Browser review plans now separate the persona task from generated test titles on the AWS pilot. Existing saved plans retain their original wording.
+
+The update is live on myomni.tech for newly generated plans.
+
+### 2026-12-31 — Hosted browser preview and outcomes
+
+Preview updates occur between actions. Test real pilot pages for missing assets and latency. Cross-origin scripts and state-changing requests remain restricted. A completed session may have an unverified task.
+
+### 2026-12-31 — Pilot survey
+
+Local pilot survey ready. Deploy migration and web changes together during the AWS operating window. Confirm admin access and survey availability. Do not count repeat submissions as additional respondents.
+
+### 2026-12-31 — Browser evidence
+
+Local single-image evidence and activity-based outcome display await deployment alongside the pilot survey. Update cloud smoke checks to expect one saved PNG per step and verify the before and after page observations.

@@ -407,7 +407,7 @@ class RunnerJournalTests(unittest.TestCase):
             self.assertEqual(report['task_outcome'], 'unknown')
             self.assertEqual(report['execution_status'], 'partial')
             self.assertEqual(history[0]['action_status'], 'outcome_unknown' if failure == 'dispatch' else 'executed')
-            self.assertIn('before_screenshot', history[0]['evidence_errors'])
+            self.assertIn('after_screenshot', history[0]['evidence_errors'])
             self.assertTrue(db.reports()[0]['evidence_incomplete'])
             self.assertTrue(db.report_evidence(directory.name)[0]['evidence_gaps'])
             if failure == 'provider':

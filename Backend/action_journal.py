@@ -51,6 +51,8 @@ def evidence_gaps(row, folder=None):
         text_status = row.get(phase, {}).get('text_observation', {}).get('status')
         if text_status in ('partial', 'unavailable'):
             gaps.append(f'{phase.capitalize()} geometry-linked text observation {text_status}.')
+        if phase == 'before' and row.get('capture_policy') == 'after_only':
+            continue
         filename = row.get('screenshots', {}).get(phase)
         expected = f"step-{row.get('step')}-{phase}.png"
         if not filename or (folder is not None and (filename != expected or not (folder / 'evidence' / expected).is_file())):
@@ -85,7 +87,7 @@ class ActionJournal:
     def flush(self):
         atomic_json(self.path, self.history)
 
-    def begin(self, step, before, decision, elapsed_seconds):
+    def begin(self, step, before, decision, elapsed_seconds, *, after_only=False):
         target = next((c for c in before.get('controls', [])
                        if c.get('id') == decision.get('target')), None)
         row = deepcopy(dict(journal_version=1, action_id=uuid.uuid4().hex,
@@ -94,6 +96,8 @@ class ActionJournal:
             action_status='attempted', dispatch_state='not_dispatched', result='attempted',
             automation_error=None, observed_change={}, screenshots={}, capture_metadata={},
             evidence_errors={}, timestamps={'decision_saved': now()}))
+        if after_only:
+            row['capture_policy'] = 'after_only'
         note = row['decision'].pop('experience_note', None)
         if isinstance(note, str) and note.strip() and len(note) <= 320:
             value = str(decision.get('value') or '')

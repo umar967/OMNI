@@ -70,6 +70,14 @@ class ContractTests(unittest.TestCase):
         assess_report(self.report,[self.click])
         self.assertEqual(self.report['task_outcome'],'unknown')
 
+    def test_single_frame_contract_uses_both_page_states(self):
+        click = dict(self.click, capture_policy='after_only',screenshots={'after':'step-1-after.png'})
+        self.assertTrue(proof(self.report,[click]))
+        click.update(screenshots={},evidence_errors={'after_screenshot':'TimeoutError'})
+        self.assertTrue(proof(self.report,[click]))
+        for key in ('contract_before','contract_after','model_after'):
+            self.assertIsNone(proof(self.report,[dict(click,**{key:None})]))
+
     def test_incomplete_or_mismatched_context(self):
         for key,value in [('permitted_target_ids',[]),('contract_after',None),('screenshots',{}),
                           ('action_status','blocked'),('dispatch_state','started'),('after',{}),

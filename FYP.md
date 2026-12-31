@@ -73,3 +73,17 @@ The subsequent engineer workspace migration verified 454/454 file checksums and 
 ### 2026-12-31 — Review plan checks
 
 The persona follows the original task. The engineer sees separate checks for observable outcomes and persona experience. For episode playback, the review looks for the requested episode and advancing playback time. Subjective checks remain for human review.
+
+The update is live on myomni.tech for newly generated plans.
+
+### 2026-12-31 — Hosted browser preview and outcomes
+
+The hosted execution page displays the last masked browser view between actions and supports a separate read-only window. Session completion, feedback and verified task success remain distinct. The log includes the task verdict and its reason.
+
+### 2026-12-31 — Pilot survey
+
+Replaced the per-report feedback form with an optional account-linked pilot survey. Engineers may respond from the sidebar at any time. After three completed evaluations, the dashboard or execution view invites them once until dismissed or answered. Updates preserve history. Ratings measure reported experience and perceived realism, not observed accuracy.
+
+### 2026-12-31 — Browser evidence
+
+New browser journeys save one masked viewport image after each step. Both page observations remain available for verification. An acknowledged click by itself cannot establish that the task was completed. Existing paired evidence remains intact.

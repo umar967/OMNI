@@ -9,7 +9,7 @@ replacement using an old ID. Existing report fields remain readable.
 ## Write order
 
 1. Atomically persist the decision, original observation and intended target.
-2. Attach the before screenshot independently (capture failure is recorded).
+2. Keep the before page observation and target in the journal. New runs save only the post-action image.
 3. Revalidate the original handle: connection, identity, label, role, type,
    visibility, enabled/inert state, destination, form association/action/method/
    fields, input capability and current restrictions. Repeat after scrolling.
@@ -17,7 +17,7 @@ replacement using an old ID. Existing report fields remain readable.
    invoking Playwright. Capture-phase event checks also catch common changes
    caused by pointerdown/hover before click, and click before form submission.
 5. Persist the returned action result immediately, before waiting for evidence.
-6. Attach the after-observation and screenshot in separate writes. A missing
+6. Attempt the masked screenshot even if the after-observation fails. Retry the capture up to twice without repeating the action. A missing
    after-observation remains `{}`; it is never copied from the before state.
 7. Independently inspect the configured task endpoint. If after-observation
    fails, the runner retains the action and reports an unknown task outcome.

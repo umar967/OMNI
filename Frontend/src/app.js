@@ -1,3 +1,12 @@
+import { survey, invitation, analytics, surveyCSV } from "./pages/survey.js";
+
+let surveyRows = [], visibleRows = [], engineerCount = 0;
+function renderAnalytics(filters) {
+  const result = analytics(surveyRows, engineerCount, filters);
+  visibleRows = result.visible;
+  document.getElementById("survey-analytics").innerHTML = result.html;
+}
+
 import { adminPanel } from "./pages/admin.js";
 let identity;
 let selectedBrief;
@@ -83,12 +92,14 @@ function draw({ preserveScroll = true } = {}) {
     execution,
     reports,
     report,
+    feedback: () => survey(state.survey),
     settings: () => settings(Boolean(sessionCredentials()), itemId),
   };
   if (["login","signup","forgot","verify"].includes(page)) $("#app").innerHTML = login(page);
   else if (page === "onboarding") $("#app").innerHTML = onboarding();
   else {
-    const content = (views[page] || dashboard)();
+    const invite = state.survey?.invite && (page === "dashboard" || (page === "execution" && state.run?.status === "completed"));
+    const content = (invite ? invitation() : "") + (views[page] || dashboard)();
     const view = $("#page-view");
     if (view) {
       view.innerHTML = content;
@@ -149,7 +160,11 @@ async function route() {
   if (identity.role === "admin") {
     history.replaceState(history.state, "", "#admin");
     try {
-      $("#app").innerHTML = adminPanel(await api("/admin/overview"));
+      const [overview, responses] = await Promise.all([api("/admin/overview"),api("/admin/surveys")]);
+      surveyRows = responses;
+      engineerCount = overview.users.filter(u=>u.role==="engineer").length;
+      $("#app").innerHTML = adminPanel({...overview,responses});
+      renderAnalytics();
     } catch (error) {
       $("#app").textContent = error.message;
     }
@@ -168,6 +183,11 @@ async function route() {
     try {
       await Promise.all((dependencies[page] || []).map(loadList));
       if (rev !== revision) return;
+      if (page === "feedback" || (page === "dashboard" && state.reports.length >= 3)) {
+        const info = page === "feedback" ? await api("/survey") : await api("/survey").catch(()=>null);
+        if (rev !== revision) return;
+        state.survey = info;
+      }
       if (page === "deck") {
         state.draft = selectedBrief || {};
         selectedBrief = undefined;
@@ -191,6 +211,11 @@ async function route() {
         if (rev !== revision) return;
         state.run = run;
         if (run.report_id) lists.delete("reports");
+        if (run.status === "completed") {
+          const info = await api("/survey").catch(()=>null);
+          if (rev !== revision) return;
+          state.survey = info;
+        }
         state.lastRun = itemId;
         localStorage.setItem("omni:last-run", itemId);
       }
@@ -309,6 +334,11 @@ function schedulePoll() {
       if (run.unchanged) return schedulePoll();
       state.run = run;
       if (run.report_id) lists.delete("reports");
+      if (run.status === "completed") {
+        const info = await api("/survey").catch(()=>null);
+        if (page !== "execution" || itemId !== id) return;
+        state.survey = info;
+      }
       draw();
       schedulePoll();
     } catch (e) {
@@ -370,6 +400,21 @@ document.addEventListener("click", (event) => {
       delete state.draft.endpoint;
       draw();
       break;
+    case "dismiss-survey":
+      busy(async () => {
+        await api("/survey/dismiss", {method:"POST"});
+        state.survey.invite = false;
+        draw();
+      });
+      break;
+    case "survey-csv": {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([surveyCSV(visibleRows)], {type:"text/csv;charset=utf-8"}));
+      a.download = "omni-pilot-feedback.csv";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      break;
+    }
     case "logout":
       approvedInspections.clear();
       clearCredentials();
@@ -581,12 +626,18 @@ document.addEventListener("submit", (event) => {
           ? {planId:state.plan.id, library:_suggestions} : null;
         navigate(`plan/${state.plan.id}`);
         break;
-      case "engineer-feedback": {
-        const body = {...values, severity: values.severity || null, finding_index: values.finding_index === "" ? null : Number(values.finding_index)};
-        const entry = await api(`/reports/${encodeURIComponent(state.report.id)}/feedback`, {method:"POST", body});
-        state.report.engineer_feedback.push(entry);
-        draw();
-        toast("Feedback saved.");
+      case "survey-filter":
+        renderAnalytics(values);
+        break;
+      case "survey": {
+        for (const field of ["overall","ease","realism","usefulness","recommend"]) values[field] = Number(values[field]);
+        values.monthly_pkr = values.monthly_pkr && values.pay !== "No" ? Number(values.monthly_pkr) : null;
+        await api("/survey", {method:"POST", body:values});
+        state.survey = await api("/survey");
+        if (page === "feedback") {
+          draw({preserveScroll:false});
+          toast("Thank you for your feedback.");
+        }
         break;
       }
       case "plan":
@@ -651,6 +702,11 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.name === "pay" && event.target.form?.dataset.form === "survey") {
+    const hidden = !event.target.value || event.target.value === "No";
+    $("#monthly-price").hidden = hidden;
+    if (hidden) event.target.form.elements.monthly_pkr.value = "";
+  }
   if (event.target.id === "persona" && state.draft._suggestions?.suggestions.length) {
     captureDraft();
     const previous = state.draft._suggestions;

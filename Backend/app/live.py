@@ -21,6 +21,28 @@ from Backend.persona_engine.session import PerceptionSession
 from Backend.task_outcomes import verify, unverified, attach_verification
 
 
+# One masked frame per active workspace/run. Never write preview bytes to the journal.
+previews = {}
+
+
+def preview(page, item_id, saved=None):
+    import base64
+    try:
+        if saved is None:
+            frame = page.screenshot(type='jpeg', quality=60, timeout=1500,
+                                    mask=[page.locator('input[type="password"], input[type="file"]')])
+        else:
+            from PIL import Image
+            from io import BytesIO
+            stream = BytesIO()
+            with Image.open(saved) as image:
+                image.convert('RGB').save(stream, format='JPEG', quality=60)
+            frame = stream.getvalue()
+        previews[db.workspace.get(), item_id] = base64.b64encode(frame).decode('ascii')
+    except Exception:
+        previews.pop((db.workspace.get(), item_id), None)
+
+
 class SessionStopped(Exception):
     pass
 
@@ -84,11 +106,11 @@ def run_live(item_id, plan, progress):
                 if reader or os.getenv('OMNI_PILOT_ORIGIN'):
                     from Backend.action_safety import same_origin
                     def pilot_route(route):
-                        if route.request.method not in ('GET','HEAD') or not same_origin(route.request.url, plan['url']):
+                        if route.request.method not in ('GET','HEAD') or (not reader and not same_origin(route.request.url, plan['url'])):
                             return route.abort()
                         if reader:
                             try:
-                                reply = reader.fetch(route.request.url, route.request.method)
+                                reply = reader.request(route.request)
                             except Exception:
                                 return route.abort()
                             return route.fulfill(**reply)
@@ -122,16 +144,17 @@ def run_live(item_id, plan, progress):
                             break
                     before, handles = observe(page)
                     try:
+                        if reader and not history:
+                            preview(page, item_id)
                         perceived = perception.perceive(before)
                         progress(item_id, f'Step {step}: persona is deciding what to do.', stage='exploring')
                         decision_context = budget.decision_context(persona, history)
                         budget.check_time()
                         decision = perception.decide(explore_next, decision_context, perceived, history)
                         check_stop()
-                        row = journal.begin(step, before, decision, round(time.monotonic()-started, 2))
+                        row = journal.begin(step, before, decision, round(time.monotonic()-started, 2), after_only=True)
                         perception.record_before(journal, row, perceived)
                         target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
-                        journal.capture(row, page, folder, 'before', capture_step, target)
                         if spec and spec['mode']=='automatic' and decision.get('action')=='click':
                             journal.update(row, contract_before=sample(page,spec,row['model_before'],target))
                         check_stop()
@@ -146,9 +169,14 @@ def run_live(item_id, plan, progress):
                                 page.wait_for_function("url => location.href !== url", arg=before['url'], timeout=3000)
                             except BrowserTimeout:
                                 pass
-                        journal.observe_after(row, page, observe, release, settle_ms=1000)
+                        try:
+                            journal.observe_after(row, page, observe, release, settle_ms=1000)
+                        finally:
+                            journal.capture(row, page, folder, 'after', capture_step)
+                        if reader:
+                            saved = row['screenshots'].get('after')
+                            preview(page, item_id, folder / 'evidence' / saved if saved else None)
                         perception.record_after(journal, row)
-                        journal.capture(row, page, folder, 'after', capture_step)
                         if 'contract_before' in row:
                             journal.update(row, contract_after=sample(page,spec,row.get('model_after')))
                         verification = verify(page, contract, step=step)
@@ -265,6 +293,19 @@ def run_live(item_id, plan, progress):
     budget.ledger(report, history)
     report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
     assess_report(report, history)
+    outcome = report['objective_report']
+    reason = outcome['explanation']
+    if outcome['executive_status'] == 'COMPLETION UNVERIFIED' and stop_reason:
+        reason = f'{stop_reason} {reason}'
+    for objective in outcome['objectives']:
+        if objective['steps']:
+            steps = ', '.join(map(str, objective['steps']))
+            progress(item_id, f"Steps {steps} · {objective['actual']}")
+    label = outcome['executive_status']
+    if label == 'COMPLETION UNVERIFIED':
+        label = 'Task completion confirmed? No'
+    progress(item_id, label + ' - ' + reason,
+             task_outcome=outcome['executive_status'], task_reason=reason)
     report['case_results'] = case_results(report['cases'], report)
     db.write(folder / 'report.json', report)
     complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')

@@ -24,6 +24,7 @@ def migrate():
                     sql.Literal(password.read_text().strip())))
         admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE ON workspace_documents TO omni_app"))
         admin.execute(sa.text("GRANT SELECT, INSERT, UPDATE(active) ON accounts TO omni_app"))
+        admin.execute(sa.text("GRANT SELECT, INSERT ON platform_feedback, survey_dismissals TO omni_app"))
         admin.execute(sa.text("GRANT SELECT ON users TO omni_app"))
         admin.execute(sa.text("GRANT SELECT, INSERT ON workspaces TO omni_app"))
         tables = set(relational.TABLES.values()) | set(relational.CHILDREN) | {"observations","evidence"}

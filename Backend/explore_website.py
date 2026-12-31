@@ -298,18 +298,18 @@ def main():
                     budget.check_time()
                     decision = perception.decide(explore_next, decision_context, perceived, history)
                     print(f"{decision.get('action')} target={decision.get('target')} | {decision.get('reason')}", flush=True)
-                    row = journal.begin(step, before, decision, round(time.monotonic() - started, 2))
+                    row = journal.begin(step, before, decision, round(time.monotonic() - started, 2), after_only=True)
                     perception.record_before(journal, row, perceived)
-                    target = handles.get(decision.get('target')) if type(decision.get('target')) is int and decision['target'] in perceived.allowed_targets else None
-                    journal.capture(row, page, run_dir, 'before', capture_step, target)
                     budget.check_time()
                     if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product') and page.url == contract.endpoint.expected_url:
                         journal.update(row, cart_before=verify(page, contract, step=step).model_dump())
                     budget.check_time()
                     result = perception.execute(journal, row, perceived, execute, page, handles, args.url)
-                    journal.observe_after(row, page, observe, release, settle_ms=1000)
+                    try:
+                        journal.observe_after(row, page, observe, release, settle_ms=1000)
+                    finally:
+                        journal.capture(row, page, run_dir, 'after', capture_step)
                     perception.record_after(journal, row)
-                    journal.capture(row, page, run_dir, 'after', capture_step)
                     verification = verify(page, contract, step=step)
                     if getattr(contract.endpoint, 'strategy', None) in ('cart_items','cart_product'):
                         journal.update(row, cart_after=verification.model_dump())

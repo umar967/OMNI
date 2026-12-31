@@ -57,7 +57,9 @@ async def lifespan(app):
 
 app = FastAPI(title='OMNI local API', lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1500, compresslevel=4)
+from . import survey
 app.include_router(auth.router)
+app.include_router(survey.router)
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -88,6 +90,7 @@ async def local_access(request: Request, call_next):
             if public_browser.enabled() and request.method in ('POST','PUT') and not path.endswith('/stop'):
                 if shutil.disk_usage(db.ROOT).free < 2 * 1024**3:
                     return JSONResponse({"detail":"Pilot storage is low. Contact the administrator."}, status_code=507)
+            request.state.engineer = user
             scope = db.workspace.set(user["workspace"])
     try:
         response = await call_next(request)
@@ -432,7 +435,11 @@ def get_run(item_id:str, since:str=''):
     revision = f'{stat.st_mtime_ns:x}-{stat.st_size:x}-{stat.st_ino:x}'
     if since == revision:
         return {'unchanged': True}
-    return dict(get_record('runs',item_id), revision=revision)
+    run = dict(get_record('runs',item_id), revision=revision)
+    if public_browser.enabled() and run['status'] == 'running':
+        from .live import previews
+        run['preview'] = previews.get((db.workspace.get(), item_id))
+    return run
 
 def progress(item_id,message,**changes):
     with db.LOCK:
@@ -450,7 +457,11 @@ def evaluate_run(item_id,plan):
         if plan.get('method') == 'live':
             from .live import run_live
             progress(item_id,'Opening Chrome for the selected persona.',status='running',stage='preparing')
-            run_live(item_id, plan, progress)
+            from .live import previews
+            try:
+                run_live(item_id, plan, progress)
+            finally:
+                previews.pop((db.workspace.get(), item_id), None)
             return
         progress(item_id,'Preparing the selected screenshot and persona.',status='running',stage='preparing')
         path = screenshot_path(plan['screenshot_id'])
