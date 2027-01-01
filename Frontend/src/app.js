@@ -430,10 +430,10 @@ document.addEventListener("click", (event) => {
       });
       break;
     case "dismiss-survey":
-      busy(async () => {
-        await api("/survey/dismiss", {method:"POST"});
-        state.survey.invite = false;
-        draw();
+      state.survey.invite = false;
+      button.closest("section").remove();
+      api("/survey/dismiss", {method:"POST"}).catch(() => {
+        toast("Couldn’t save your preference. This reminder may return when you refresh.");
       });
       break;
     case "survey-csv": {

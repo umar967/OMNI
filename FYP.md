@@ -99,3 +99,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 | Date | AWS pilot update |
 |---|---|
 | 2027-01-01 | AWS ran the isolated browser fixture with a simulated provider, producing one report and two PNGs. Session execution succeeded. The objective lacked independent confirmation. Real-user validation remains pending. |
+| 2027-01-01 | Chrome with synthetic API data confirmed immediate invitation removal and persistence on reload. Independent AWS transaction tested login, dismissal, survey submission and PKR readback with rollback. |

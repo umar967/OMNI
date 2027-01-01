@@ -21,7 +21,7 @@ myomni.tech {
     @writes {
         not remote_ip {$OMNI_OPERATOR_CIDR}
         not method GET HEAD
-        not path /api/auth/signup /api/auth/login /api/auth/logout /api/tasks/inspect /api/tasks/suggest /api/plans /api/plans/* /api/runs /api/runs/*/stop /api/reports/*/feedback /api/projects /api/personas /api/personas/validate
+        not path /api/auth/signup /api/auth/login /api/auth/logout /api/survey /api/survey/dismiss /api/tasks/inspect /api/tasks/suggest /api/plans /api/plans/* /api/runs /api/runs/*/stop /api/reports/*/feedback /api/projects /api/personas /api/personas/validate
     }
     route {
         respond @badOrigin 403

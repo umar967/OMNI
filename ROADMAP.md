@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-2027-01-01 — AWS e784007 deployed including survey and single-frame evidence. See AWS_DEPLOYMENT.md for checks. Hosted MCP remains disabled. Next, validate signed-in survey submission and a supervised evaluation. Review the stale admin IP rule with the owner.
+2027-01-01 — AWS e784007 deployed including survey and single-frame evidence. See AWS_DEPLOYMENT.md for checks. Hosted MCP remains disabled. Survey hotfix e784007-survey verified using Chrome fixtures and an authenticated AWS transaction with rollback. See Caddyfile.pilot, Frontend/src/app.js and Backend/tests/test_accounts.py. Next, run a supervised live evaluation. Review the stale admin IP rule with the owner.
 
 **Current priority — P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Use SSM Run Command for AWS maintenance. SSH ingress is closed. Caddy still restricts admin access to the earlier operator IP. Read AGENTS.md before changes.
 

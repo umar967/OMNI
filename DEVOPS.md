@@ -100,3 +100,4 @@ The local OAuth service is opt-in and uses the backend virtual environment. It s
 | Date | AWS pilot update |
 |---|---|
 | 2027-01-01 | Deployed e784007 with survey migration 0004. Verified all 24 release files, web health, anonymous survey denial and SSM Run Command after closing SSH. Rollback image omni-pilot:before-e784007 retained. See AWS_DEPLOYMENT.md. |
+| 2027-01-01 | Caddy now allows the two authenticated survey writes. Verified HTTP 401 for unsigned writes, 403 for unexpected paths and foreign origins, and healthy e784007-survey on AWS. |

@@ -60,6 +60,13 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(address,body["username"].lower())
         return self.user.post("/api/auth/signup",json=dict(body,code=code))
 
+    def test_pilot_proxy_allows_only_exact_survey_writes(self):
+        config = (Path(__file__).resolve().parents[2] / "Caddyfile.pilot").read_text()
+        writes = config.split("@writes {", 1)[1].split("not path ", 1)[1].splitlines()[0].split()
+        self.assertEqual({p for p in writes if p.startswith("/api/survey")},
+                         {"/api/survey", "/api/survey/dismiss"})
+        self.assertNotIn("/api/admin/surveys", writes)
+
     def test_platform_survey(self):
         self.owner.post('/api/auth/login',json=self.credentials)
         self.admin.post('/api/auth/login',json=dict(username='Admin',password='test-only-admin'))
@@ -68,7 +75,8 @@ class AccountTests(unittest.TestCase):
         with self.engine.begin() as conn:
             conn.execute(sa.text("INSERT INTO evaluation_runs VALUES ('legacy','completed')"),[{}]*3)
         self.assertTrue(self.owner.get(url).json()['invite'])
-        self.owner.post(url+'/dismiss')
+        for _ in range(2):
+            self.assertEqual(self.owner.post(url+'/dismiss').json(), {'invite': False})
         self.assertFalse(self.owner.get(url).json()['invite'])
         body = dict(overall=5,ease=4,realism=3,usefulness=4,recommend=10,overlooked='Yes',
                     reuse='Maybe',pay='Depends on pricing',monthly_pkr=1500)

@@ -133,3 +133,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 | Date | AWS pilot update |
 |---|---|
 | 2027-01-01 | The pilot survey and optional monthly willingness-to-pay question in PKR are deployed. No new compute instance or plan upgrade. No new spending measurements, survey responses or revenue claims from this deployment. |
+| 2027-01-01 | The pilot survey was blocked by the proxy before this fix. Treat missing responses during that period as inconclusive. Synthetic validation data was rolled back and contributes no pilot metrics. |
