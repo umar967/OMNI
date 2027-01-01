@@ -13,7 +13,7 @@ from Backend import public_browser
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 from Backend.explore_website import observe, execute, release
 from Backend.agents.exploration_agent import explore_next, review_run, clean_review, apply_review
-from Backend.agents.gemini_requests import GeminiTemporaryError, ModelRequestError, configured_model
+from Backend.agents.reasoning import provider, ModelRequestError, configured_model
 from . import storage as db
 from .visual_evidence import capture_step
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
@@ -65,7 +65,7 @@ def run_live(item_id, plan, progress):
     report = dict(persona=persona['name'], run_id=item_id, created_at=db.now(),
                   task=plan['instructions'], url=plan['url'], project_id=plan['project_id'],
                   persona_id=plan['persona_id'], findings=[], persona_feedback=None,
-                  provider='gemini', model=configured_model(),
+                  provider=provider().name, model=configured_model(),
                   feedback_type='simulated_persona_experience', review_status='unavailable',
                   execution_status='partial',
                   run_status='running', actions_recorded=0,
@@ -261,7 +261,7 @@ def run_live(item_id, plan, progress):
         report['run_status'] = 'failed'
         attach_verification(report, contract, unverified('Session cancelled before final endpoint inspection.'))
     except ModelRequestError as exc:
-        retryable = isinstance(exc, GeminiTemporaryError)
+        retryable = exc.retryable
         stop_reason = str(exc)
         report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure')
         model_failed = True
@@ -284,7 +284,7 @@ def run_live(item_id, plan, progress):
         try:
             apply_review(report, clean_review(review_run(persona, perception.history(history), None, technical_analysis=plan.get('technical_analysis', False)), history, report['outcome_verification'], folder))
         except ModelRequestError as exc:
-            retryable = isinstance(exc, GeminiTemporaryError)
+            retryable = exc.retryable
             report['review_disposition'] = getattr(exc, 'review_disposition', 'provider_failure')
             report['review_error'] = str(exc)
         except Exception:

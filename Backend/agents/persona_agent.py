@@ -1,10 +1,9 @@
-"""Gemini screenshot evaluator shared by the API and CLI."""
+"""Screenshot evaluator shared by the API and CLI."""
 import json
 import mimetypes
 from pathlib import Path
 from dotenv import load_dotenv
-from Backend.agents.gemini_requests import generate_json
-from google.genai import types
+from Backend.agents.reasoning import Image, Purpose, generate_json
 from Backend.persona_engine.resolver import agent_persona
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,9 +28,9 @@ High = may prevent task completion.
 Return JSON with persona, task, and findings. Each finding must contain issue,
 category, severity (Low/Medium/High), explanation, evidence (visible details),
 and recommendation. No markdown or extra fields.'''
-    result = generate_json([prompt, types.Part.from_bytes(
+    result = generate_json([prompt, Image(
         data=Path(screenshot_path).read_bytes(),
-        mime_type=mimetypes.guess_type(str(screenshot_path))[0] or 'image/png')])
+        mime_type=mimetypes.guess_type(str(screenshot_path))[0] or 'image/png')], purpose=Purpose.SCREENSHOT)
     if not isinstance(result, dict) or not isinstance(result.get('findings'), list):
         raise ValueError('The model returned an invalid report structure.')
     required = ('issue','category','severity','explanation','evidence','recommendation')

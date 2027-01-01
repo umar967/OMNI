@@ -1,11 +1,12 @@
 """Model decisions for live exploration; existing screenshot agents stay intact."""
 import json
+from functools import partial
 from Backend.persona_engine.resolver import public_context
 import re
 from dotenv import load_dotenv
 from pathlib import Path
 
-from Backend.agents.gemini_requests import generate_json
+from Backend.agents.reasoning import Purpose, generate_json
 
 
 def compact_history(history):
@@ -90,9 +91,9 @@ def apply_review(report, review):
                              if not item.startswith('Review failed;')]
 
 
-def request_json(prompt, schema):
+def request_json(prompt, schema, *, purpose=Purpose.FEEDBACK):
     load_dotenv(Path(__file__).resolve().parents[1] / '.env')
-    return generate_json(prompt, schema, decision='action' in schema.get('properties', {}))
+    return generate_json(prompt, schema, purpose=purpose)
 
 
 def explore_next(persona, observation, history):
@@ -101,13 +102,13 @@ def explore_next(persona, observation, history):
     observation = {**observation, 'controls': [
         {k: v for k, v in control.items() if k != 'target_snapshot'}
         for control in observation['controls']]}
-    schema = {'type': 'OBJECT', 'properties': {
-        'action': {'type': 'STRING', 'enum': ['click', 'fill', 'select', 'check',
+    schema = {'type': 'object', 'properties': {
+        'action': {'type': 'string', 'enum': ['click', 'fill', 'select', 'check',
                     'hover', 'press', 'scroll', 'back', 'home', 'wait', 'stop', 'scan']},
-        'target': {'type': 'INTEGER'}, 'value': {'type': 'STRING'},
-        'experience_note': {'type':'STRING'}, 'reason': {'type': 'STRING'}, 'area': {'type': 'STRING'}},
+        'target': {'type': 'integer'}, 'value': {'type': 'string'},
+        'experience_note': {'type':'string'}, 'reason': {'type': 'string'}, 'area': {'type': 'string'}},
         'required': ['action', 'target', 'value', 'reason', 'area']}
-    recent_history = compact_history(history)[-25:]
+    recent_history = compact_history(history[-25:])
     filled_searches = [c['id'] for c in observation['controls']
                        if c.get('filled') and not c.get('disabled') and c.get('tag') == 'input'
                        and (c.get('type') == 'search' or re.search(r'\bsearch\b', c.get('name', ''), re.I))]
@@ -155,15 +156,15 @@ do not submit them. Boundary blocks are coverage gaps, not website defects.
 Do not invent experiences or errors. DOM evidence cannot establish visual contrast,
 layout, readability, human frustration or human completion time.
 Optionally give a short first-person experience_note describing an expectation, difficulty or suggestion from the permitted view. Omit input values, identifiers, credentials and private reasoning. Keep reason and area short. Return exactly one complete JSON object.
-""", schema)
+""", schema, purpose=Purpose.DECISION)
 
 
 def review_run(persona, history, verification=None, *, technical_analysis=False):
     from .review_protocol import request_review, request_analysis
-    review = request_review(persona, history, request_json)
+    review = request_review(persona, history, partial(request_json, purpose=Purpose.FEEDBACK))
     if technical_analysis and isinstance(review, dict):
         try:
-            proposals = request_analysis(history, request_json)['findings']
+            proposals = request_analysis(history, partial(request_json, purpose=Purpose.ANALYSIS))['findings']
             if not isinstance(proposals, list):
                 raise ValueError('Malformed analysis')
             review['findings'] = proposals

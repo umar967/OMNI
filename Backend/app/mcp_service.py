@@ -14,6 +14,7 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, StrictBool
 
+from Backend.agents import reasoning
 from . import auth, storage as db
 from .mcp_oauth import Provider, SCOPES
 
@@ -94,7 +95,7 @@ def install(app, base, callback):
         """Request dashboard approval. Return the link to the user. No evaluation starts until approval."""
         with workspace('runs') as grant, provider.lock:
             plan = api.get_plan(plan_id)
-            if plan['method'] != 'live' or plan.get('review_only') or not api.valid_model(model):
+            if plan['method'] != 'live' or plan.get('review_only') or not reasoning.provider().valid_model(model):
                 raise ToolError('Choose an executable browser plan and valid model.')
             staging(plan['url'])
             requests = grant['requests']

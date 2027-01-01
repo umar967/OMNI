@@ -495,11 +495,11 @@ def report_claim_view(report, history, folder=None):
 
 def proposal_schema():
     """Provider-neutral JSON schema (no refs/unions for Gemini compatibility)."""
-    string = {'type':'STRING'}
-    return {'type':'OBJECT', 'properties':{
-        'category':{'type':'STRING', 'enum':list(ALLOWED)}, 'affected_page':string,
-        'affected_control_id':{'type':'INTEGER'},
-        'observation_ids':{'type':'ARRAY', 'items':string}, 'hypothesis':string,
+    string = {'type':'string'}
+    return {'type':'object', 'properties':{
+        'category':{'type':'string', 'enum':list(ALLOWED)}, 'affected_page':string,
+        'affected_control_id':{'type':'integer'},
+        'observation_ids':{'type':'array', 'items':string}, 'hypothesis':string,
         'expected_behavior':string, 'potential_user_impact':string, 'suggested_improvement':string},
         'required':['category','affected_page','observation_ids','hypothesis','expected_behavior',
                     'potential_user_impact','suggested_improvement']}

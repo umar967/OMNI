@@ -3,7 +3,8 @@ import json
 from Backend.planning import case_results
 
 from Backend.agents.exploration_agent import request_json
-from Backend.agents.gemini_requests import ModelRequestError
+from Backend.agents.reasoning import Purpose
+from Backend.agents.reasoning import ModelRequestError
 from Backend.app import storage as db
 from .calculator import calculator_persona, connect, run
 
@@ -50,7 +51,7 @@ def evaluate(item_id, plan, progress):
         try:
             response = request_json("Use ordinary first-person language. Describe only what you experienced from these keys and visible display. Avoid claims about layout, timing or real users. "
                                     + json.dumps(dict(persona=persona, keys=report["taps"], display=report.get("display"))),
-                                    {"type":"OBJECT","properties":{"comment":{"type":"STRING"}},"required":["comment"]})
+                                    {"type":"object","properties":{"comment":{"type":"string"}},"required":["comment"]}, purpose=Purpose.MOBILE_FEEDBACK)
             report["feedback"] = response["comment"]
         except Exception:
             report["limitation"] = "Persona feedback unavailable. The recorded calculation is preserved."

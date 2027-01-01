@@ -1,6 +1,6 @@
 # OMNI reasoning and product strategy
 
-Proposed design, 1 January 2027. No new provider, hosted endpoint, client compatibility or token savings are claimed. Use [the roadmap](ROADMAP.md) for release status.
+17C.1 implemented locally, 1 January 2027. Later milestones remain proposed. No new provider, hosted endpoint, client compatibility or token savings are claimed. Use [the roadmap](ROADMAP.md) for release status.
 
 OMNI owns testing methodology, execution, verification and storage. The selected model decides how a persona approaches the user's task and describes the simulated experience. A model can propose a finding. Only OMNI can label the evidence supporting it.
 
@@ -8,7 +8,7 @@ OMNI owns testing methodology, execution, verification and storage. The selected
 
 | Path | Current implementation | Keep | Change |
 |---|---|---|---|
-| Dashboard and CLI | [Exploration agent](Backend/agents/exploration_agent.py) calls [Gemini JSON generation](Backend/agents/gemini_requests.py). The live runner and CLI import Gemini configuration and errors. | Action journal, validation, stopping rules, persona projection and partial reports | Move SDK, model lookup, schema conversion, credential lookup and retry translation behind an adapter. Include screenshot analysis in the capability audit. |
+| Dashboard and CLI | [Exploration agent](Backend/agents/exploration_agent.py) uses the [shared contract](Backend/agents/reasoning.py). [Gemini](Backend/agents/gemini_requests.py) handles SDK calls, schema conversion, model and key lookup and retries. | Action journal, validation, stopping rules, persona projection and partial reports | Add explicit provider selection and capability checks for text and image tasks in 17C.2. |
 | [17A desktop and HTTP](local_mcp/README.md) | Local adapter prompts for a separate Gemini key for approved execution. | Loopback development harness and synthetic tests | Exercise the new turn protocol locally without the key prompt. Keep legacy BYOK explicit and separate. |
 | [17B integrated OAuth](Backend/app/mcp_service.py) | Nine local tools. Starting a run creates an approval request with a model name. The approving dashboard tab supplies Gemini credentials. | OAuth, workspace checks, scoped approval, cancellation, status and report links | Bind approval to the client, engineer, plan revision, limits and reasoning mode. Connected runs need no dashboard model or key. Preserve the hosted-mode guard until a dedicated deployment review. |
 
@@ -16,7 +16,17 @@ OMNI owns testing methodology, execution, verification and storage. The selected
 
 ### 1. Provider-independent reasoning
 
-First deliver a behavior-preserving Gemini refactor and a deterministic fake. Trace [live dashboard](Backend/app/live.py), [CLI](Backend/explore_website.py), [exploration](Backend/agents/exploration_agent.py) and [screenshot](Backend/agents/persona_agent.py) paths. Start with one decision and one feedback request, then move remaining model calls behind the same boundary.
+The [live dashboard](Backend/app/live.py), [CLI](Backend/explore_website.py), [exploration](Backend/agents/exploration_agent.py), [screenshot](Backend/agents/persona_agent.py), saved reviews and calculator use the same provider contract. The [scripted adapter](Backend/tests/test_reasoning.py) exists only in tests. Dashboard settings, key header and CLI defaults still target Gemini.
+
+Version 1 passes a projected prompt, explicit purpose, optional JSON schema and optional screenshot. Persona, task, permitted observation and bounded history are rendered into the prompt before dispatch. Image bytes are allowed only for screenshot requests. The adapter returns a JSON object, optional token counts and elapsed milliseconds. Missing counts stay unknown. Existing consumers take only the data. No aggregate usage or cost tracking is enabled.
+
+The common boundary checks required response fields and drops extra decision keys. Nested feedback validation and task verification remain separate. A malformed decision ends the run with recorded evidence intact. Provider and model selection are scoped to the execution context. The default adapter is fixed. Run the following from the repository root for focused synthetic parity checks.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest Backend.tests.test_reasoning Backend.tests.test_gemini_requests
+```
+
+#### Acceptance criteria
 
 - Build a typed request with purpose, persona traits, exact user objective, allowed observations, bounded memory and a versioned response schema. Define decisions and feedback separately. Avoid inferring purpose from a field named action. Use standard JSON Schema internally and translate provider dialects inside adapters.
 - Return a validated decision or structured feedback plus optional usage and latency. Normalize authorization, unavailable model, rate limit, timeout, unsupported capability and invalid output errors. A failed request must preserve the last known browser state.

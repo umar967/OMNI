@@ -2,11 +2,10 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 
 from Backend.agents.exploration_agent import apply_review, clean_review, review_run
-from Backend.agents.gemini_requests import ModelRequestError
+from Backend.agents.reasoning import ModelRequestError, provider, model_override
 from Backend.persona_engine.perception_v1 import project_history
 
 
@@ -14,13 +13,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True, type=Path,
                         help='Path to an exploration_* results folder')
-    parser.add_argument('--provider', choices=['gemini'], default='gemini')
+    parser.add_argument('--provider', choices=[provider().name], default=provider().name)
     parser.add_argument('--model', help='Gemini model ID')
     args = parser.parse_args()
     if not args.run.is_dir():
         parser.error('Run folder does not exist')
-    if args.model:
-        os.environ['GEMINI_MODEL'] = args.model
+    with model_override(args.model):
+        return _run(args, parser)
+
+
+def _run(args, parser):
     persona = json.loads((args.run / 'persona.json').read_text(encoding='utf-8'))
     history = json.loads((args.run / 'history.json').read_text(encoding='utf-8'))
     if not history:

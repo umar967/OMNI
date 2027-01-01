@@ -7,6 +7,7 @@ import operator
 from pathlib import Path
 
 from Backend.agents.exploration_agent import request_json
+from Backend.agents.reasoning import Purpose
 from Backend.persona_engine.resolver import agent_persona, resolve_persona
 
 PACKAGE = "com.google.android.calculator"
@@ -48,11 +49,11 @@ def check_app(driver):
 
 
 def decide(persona, visible, taps):
-    schema = {"type": "OBJECT", "properties": {"key": {"type": "STRING", "enum": [*visible, "stop"]}},
+    schema = {"type": "object", "properties": {"key": {"type": "string", "enum": [*visible, "stop"]}},
               "required": ["key"]}
     return request_json("Use this persona to perform the task on Android Calculator and press equals. "
                         "Enter the left operand, operator, then right operand, one key per turn. Use acknowledged_keys to resume at the next digit. Press equals only after the full expression is entered. Choose one available key or stop. "
-                        + json.dumps(dict(persona=public_context(persona), visible_keys=list(visible), acknowledged_keys=taps)), schema)["key"]
+                        + json.dumps(dict(persona=public_context(persona), visible_keys=list(visible), acknowledged_keys=taps)), schema, purpose=Purpose.MOBILE_DECISION)["key"]
 
 
 def run(driver, persona, choose=decide, *, task="7 × 8", record=lambda key: None, stopped=lambda: False, notify=lambda message: None, observe_result=lambda value: None):

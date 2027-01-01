@@ -67,7 +67,33 @@ class PilotTests(unittest.TestCase):
             port=sock.getsockname()[1]
             from Backend.tests.test_accounts import engineer_session
             engineer_session(self)
-            api=uvicorn.Server(uvicorn.Config(app,log_level='error'))
+            key='fixture+key/pilot=374'
+            leaked=[]
+            checked=set()
+
+            # Inspect JSON as the fixture sends it. Reading response.text() from
+            # Playwright callbacks can race tab teardown and lose assertions.
+            async def checked_app(scope, receive, send):
+                if scope['type'] != 'http' or not scope['path'].startswith('/api/'):
+                    return await app(scope, receive, send)
+                body = None
+
+                async def inspect(message):
+                    nonlocal body
+                    if message['type'] == 'http.response.start':
+                        content_type = dict(message['headers']).get(b'content-type', b'')
+                        if b'application/json' in content_type:
+                            body = bytearray()
+                    elif message['type'] == 'http.response.body' and body is not None:
+                        body.extend(message.get('body', b''))
+                        if not message.get('more_body'):
+                            checked.add(scope['path'])
+                            if key.encode() in body:
+                                leaked.append('response')
+                    await send(message)
+                await app(scope, receive, inspect)
+
+            api=uvicorn.Server(uvicorn.Config(checked_app,log_level='error'))
             thread=threading.Thread(target=api.run,kwargs={'sockets':[sock]},daemon=True)
             thread.start()
             stack.callback(thread.join,8)
@@ -80,15 +106,8 @@ class PilotTests(unittest.TestCase):
             browser=pw.chromium.launch(channel='chrome',headless=True)
             stack.callback(browser.close)
             page=browser.new_page()
-            key='fixture+key/pilot=374'
-            leaked=[]
             page.on('console',lambda msg: leaked.append('console') if key in msg.text else None)
             page.on('pageerror',lambda exc: leaked.append('pageerror') if key in str(exc) else None)
-            def inspect_response(response):
-                if '/api/' in response.url and 'application/json' in response.headers.get('content-type',''):
-                    if key in response.text():
-                        leaked.append('response')
-            page.on('response',inspect_response)
             page.set_default_timeout(12000)
             page.goto(f'http://127.0.0.1:{port}/#settings')
             page.locator('#ai-model').fill('gemini-fixture-model')
@@ -180,6 +199,7 @@ class PilotTests(unittest.TestCase):
                 page.get_by_text('View report →',exact=True).click(timeout=35000)
             page.locator('[data-action=navigate][data-id=reports]').last.wait_for(state='attached')
             self.assertEqual(page.locator('[data-form=engineer-feedback]').count(),0)
+            self.assertIn('/api/runs', checked)
             self.assertFalse(leaked)
             self.assertNotIn(key,page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
             self.assertEqual([c.kwargs['api_key'] for c in factory.call_args_list],[key]*6, [(r['result'],r['action_status']) for r in db.report_evidence(db.records('runs')[0]['report_id'])])

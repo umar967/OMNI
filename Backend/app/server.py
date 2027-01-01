@@ -31,7 +31,7 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
-from Backend.agents.gemini_requests import GeminiTemporaryError, verify_access, run_key, run_model, valid_model, configured_model, status_callback, ModelRequestError
+from Backend.agents.reasoning import provider, run_key, run_context, configured_model, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -147,7 +147,7 @@ def screenshot_path(item_id):
 
 @app.get('/api/health')
 def health():
-    return {'status':'ok','gemini_configured':False, 'provider':'gemini', 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
+    return {'status':'ok','gemini_configured':False, 'provider':provider().name, 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
 
 @app.get('/api/pilot/origin')
 def pilot_origin():
@@ -505,18 +505,11 @@ def evaluate_run(item_id,plan):
         message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
         if run_key.get():
             message = message.replace(run_key.get(),'[redacted]')
-        progress(item_id,message,status='failed',stage='failed',retryable=isinstance(error,GeminiTemporaryError),error=message)
+        progress(item_id,message,status='failed',stage='failed',retryable=isinstance(error, ModelRequestError) and error.retryable,error=message)
 
 def evaluate_with_key(item_id,plan,key,model):
-    model_token = run_model.set(model)
-    callback_token = status_callback.set(lambda message: progress(item_id, message))
-    token = run_key.set(key)
-    try:
+    with run_context(key, model, lambda message: progress(item_id, message)):
         evaluate_run(item_id,plan)
-    finally:
-        run_key.reset(token)
-        run_model.reset(model_token)
-        status_callback.reset(callback_token)
 
 
 def run_queued(item_id, plan, key, model, submitted):
@@ -558,10 +551,10 @@ def verify_settings(body:dict, request:Request):
     if not key:
         raise HTTPException(400, 'Enter your Gemini API key in Settings.')
     model = body.get('model')
-    if not isinstance(model, str) or not valid_model(model) or model == key:
+    if not isinstance(model, str) or not provider().valid_model(model) or model == key:
         raise HTTPException(400, 'Choose a valid Gemini model ID.')
     try:
-        verify_access(key, model)
+        provider().verify_access(key, model)
     except ModelRequestError as exc:
         raise HTTPException(400, str(exc)) from None
     return {'verified':True}
@@ -585,7 +578,7 @@ def create_run(body:RunInput, request:Request):
     if not key:
         raise HTTPException(400, 'Configure your Gemini API key in Settings before starting an evaluation.')
     model = configured_model() if body.model is None else body.model
-    if not valid_model(model) or key == model:
+    if not provider().valid_model(model) or key == model:
         raise HTTPException(400, 'Choose a valid Gemini model ID.')
     with db.LOCK:
         runs = db.records('runs')
@@ -593,7 +586,7 @@ def create_run(body:RunInput, request:Request):
             raise HTTPException(429,'Daily pilot limit of 10 evaluations reached. Try again after midnight UTC.')
         if any(r['status'] in ('queued','running') for r in runs):
             raise HTTPException(409,'An evaluation is already running. Wait for it to finish.')
-        item = {'id':db.identifier(),'provider':'gemini','model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
+        item = {'id':db.identifier(),'provider':provider().name,'model':model,'status':'queued','stage':'queued','plan':plan,'created_at':db.now(),'logs':[{'at':db.now(),'message':'Evaluation queued.'}],'report_id':None,'error':None}
         if not CAPACITY.acquire(blocking=False):
             raise HTTPException(429,'The evaluation queue is full. Please try again shortly.')
         try:
