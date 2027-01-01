@@ -141,3 +141,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 | 2027-01-01 | 17C.4 — 16.2% fewer prompt tokens in offline replay. No observed dollar savings or paid inference. |
 | 2027-01-01 | 17C.5 — No live platform coverage or paid usage assumed. |
 | 2027-01-01 | 17D.1 — Dashboard links available for local evaluation. Engagement unmeasured. |
+| 2027-01-01 | 17D.2 — History and comparison available locally. No measured adoption or conversion yet. |

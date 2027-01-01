@@ -126,6 +126,19 @@ async def workflow(base,origin,provider):
             assert final['evidence']==base+'/#evidence/'+rid
             await page.goto(final['evidence'])
             await page.wait_for_selector('[data-id="Evidence"].primary')
+            links = await call('get_report',report_id=rid)
+            assert links['analytics'] == base+'/#analytics/ungrouped'
+            guest = await browser.new_page()
+            await guest.goto(links['compare'])
+            await guest.fill('#account-email','first@example.invalid')
+            await guest.fill('#account-password','fixture-password')
+            await guest.press('#account-password','Enter')
+            await guest.wait_for_selector('#history-first', timeout=12000)
+            assert guest.url == links['compare']
+            await guest.close()
+            await page.goto(links['compare'])
+            await page.wait_for_selector('#history-first')
+            assert await page.input_value('#history-first') == rid
             assert (await other.request.get(base+'/api/reports/'+rid+'/evidence')).status==404
             assert (await restricted.call_tool('omni_get_report',{'report_id':rid})).isError
             assert (await call('list_reports'))['total']==1
@@ -135,7 +148,13 @@ async def workflow(base,origin,provider):
             await page.goto(connected['approval_url'])
             await page.click('[data-action=connection-approve]')
             await page.wait_for_url(base+'/#execution/*')
-            await answer_turns(call,request_id=connected['request_id'])
+            async def watch_call(tool, **kwargs):
+                result = await call(tool, **kwargs)
+                if tool == 'get_status' and (result.get('turn') or {}).get('number') == 1:
+                    assert result['watch_live'] == page.url+'/watch'
+                    await page.wait_for_selector('img[src^="data:image/jpeg;base64,"]', timeout=12000)
+                return result
+            await answer_turns(watch_call,request_id=connected['request_id'])
             assert provider.call_count==previous
             withdrawn=await call('start_evaluation',**args)
             assert (await call('stop_evaluation',request_id=withdrawn['request_id']))['status']=='withdrawn'

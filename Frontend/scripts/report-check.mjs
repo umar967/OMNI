@@ -206,3 +206,24 @@ assert.ok(stats.html.includes("50%") && stats.html.includes("5.0/5") && stats.ht
 assert.ok(stats.html.includes("&lt;admin&gt;") && surveyCSV(stats.visible).includes("'=1+1"));
 assert.equal(analytics(history,2,{from:"2027-01-01"}).visible.length,0);
 console.log("Survey deduplication, filters, NPS, escaping and CSV passed.");
+
+{
+  const { historyView } = await import('../src/pages/history.js');
+  const baseline = { kind:'exploration', id:'a', target_id:'x', project_id:'p', task:'Find <item>',
+    persona:'Visitor', created_at:'2026-12-01', executed:5, comment_count:2, verdict:'TASK COMPLETED' };
+  state.projects = [{id:'p',name:'<test>'}];
+  state.reports = [baseline, {...baseline,id:'b',persona:'Other',created_at:'2027-01-01',
+    executed:3, verdict:'TASK NOT COMPLETED'}, {...baseline,id:'c',target_id:'y', verdict:null},
+    {...baseline,id:'d',project_id:'q',persona:'Foreign'}, {...baseline,id:'e',task:'Different'}];
+  const html = historyView(null,'a','b');
+  assert.match(html,/Persona comparison/);
+  assert.match(html,/later run · -2/);
+  assert.match(html,/1 unconfirmed/);
+  assert.match(html,/2027-01/);
+  assert.doesNotMatch(html,/Foreign|<item>|<test>|evidence\/[cde]/);
+  assert.match(historyView('q'),/Repeat this task/);
+  assert.match(historyView(null,'missing'),/unavailable/);
+  state.reports[1].persona = 'Visitor';
+  assert.match(historyView(null,'b','a'),/Before and after/);
+  console.log('Project history, matched comparisons, escaping and unknown outcomes passed.');
+}

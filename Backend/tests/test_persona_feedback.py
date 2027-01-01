@@ -169,7 +169,8 @@ class PersonaFeedbackTests(unittest.TestCase):
             with patch('Backend.agents.exploration_agent.request_json',return_value={'action':'press','target':2,'value':'Enter'}) as request:
                 explore_next({}, after, [{**row,'action_status':status}])
             prompt = request.call_args.args[0]
-            self.assertIn('"action_status": "'+status+'"',prompt)
+            actions = json.loads(prompt.split('PREVIOUS ACTIONS AND RESULTS: ',1)[1].splitlines()[0])
+            self.assertEqual(actions[0]['action_status'], status)
             self.assertIn('Currently populated search inputs (consider Enter if appropriate): [2]',prompt)
             self.assertNotIn('private-fixture',prompt)
 

@@ -7,6 +7,7 @@ function renderAnalytics(filters) {
   document.getElementById("survey-analytics").innerHTML = result.html;
 }
 
+import { historyView } from "./pages/history.js";
 import { connections } from "./pages/connections.js";
 import { adminPanel } from "./pages/admin.js";
 let identity;
@@ -35,6 +36,7 @@ export function navigate(to) {
   location.hash = to;
 }
 const dependencies = {
+  analytics: ["projects","reports"], compare: ["projects","reports"],
   dashboard: ["personas","projects","reports"], projects: ["projects","reports"],
   project: ["projects","reports"], reports: ["projects","reports"], report: ["projects"],
   personas: ["personas"], builder: ["personas"], deck: ["personas","projects","health","screenshots"],
@@ -92,6 +94,8 @@ function draw({ preserveScroll = true } = {}) {
     plan: () => plan(Boolean(sessionCredentials())),
     execution,
     reports,
+    analytics: () => historyView(itemId),
+    compare: () => historyView(null,itemId,location.hash.split("/")[2]),
     report,
     connections: () => connections(state.connections, itemId, sessionCredentials()?.model),
     feedback: () => survey(state.survey),
@@ -106,7 +110,7 @@ function draw({ preserveScroll = true } = {}) {
     if (view) {
       view.innerHTML = content;
       $(".crumb").innerHTML = breadcrumb(page);
-      const section = {plan:"deck",execution:"deck",report:"reports",builder:"personas"}[page] || page;
+      const section = {plan:"deck",execution:"deck",report:"reports",analytics:"reports",compare:"reports",builder:"personas"}[page] || page;
       document.querySelectorAll(".sidebar [data-action=navigate]").forEach(button => {
         button.classList.toggle("active", button.dataset.id === section);
       });
@@ -739,6 +743,9 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.id === "history-project") return navigate("analytics/"+event.target.value);
+  if (event.target.id === "history-first") return navigate("compare/"+event.target.value);
+  if (event.target.id === "history-second") return navigate("compare/"+$("#history-first").value+"/"+event.target.value);
   if (event.target.id === "ai-provider") {
     clearCredentials();
     $("#ai-model").value = "";
@@ -830,7 +837,7 @@ window.addEventListener("pageshow", event => {
   if (event.persisted) location.reload();
 });
 function dashboardLink(hash) {
-  return /^#(execution\/[A-Za-z0-9_-]+(?:\/watch)?|(?:report|evidence)\/[A-Za-z0-9_-]+)$/.test(hash) && hash.length < 150;
+  return /^#(analytics(?:\/[A-Za-z0-9_-]+)?|compare\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)?|execution\/[A-Za-z0-9_-]+(?:\/watch)?|(?:report|evidence)\/[A-Za-z0-9_-]+)$/.test(hash) && hash.length < 150;
 }
 api("/auth/session").then(user => {
   identity = user;

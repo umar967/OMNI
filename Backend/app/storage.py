@@ -124,7 +124,13 @@ def _summary(path, item_id, revision, journal_revision, evidence_revision):
     if exploration:
         history = read(path.parent/'history.json') if journal_revision else []
         feedback = data.get('persona_feedback') or {}
-        row.update(actions_recorded=len(history) if journal_revision else data.get('actions_recorded',0),
+        from hashlib import sha256
+        url = data.get('url') or ''
+        assess_report(data, history, legacy=not (data.get('task_readiness') or {}).get('interpretation'))
+        row.update(target_id=sha256(url.encode()).hexdigest() if url else None,
+                   verdict=data['objective_report']['executive_status'],
+                   executed=sum(step.get('result') == 'executed' for step in history),
+                   actions_recorded=len(history) if journal_revision else data.get('actions_recorded',0),
                    evidence_incomplete=not history or any(evidence_gaps(r,path.parent) for r in history),
                    comment_count=int(bool(feedback.get('overall_impression'))) +
                    sum(len(feedback.get(k) or []) for k in ('what_worked_well','difficult_moments','suggested_improvements')))

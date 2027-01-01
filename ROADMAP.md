@@ -2,9 +2,9 @@
 
 ## Current handoff
 
-**2027-01-01 — 17D.1.** MCP status links to masked live frames and report evidence. Local browser and isolation tests passed. Hosted clients pending.
+**2027-01-01 — 17D.2.** Local work through 17D includes dashboard BYOK, scripted connected turns, token measurements, authenticated evidence and live frames, matched browser comparisons and project history. See REASONING_STRATEGY.md and local_mcp/COMPATIBILITY.md. Real provider, ChatGPT, Claude and Gemini client validation and AWS rollout are pending.
 
-**Next.** 17D.2 comparisons and analytics. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
+**Next.** 18 general mobile testing when requested. Release gates remain open. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
 
 | Milestone | Deliverable |
 |---|---|
@@ -12,9 +12,9 @@
 | 17C.2 | Local — Multi-provider dashboard BYOK and capability checks |
 | 17C.3 | Local — Connected assistant turns through 17A and 17B, with no separate model key |
 | 17C.4 | Local — Paired direct-prompt baseline, token optimization and repeatability measurements |
-| 17C.5 | Local — Hosted readiness and separate ChatGPT, Claude and Gemini validation |
+| 17C.5 | Local — Synthetic OAuth checks passed. Hosted ChatGPT, Claude and Gemini validation pending |
 | 17D.1 | Local — Authorized dashboard links and live viewing |
-| 17D.2 | Persona and version comparisons, project history and analytics |
+| 17D.2 | Local — Persona and version comparisons, project history and analytics |
 
 ### Pilot operations in parallel
 

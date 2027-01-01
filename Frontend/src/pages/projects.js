@@ -18,7 +18,7 @@ export function project(id) {
     heading(
       p.name,
       p.url,
-      link("＋ Test this website", `deck/${p.id}`, "primary"),
+      link("Project analytics", "analytics/"+p.id) + link("＋ Test this website", `deck/${p.id}`, "primary"),
     ) +
     `<section class="panel"><div class="sectionhead"><h2>Project reports</h2>${link("← All projects", "projects", "link")}</div><p class="muted">${esc(p.description)}</p>${reportRows(state.reports.filter((r) => r.project_id === p.id))}</section>`
   );

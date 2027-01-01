@@ -231,6 +231,9 @@ def omni_list_reports(offset:int=0,limit:int=10) -> dict[str, Any]:
 def omni_get_report(report_id:str) -> dict[str, Any]:
     """Read the executive verdict, simulated feedback and findings without raw journals or screenshots."""
     report = api('reports/'+identifier(report_id))
+    project = report.get('project_id') or 'ungrouped'
+    if not isinstance(project, str) or not re.fullmatch('[A-Za-z0-9_-]{1,128}', project):
+        project = ''
     assessment = report.get('objective_report') or {}
     return dict(pick(report,'id task persona execution_status review_status limitations evidence_incomplete'),
                 verdict=assessment.get('executive_status','COMPLETION UNVERIFIED'),
@@ -238,7 +241,9 @@ def omni_get_report(report_id:str) -> dict[str, Any]:
                 simulated_feedback=report.get('persona_feedback'),
                 findings=[dict(index=i,**pick(f,'issue hypothesis severity classification recommendation suggested_improvement'))
                           for i,f in enumerate(report.get('findings') or [])],
-                evidence='http://127.0.0.1:8000/#evidence/'+report_id,
+                compare='http://127.0.0.1:8000/#compare/'+report_id if report.get('kind') == 'exploration' else None,
+                analytics='http://127.0.0.1:8000/#analytics/'+project,
+                evidence='http://127.0.0.1:8000/#evidence/'+report_id if report.get('kind') == 'exploration' else None,
                 dashboard='http://127.0.0.1:8000/#report/'+report_id)
 
 

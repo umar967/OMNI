@@ -23,7 +23,7 @@ export function reportRows(records) {
 }
 
 export function reports() {
-  return heading("The bigger picture.", "Your saved screenshot evaluations and browser explorations.", link("＋ New exploration", "deck", "primary")) + `
+  return heading("The bigger picture.", "Your saved screenshot evaluations and browser explorations.", link("History and comparisons", "analytics") + link("＋ New exploration", "deck", "primary")) + `
     <section class="panel"><div class="row wrap" style="margin-bottom:20px">
       <input id="reportsearch" aria-label="Search reports" placeholder="Search tasks, personas or findings…" value="${esc(state.search)}">
       <select id="reportfilter" aria-label="Filter by project" style="max-width:240px"><option value="">All reports</option>
@@ -201,7 +201,7 @@ export function report() {
     <div class="deck"><section class="panel" id="report-panel">${reportPanel(r)}</section>
     <aside class="panel" style="align-self:start"><div class="eyebrow">Selected persona</div><h3>${esc(r.persona)}</h3>
       ${[["Goal", r.task || "Not recorded"], ["Technical familiarity", r.persona_snapshot?.technical_skill || r.persona_snapshot?.technical_level || "Not recorded"], ["URL", r.url || "Not recorded"], ["Mode", exploration(r) ? "Browser exploration" : r.kind === "mobile" ? "Android Calculator" : "Screenshot UX"], ["Review", exploration(r) ? reviewLabel(r.review_status,r.review_disposition) : "Screenshot analysis"], ["Project", project?.name || "Ungrouped"], ["Model", r.model || "Not recorded"], ["Run date", r.imported ? "Not recorded" : date(r.created_at)]].map(([label, value]) => `<div class="listrow"><small>${label}</small><span class="context-value">${esc(value)}</span></div>`).join("")}
-      ${link("← Reports Library", "reports", "ghost spacer")}${project ? link("Open project ↗", `project/${project.id}`, "ghost spacer") : ""}
+      ${exploration(r) ? link("Compare runs", "compare/"+r.id) : ""}${link("← Reports Library", "reports", "ghost spacer")}${project ? link("Open project ↗", `project/${project.id}`, "ghost spacer") : ""}
     </aside></div>`;
 }
 

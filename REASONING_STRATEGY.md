@@ -1,6 +1,6 @@
 # OMNI reasoning and product strategy
 
-17C.1–4 implemented locally, 1 January 2027. New provider transports were tested with mocked replies. Connected turns ran with scripted SDK clients. Hosted client compatibility remains unverified. Use [the roadmap](ROADMAP.md) for release status.
+17C through 17D implemented locally with isolated client tests, 1 January 2027. New provider transports were tested with mocked replies. Connected turns ran with scripted SDK clients. Hosted client compatibility remains unverified. Use [the roadmap](ROADMAP.md) for release status.
 
 OMNI owns testing methodology, execution, verification and storage. The selected model decides how a persona approaches the user's task and describes the simulated experience. A model can propose a finding. Only OMNI can label the evidence supporting it.
 
@@ -8,9 +8,9 @@ OMNI owns testing methodology, execution, verification and storage. The selected
 
 | Path | Current implementation | Keep | Change |
 |---|---|---|---|
-| Dashboard and CLI | [Exploration agent](Backend/agents/exploration_agent.py) uses the [shared contract](Backend/agents/reasoning.py). [Gemini](Backend/agents/gemini_requests.py) handles SDK calls, schema conversion, model and key lookup and retries. | Action journal, validation, stopping rules, persona projection and partial reports | Add explicit provider selection and capability checks for text and image tasks in 17C.2. |
-| [17A desktop and HTTP](local_mcp/README.md) | Local adapter prompts for a separate Gemini key for approved execution. | Loopback development harness and synthetic tests | Exercise the new turn protocol locally without the key prompt. Keep legacy BYOK explicit and separate. |
-| [17B integrated OAuth](Backend/app/mcp_service.py) | Nine local tools. Starting a run creates an approval request with a model name. The approving dashboard tab supplies Gemini credentials. | OAuth, workspace checks, scoped approval, cancellation, status and report links | Bind approval to the client, engineer, plan revision, limits and reasoning mode. Connected runs need no dashboard model or key. Preserve the hosted-mode guard until a dedicated deployment review. |
+| Dashboard and CLI | Shared [reasoning interface](Backend/agents/reasoning.py). Dashboard BYOK uses fixed provider endpoints. | Journal, stopping rules, projections and partial reports | Validate live model capabilities separately. |
+| [17A desktop and HTTP](local_mcp/README.md) | Connected assistant turns or legacy Gemini BYOK | Loopback development harness | Validate real clients separately. |
+| [17B integrated OAuth](Backend/app/mcp_service.py) | Ten local tools with explicit dashboard approval and a choice of connected turns or Gemini BYOK | Scoped consent and workspace isolation | Keep the hosted guard until [client validation](local_mcp/COMPATIBILITY.md). |
 
 ## Implementation sequence and acceptance gates
 
@@ -85,6 +85,14 @@ Return relevant links alongside useful answers. Watch Live applies to active run
 
 ### 7. Product and business development
 
-MCP supports discovery, recommendations, planning, execution, progress, summaries and report Q&A. The dashboard supports detailed persona editing, live viewing, evidence timelines, full reports, comparisons across personas and versions, historical analytics, projects, teams and billing. Build comparison and analytics after stable run metadata exists.
+MCP supports discovery, recommendations, planning, execution, progress, summaries and report Q&A. The dashboard supports detailed persona editing, live viewing, evidence timelines, full reports, comparisons across personas and versions, historical analytics, projects, teams and billing. Teams and billing remain future work.
 
 Treat acquisition through MCP and dashboard retention as hypotheses. Measure consented first runs, completed runs, link opens, repeat use, browser minutes, storage and support cost. Test willingness to pay for execution capacity, retention, analytics and collaboration. Compare revenue with measured infrastructure and operating costs. No assumption of free assistant use, zero marginal cost or proven conversion.
+
+
+## 17D local usage
+
+- Open Reports Library → History and comparisons, or open Project analytics. The compact index recomputes objective verdicts from saved history and separates unconfirmed outcomes. Counts reflect browser reports only. Persona grouping uses display names, so identically named profiles are grouped together.
+- Choose a reference and comparison from the same project with matching task text and starting URL. A URL digest supports equality without adding query strings to the list. Older sessions without URLs cannot be paired. Select runs from known releases manually. Dates alone cannot establish a release or the cause of a change.
+- MCP report summaries link to the report, evidence, comparison and analytics. Active status links to the watch view. Links contain no bearer token and the dashboard resolves resources in the signed-in workspace. Form controls are masked in transient step previews. Visible page text may still contain personal data.
+- Local Chrome checks cover signed-out return to comparison, evidence routing, a live frame during a connected turn and second-workspace denial. Run the frontend report checks for comparison matching and escaping. No AWS change is implied.

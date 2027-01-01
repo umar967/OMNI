@@ -159,9 +159,14 @@ def install(app, base, callback):
             if not re.fullmatch('[A-Za-z0-9_-]{1,128}',report_id):
                 raise ToolError('Invalid report.')
             report = api.get_report(report_id)
+            project = report.get('project_id') or 'ungrouped'
+            if not isinstance(project, str) or not re.fullmatch('[A-Za-z0-9_-]{1,128}', project):
+                project = ''
             return dict(pick(report,'task persona review_status execution_status persona_feedback'),
                         outcome=pick(report.get('objective_report') or {},'executive_status explanation'),
-                        evidence=base+'/#evidence/'+report_id, dashboard=base+'/#report/'+report_id)
+                        compare=base+'/#compare/'+report_id if report.get('kind') == 'exploration' else None,
+                        analytics=base+'/#analytics/'+project,
+                        evidence=base+'/#evidence/'+report_id if report.get('kind') == 'exploration' else None, dashboard=base+'/#report/'+report_id)
 
     def owned(request):
         session = request.cookies[auth.COOKIE]
