@@ -191,9 +191,15 @@ def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
 def omni_get_status(run_id:str) -> dict[str, Any]:
     """Read evaluation progress and report ID. A finished run does not prove task success."""
     run = api('runs/'+identifier(run_id))
+    links = {}
+    base = 'http://127.0.0.1:8000/#'
+    if run['status'] in ('queued','running'):
+        links['watch_live'] = base+'execution/'+run_id+'/watch'
+    if run.get('report_id'):
+        links.update(dashboard=base+'report/'+run['report_id'], evidence=base+'evidence/'+run['report_id'])
     if run.get('provider') == 'assistant' and run['status'] in ('queued','running'):
-        return dict(pick(run,'id status stage'), **api('assistant/'+run_id+'/turn',{}))
-    return dict(pick(run,'id status stage report_id stop_requested retryable task_outcome task_reason'),events=len(run.get('logs',[])))
+        return dict(pick(run,'id status stage'), **links, **api('assistant/'+run_id+'/turn',{}))
+    return dict(pick(run,'id status stage report_id stop_requested retryable task_outcome task_reason'),events=len(run.get('logs',[])), **links)
 
 
 @server.tool()
@@ -232,6 +238,7 @@ def omni_get_report(report_id:str) -> dict[str, Any]:
                 simulated_feedback=report.get('persona_feedback'),
                 findings=[dict(index=i,**pick(f,'issue hypothesis severity classification recommendation suggested_improvement'))
                           for i,f in enumerate(report.get('findings') or [])],
+                evidence='http://127.0.0.1:8000/#evidence/'+report_id,
                 dashboard='http://127.0.0.1:8000/#report/'+report_id)
 
 

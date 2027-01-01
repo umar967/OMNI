@@ -107,3 +107,4 @@ The local OAuth service is opt-in and uses the backend virtual environment. It s
 | 2027-01-01 | 17C.3 — Local stdio, HTTP and OAuth checks passed. Added replay, isolation, timeout and revocation tests. No hosted endpoint. |
 | 2027-01-01 | 17C.4 — 28 prompt and reasoning checks passed. Numeric usage only, unknown totals for incomplete counts. |
 | 2027-01-01 | 17C.5 — Single registration per instance. Hosted release blocked pending validation. |
+| 2027-01-01 | 17D.1 — Forms masked in transient previews. Evidence denied to second workspace. |

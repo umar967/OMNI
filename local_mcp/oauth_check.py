@@ -123,6 +123,10 @@ async def workflow(base,origin,provider):
             assert final['status']=='completed',final['status']
             rid=final['report_id']
             assert (await call('get_report',report_id=rid))['dashboard']==base+'/#report/'+rid
+            assert final['evidence']==base+'/#evidence/'+rid
+            await page.goto(final['evidence'])
+            await page.wait_for_selector('[data-id="Evidence"].primary')
+            assert (await other.request.get(base+'/api/reports/'+rid+'/evidence')).status==404
             assert (await restricted.call_tool('omni_get_report',{'report_id':rid})).isError
             assert (await call('list_reports'))['total']==1
             from client_check import answer_turns

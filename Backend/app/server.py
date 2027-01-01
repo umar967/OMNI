@@ -458,12 +458,16 @@ def get_run(item_id:str, since:str=''):
     except FileNotFoundError:
         raise HTTPException(404,'This item was not found.')
     revision = f'{stat.st_mtime_ns:x}-{stat.st_size:x}-{stat.st_ino:x}'
+    from .live import previews
+    frame = previews.get((db.workspace.get(), item_id))
+    if frame:
+        from hashlib import sha256
+        revision += '-' + sha256(frame.encode()).hexdigest()[:16]
     if since == revision:
         return {'unchanged': True}
     run = dict(get_record('runs',item_id), revision=revision)
-    if public_browser.enabled() and run['status'] == 'running':
-        from .live import previews
-        run['preview'] = previews.get((db.workspace.get(), item_id))
+    if frame and run['status'] == 'running':
+        run['preview'] = frame
     return run
 
 def progress(item_id,message,**changes):

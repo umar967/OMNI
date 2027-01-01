@@ -25,19 +25,12 @@ from Backend.task_outcomes import verify, unverified, attach_verification
 previews = {}
 
 
-def preview(page, item_id, saved=None):
+def preview(page, item_id):
     import base64
     try:
-        if saved is None:
-            frame = page.screenshot(type='jpeg', quality=60, timeout=1500,
-                                    mask=[page.locator('input[type="password"], input[type="file"]')])
-        else:
-            from PIL import Image
-            from io import BytesIO
-            stream = BytesIO()
-            with Image.open(saved) as image:
-                image.convert('RGB').save(stream, format='JPEG', quality=60)
-            frame = stream.getvalue()
+        masks = [frame.locator('input, textarea, select, [contenteditable]')
+                 for frame in page.frames]
+        frame = page.screenshot(type='jpeg', quality=60, timeout=1500, mask=masks)
         previews[db.workspace.get(), item_id] = base64.b64encode(frame).decode('ascii')
     except Exception:
         previews.pop((db.workspace.get(), item_id), None)
@@ -144,7 +137,7 @@ def run_live(item_id, plan, progress):
                             break
                     before, handles = observe(page)
                     try:
-                        if reader and not history:
+                        if not history:
                             preview(page, item_id)
                         perceived = perception.perceive(before)
                         progress(item_id, f'Step {step}: persona is deciding what to do.', stage='exploring')
@@ -173,9 +166,7 @@ def run_live(item_id, plan, progress):
                             journal.observe_after(row, page, observe, release, settle_ms=1000)
                         finally:
                             journal.capture(row, page, folder, 'after', capture_step)
-                        if reader:
-                            saved = row['screenshots'].get('after')
-                            preview(page, item_id, folder / 'evidence' / saved if saved else None)
+                        preview(page, item_id)
                         perception.record_after(journal, row)
                         if 'contract_before' in row:
                             journal.update(row, contract_after=sample(page,spec,row.get('model_after')))

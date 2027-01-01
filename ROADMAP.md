@@ -2,9 +2,9 @@
 
 ## Current handoff
 
-**2027-01-01 — 17C.5.** Isolated registration and loopback OAuth checks passed. See local_mcp/COMPATIBILITY.md. All real clients pending.
+**2027-01-01 — 17D.1.** MCP status links to masked live frames and report evidence. Local browser and isolation tests passed. Hosted clients pending.
 
-**Next.** 17D.1 dashboard links and live viewing. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
+**Next.** 17D.2 comparisons and analytics. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
 
 | Milestone | Deliverable |
 |---|---|
@@ -13,7 +13,7 @@
 | 17C.3 | Local — Connected assistant turns through 17A and 17B, with no separate model key |
 | 17C.4 | Local — Paired direct-prompt baseline, token optimization and repeatability measurements |
 | 17C.5 | Local — Hosted readiness and separate ChatGPT, Claude and Gemini validation |
-| 17D.1 | Authorized dashboard links and live viewing |
+| 17D.1 | Local — Authorized dashboard links and live viewing |
 | 17D.2 | Persona and version comparisons, project history and analytics |
 
 ### Pilot operations in parallel

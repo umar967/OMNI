@@ -116,9 +116,12 @@ def install(app, base, callback):
                 return dict(status=item['status'])
             run = api.get_run(item['run_id'])
             result = pick(run,'id status stage task_outcome task_reason report_id')
+            if run['status'] in ('queued','running'):
+                result['watch_live'] = base+'/#execution/'+run['id']+'/watch'
             if item['model']=='connected-assistant' and run['status'] in ('queued','running'):
                 result['turn'] = assistant_turns.find(db.workspace.get(),item['run_id'],grant['id']).read()
             if result.get('report_id'):
+                result['evidence'] = base+'/#evidence/'+result['report_id']
                 result['dashboard'] = base+'/#report/'+result['report_id']
             return result
 
@@ -158,7 +161,7 @@ def install(app, base, callback):
             report = api.get_report(report_id)
             return dict(pick(report,'task persona review_status execution_status persona_feedback'),
                         outcome=pick(report.get('objective_report') or {},'executive_status explanation'),
-                        dashboard=base+'/#report/'+report_id)
+                        evidence=base+'/#evidence/'+report_id, dashboard=base+'/#report/'+report_id)
 
     def owned(request):
         session = request.cookies[auth.COOKIE]

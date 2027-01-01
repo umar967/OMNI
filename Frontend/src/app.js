@@ -152,8 +152,11 @@ async function route() {
   clearTimeout(poll);
   let rev = ++revision;
   [page, itemId] = location.hash.slice(1).split("/");
+  const evidenceLink = page === "evidence";
+  if (evidenceLink) page = "report";
   page ||= "dashboard";
   if (!identity.role) {
+    if (dashboardLink(location.hash)) sessionStorage.setItem("omni:return",location.hash);
     if (page === "connections" && /^[A-Za-z0-9_-]{20,100}$/.test(itemId || "")) sessionStorage.setItem("omni:connect",itemId);
     page = page === "signup" ? "signup" : "login";
     history.replaceState(history.state, "", "#" + page);
@@ -239,6 +242,7 @@ async function route() {
     } finally { clearTimeout(loading); }
     draw({ preserveScroll: false });
     window.scrollTo(0, 0);
+    if (evidenceLink) document.querySelector('[data-action="report-tab"][data-id="Evidence"]')?.click();
     if (page === "execution") schedulePoll();
   } catch (error) {
     if (rev !== revision) return;
@@ -825,10 +829,17 @@ window.addEventListener("storage", event => {
 window.addEventListener("pageshow", event => {
   if (event.persisted) location.reload();
 });
+function dashboardLink(hash) {
+  return /^#(execution\/[A-Za-z0-9_-]+(?:\/watch)?|(?:report|evidence)\/[A-Za-z0-9_-]+)$/.test(hash) && hash.length < 150;
+}
 api("/auth/session").then(user => {
   identity = user;
   state.mcp = user.mcp;
   if (user.role) {
+    const target = sessionStorage.getItem("omni:return");
+    sessionStorage.removeItem("omni:return");
+    if (user.role === "engineer" && dashboardLink(target) && ["#login","#signup"].includes(location.hash))
+      history.replaceState(history.state,"",target);
     const pending = sessionStorage.getItem("omni:connect");
     sessionStorage.removeItem("omni:connect");
     if (pending && state.mcp && /^[A-Za-z0-9_-]{20,100}$/.test(pending))
