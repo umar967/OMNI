@@ -105,3 +105,4 @@ The local OAuth service is opt-in and uses the backend virtual environment. It s
 | 2027-01-01 | 17C.1 shared reasoning interface and Gemini adapter implemented locally. 371 backend tests passed with Chrome and rollback-only PostgreSQL, plus frontend checks, four MCP session tests and stdio, HTTP and OAuth integrations. Fixed 17B model validation and Chrome response inspection. No deployment or schema change. |
 | 2027-01-01 | 17C.2 — 31 targeted tests and frontend checks passed. Switching providers clears the session key. Text-only adapters reject screenshots. |
 | 2027-01-01 | 17C.3 — Local stdio, HTTP and OAuth checks passed. Added replay, isolation, timeout and revocation tests. No hosted endpoint. |
+| 2027-01-01 | 17C.4 — 28 prompt and reasoning checks passed. Numeric usage only, unknown totals for incomplete counts. |

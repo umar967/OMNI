@@ -69,6 +69,32 @@ _provider: ContextVar[Provider | None] = ContextVar("reasoning_provider", defaul
 run_key = ContextVar("run_key", default=None)
 run_model = ContextVar("run_model", default=None)
 status_callback = ContextVar("model_status", default=None)
+_usage = ContextVar("model_usage", default=None)
+
+
+@contextmanager
+def measure():
+    token = _usage.set([])
+    try:
+        yield
+    finally:
+        _usage.reset(token)
+
+
+def usage():
+    """Missing token counts are unknown, including external assistant turns."""
+    rows = _usage.get() or []
+    result = {"calls": len(rows), "turns": [dict(row) for row in rows]}
+    for field_name in ("input_tokens", "output_tokens", "cached_tokens"):
+        values = [row.get(field_name) for row in rows]
+        result[field_name] = sum(values) if values and None not in values else None
+    return result
+
+
+def record_retry():
+    rows = _usage.get()
+    if rows:
+        rows[-1]["retries"] += 1
 
 
 def provider() -> Provider:
@@ -145,6 +171,9 @@ def respond(turn: Turn) -> Reply:
     decision = turn.purpose in (Purpose.DECISION, Purpose.MOBILE_DECISION)
     if decision and (not turn.schema or not turn.schema.get("required")):
         raise ModelRequestError("Missing decision schema.", kind="unsupported")
+    row = {"purpose":turn.purpose.value, "retries":0, "received":False}
+    if _usage.get() is not None:
+        _usage.get().append(row)
     try:
         reply = provider().respond(turn)
     except ModelRequestError:
@@ -153,6 +182,10 @@ def respond(turn: Turn) -> Reply:
         raise ModelRequestError("The reasoning provider failed.") from None
     if not isinstance(reply, Reply) or not isinstance(reply.data, dict):
         raise InvalidResponse("The model returned an invalid response structure.")
+    row["received"] = True
+    for key in ("input_tokens", "output_tokens", "cached_tokens", "latency_ms"):
+        value = getattr(reply, key)
+        row[key] = value if type(value) is int and value >= 0 else None
     if turn.schema:
         data = _check_fields(reply.data, turn.schema, decision)
         return replace(reply, data=data)

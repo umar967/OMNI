@@ -33,7 +33,7 @@ from Backend.task_outcomes import TaskContract, attach_verification, unverified
 from Backend.agents.persona_agent import evaluate_ux
 from Backend.agents.providers import PROVIDERS
 from . import assistant_turns
-from Backend.agents.reasoning import using_provider, provider, run_key, run_context, configured_model, ModelRequestError
+from Backend.agents.reasoning import measure, usage, using_provider, provider, run_key, run_context, configured_model, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -500,6 +500,7 @@ def evaluate_run(item_id,plan):
         result.update(execution_status='finished', review_status='completed')
         result['task_readiness'] = plan.get('task_readiness')
         result['case_results'] = case_results(selected, {})
+        result['model_usage'] = usage()
         db.write(db.safe_file('results',item_id),result)
         progress(item_id,'Findings saved. Report is ready.',status='completed',stage='completed',report_id=item_id)
     except Exception as error:
@@ -510,7 +511,7 @@ def evaluate_run(item_id,plan):
         progress(item_id,message,status='failed',stage='failed',retryable=isinstance(error, ModelRequestError) and error.retryable,error=message)
 
 def evaluate_with_key(item_id,plan,key,model):
-    with run_context(key, model, lambda message: progress(item_id, message)):
+    with measure(), run_context(key, model, lambda message: progress(item_id, message)):
         evaluate_run(item_id,plan)
 
 

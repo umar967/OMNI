@@ -11,7 +11,7 @@ from google import genai
 from google.genai import types
 
 from .reasoning import (ModelRequestError, InvalidResponse, Purpose, Reply, Turn,
-                        run_key, run_model, status_callback)
+                        record_retry, run_key, run_model, status_callback)
 
 
 def valid_model(model):
@@ -171,6 +171,7 @@ def _generate(contents, schema, decision):
                 delay = max(hint or 0, base + random.uniform(0, base / 2))
                 notify(f'Retrying the Gemini request in {delay:.2f}s.')
                 time.sleep(delay)
+                record_retry()
 
 
 def _reply(result, usage, started):

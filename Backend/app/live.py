@@ -13,7 +13,7 @@ from Backend import public_browser
 from playwright.sync_api import sync_playwright, TimeoutError as BrowserTimeout
 from Backend.explore_website import observe, execute, release
 from Backend.agents.exploration_agent import explore_next, review_run, clean_review, apply_review
-from Backend.agents.reasoning import provider, ModelRequestError, configured_model
+from Backend.agents.reasoning import usage, provider, ModelRequestError, configured_model
 from . import storage as db
 from .visual_evidence import capture_step
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
@@ -307,6 +307,7 @@ def run_live(item_id, plan, progress):
     progress(item_id, label + ' - ' + reason,
              task_outcome=outcome['executive_status'], task_reason=reason)
     report['case_results'] = case_results(report['cases'], report)
+    report['model_usage'] = usage()
     db.write(folder / 'report.json', report)
     complete = report['run_status'] == 'finished' and report.get('review_disposition') in ('accepted', 'partially_accepted', 'all_rejected')
     progress(item_id, 'Persona session saved.' if complete else 'Partial session saved; inspect the report for limitations.',

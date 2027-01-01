@@ -3,7 +3,7 @@ import json
 from Backend.planning import case_results
 
 from Backend.agents.exploration_agent import request_json
-from Backend.agents.reasoning import Purpose
+from Backend.agents.reasoning import Purpose, usage
 from Backend.agents.reasoning import ModelRequestError
 from Backend.app import storage as db
 from .calculator import calculator_persona, connect, run
@@ -15,6 +15,7 @@ def evaluate(item_id, plan, progress):
                   persona=plan["persona"]["name"], task=plan["instructions"], project_id=plan.get("project_id"),
                   task_readiness=plan.get("task_readiness"), taps=[], conclusion="Completion unverified.", feedback="", findings=[])
     def save():
+        report['model_usage'] = usage()
         report["case_results"] = case_results(plan["cases"], report)
         db.write(path, report)
     def record(key):

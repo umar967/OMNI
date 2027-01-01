@@ -138,3 +138,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 | 2027-01-01 | 17C.1 added optional per-reply usage metadata locally. No paid inference, new cloud resources or live provider calls during validation. Missing token counts stay unknown. Cross-provider pricing, usage totals and savings remain unmeasured. |
 | 2027-01-01 | 17C.2 — BYOK provider choice expanded locally. No inference spend or verified savings. |
 | 2027-01-01 | 17C.3 — Local assistant turns avoid OMNI model calls. Client allowances and conversion remain unknown. |
+| 2027-01-01 | 17C.4 — 16.2% fewer prompt tokens in offline replay. No observed dollar savings or paid inference. |

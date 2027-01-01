@@ -1,6 +1,6 @@
 # OMNI reasoning and product strategy
 
-17C.1 implemented locally, 1 January 2027. Later milestones remain proposed. No new provider, hosted endpoint, client compatibility or token savings are claimed. Use [the roadmap](ROADMAP.md) for release status.
+17C.1–4 implemented locally, 1 January 2027. New provider transports were tested with mocked replies. Connected turns ran with scripted SDK clients. Hosted client compatibility remains unverified. Use [the roadmap](ROADMAP.md) for release status.
 
 OMNI owns testing methodology, execution, verification and storage. The selected model decides how a persona approaches the user's task and describes the simulated experience. A model can propose a finding. Only OMNI can label the evidence supporting it.
 
@@ -18,7 +18,7 @@ OMNI owns testing methodology, execution, verification and storage. The selected
 
 The [live dashboard](Backend/app/live.py), [CLI](Backend/explore_website.py), [exploration](Backend/agents/exploration_agent.py), [screenshot](Backend/agents/persona_agent.py), saved reviews and calculator use the same provider contract. The [scripted adapter](Backend/tests/test_reasoning.py) exists only in tests. Dashboard settings, key header and CLI defaults still target Gemini.
 
-Version 1 passes a projected prompt, explicit purpose, optional JSON schema and optional screenshot. Persona, task, permitted observation and bounded history are rendered into the prompt before dispatch. Image bytes are allowed only for screenshot requests. The adapter returns a JSON object, optional token counts and elapsed milliseconds. Missing counts stay unknown. Existing consumers take only the data. No aggregate usage or cost tracking is enabled.
+Version 1 passes a projected prompt, explicit purpose, optional JSON schema and optional screenshot. Persona, task, permitted observation and bounded history are rendered into the prompt before dispatch. Image bytes are allowed only for screenshot requests. The adapter returns a JSON object, optional token counts and elapsed milliseconds. Missing counts stay unknown. Dashboard evaluation reports and CLI browser reports include model_usage with per-turn metadata. A missing count makes its aggregate unknown. Retry counts are separate. No pricing estimate is inferred.
 
 The common boundary checks required response fields and drops extra decision keys. Nested feedback validation and task verification remain separate. A malformed decision ends the run with recorded evidence intact. Provider and model selection are scoped to the execution context. The default adapter is fixed. Run the following from the repository root for focused synthetic parity checks.
 
@@ -53,6 +53,17 @@ The assistant calls OMNI repeatedly. MCP access alone does not grant OMNI a mode
 Run the protocol through both local harnesses. Test revoked grants, cross-workspace references, repeated calls, hostile page text, reconnects, cancellation and missing feedback. No fallback to OMNI-funded inference. Offer dashboard BYOK explicitly when a client cannot complete the loop.
 
 ### 4. Token optimization and benchmark
+
+Offline decision replay, 2027-01-01. Run python -m Backend.research.benchmark_turns with optional tiktoken 0.14.0 and the o200k_base vocabulary. Each scenario uses two profiles and six synthetic snapshots. Inputs include the action schema. The direct baseline is a shorter instruction with equivalent controls and action history. OMNI adds safety, persona and task instructions.
+
+| Fixture | Direct | Previous OMNI | Optimized OMNI |
+|---|---:|---:|---:|
+| Shopping | 9,390 | 17,070 | 14,242 |
+| Episode | 9,158 | 16,838 | 14,130 |
+| Returns | 9,158 | 16,838 | 14,130 |
+| Total | 27,706 | 50,746 | 42,502 |
+
+Compact JSON and repeated-text removal saved 8,244 tokens (16.2%) on these deliberately repetitive inputs. Direct prompts were smaller. No real decisions, API envelopes, output tokens, live quality or billing were measured in this replay. The wider study below remains pending.
 
 Measure a baseline before changing prompts. Send only relevant visible controls, concise text, recent outcomes and changes since the last turn. Refresh the compact snapshot after navigation or loss of synchronization. Keep raw HTML, full history and evidence images out of routine requests. Request visual input only for an explicit supported visual task. Deduplicate unchanged observations, bound retries and detect repeated no-progress actions without counting a repeated action as success.
 

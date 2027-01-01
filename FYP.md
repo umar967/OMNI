@@ -104,3 +104,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 | 2027-01-01 | 17C.1 implemented locally. Scripted and mocked Gemini replies produced matching prompts, actions, outcomes and persona feedback within each of the CLI and dashboard runners. Interrupted fixtures retained the executed action. This establishes software parity under controlled inputs, not equivalence of real models or human behavior. |
 | 2027-01-01 | 17C.2 — Mocked OpenAI, Claude, DeepSeek and Mistral transports alongside Gemini. No live model comparisons. |
 | 2027-01-01 | 17C.3 — Scripted assistant clients completed Chrome journeys and feedback using projected observations and independent verification. |
+| 2027-01-01 | 17C.4 — 36 paired synthetic decision prompts measured 50,746 previous versus 42,502 optimized input tokens. Direct baseline 27,706. No live performance inference. |

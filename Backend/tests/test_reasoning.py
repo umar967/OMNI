@@ -58,6 +58,27 @@ VIEW = dict(url="https://shop.test/", visible_text="Details", controls=[
 
 
 class ReasoningTests(unittest.TestCase):
+    def test_usage_is_scoped_and_missing_is_not_zero(self):
+        with ai.measure(), ai.using_provider(ScriptedProvider(FEEDBACK)):
+            review_run({"name":"Visitor"}, [interaction()])
+            metrics = ai.usage()
+            self.assertEqual(metrics["calls"],1)
+            self.assertIsNone(metrics["input_tokens"])
+            self.assertNotIn("Visitor",str(metrics))
+            self.assertNotIn("details",str(metrics))
+        self.assertEqual(ai.usage()["calls"],0)
+
+    def test_paired_replay_preserves_actions_and_reduces_repetition(self):
+        from Backend.research.benchmark_turns import cases, prompts
+        for _,_,person,view,history in cases():
+            pair = prompts(person,view,history)
+            self.assertLess(len(pair["optimized"]),len(pair["previous"]))
+            for mode in pair.values():
+                self.assertIn(person['task'],mode)
+            rows = json.loads(pair["optimized"].split("PREVIOUS ACTIONS AND RESULTS: ")[1].splitlines()[0])
+            self.assertEqual([r['action'] for r in rows],["click"]*len(history))
+            self.assertEqual([r['result'] for r in rows],["executed"]*len(history))
+
     def test_explicit_purposes_and_private_fields(self):
         fake = ScriptedProvider(CLICK, FEEDBACK, {"findings": []}, {"key": "7"}, {"findings": []})
         person = dict(name="Visitor", goal="Find details", criteria=["hidden-marker"])

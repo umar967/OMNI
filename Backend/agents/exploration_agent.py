@@ -96,6 +96,28 @@ def request_json(prompt, schema, *, purpose=Purpose.FEEDBACK):
     return generate_json(prompt, schema, purpose=purpose)
 
 
+def compact_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+
+
+def decision_history(history, observation):
+    """Keep actions, results and target labels. Describe repeated page text once."""
+    rows = compact_history(history[-25:])
+    seen = {observation.get('visible_text', '')[:1200], ''}
+    for row in reversed(rows):
+        for key in ('after_text', 'before_text'):
+            text = row[key]
+            if text in seen:
+                del row[key]
+            else:
+                seen.add(text)
+        if not row['automation_error']:
+            del row['automation_error']
+        if not row['matching_controls_after']:
+            del row['matching_controls_after']
+    return rows
+
+
 def explore_next(persona, observation, history):
     # Internal identity/form signatures belong to deterministic validation, not
     # the model prompt (and can be large on pages with many form fields).
@@ -108,7 +130,7 @@ def explore_next(persona, observation, history):
         'target': {'type': 'integer'}, 'value': {'type': 'string'},
         'experience_note': {'type':'string'}, 'reason': {'type': 'string'}, 'area': {'type': 'string'}},
         'required': ['action', 'target', 'value', 'reason', 'area']}
-    recent_history = compact_history(history[-25:])
+    recent_history = decision_history(history, observation)
     filled_searches = [c['id'] for c in observation['controls']
                        if c.get('filled') and not c.get('disabled') and c.get('tag') == 'input'
                        and (c.get('type') == 'search' or re.search(r'\bsearch\b', c.get('name', ''), re.I))]
@@ -120,10 +142,10 @@ Follow same-site navigation as needed. Do not fill unrelated signup forms.
 Adding an item to the cart is allowed; checkout and payment are not.
 Otherwise explore freely. Choose actions based on actual discoveries and stop
 when the task's observable endpoint is reached or further progress is blocked.
-PERSONA: {json.dumps(public_context(persona))}
-CURRENT VIEWPORT: {json.dumps(observation)}
-Currently populated search inputs (consider Enter if appropriate): {json.dumps(filled_searches)}
-PREVIOUS ACTIONS AND RESULTS: {json.dumps(recent_history)}
+PERSONA: {compact_json(public_context(persona))}
+CURRENT VIEWPORT: {compact_json(observation)}
+Currently populated search inputs (consider Enter if appropriate): {compact_json(filled_searches)}
+PREVIOUS ACTIONS AND RESULTS: {compact_json(recent_history)}
 Use what you have seen and done to decide how to continue. Choose ONE next action.
 Never repeat an uncertain addition. Do not refill a populated field just because the page did not navigate.
 Stop at consent, sign-in or access restrictions and report the visible boundary.

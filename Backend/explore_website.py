@@ -13,7 +13,7 @@ from Backend.flow_coverage import assess_flows
 from Backend.action_journal import ActionJournal, atomic_json
 from Backend.action_safety import snapshot, execute_validated, install_navigation_guard
 from Backend.app.visual_evidence import capture_step
-from Backend.agents.reasoning import ModelRequestError, provider, configured_model, model_override
+from Backend.agents.reasoning import ModelRequestError, provider, configured_model, model_override, measure, usage
 from Backend.persona_engine.resolver import resolve_persona, agent_persona
 from Backend.persona_engine.session import PerceptionSession
 from Backend.text_observations import observe_text
@@ -164,7 +164,7 @@ def main():
     load_dotenv(ROOT / '.env')
     if not provider().configured():
         parser.error('Supply your Gemini API key through GEMINI_API_KEY before starting Chrome.')
-    with model_override(args.model):
+    with measure(), model_override(args.model):
         return _run(args, parser)
 
 
@@ -410,6 +410,7 @@ def _run(args, parser):
     attach_verification(report, contract, verification)
     assess_report(report, history)
     save(run_dir / 'history.json', history)
+    report['model_usage'] = usage()
     save(run_dir / 'report.json', report)
     if history and not model_failed:
         print('\nReviewing the persona experience from saved interactions...', flush=True)
@@ -423,6 +424,7 @@ def _run(args, parser):
     budget.ledger(report, history)
     report['interaction_budget'] = budget.snapshot(history, report['execution_status'])
     assess_report(report, history)
+    report['model_usage'] = usage()
     save(run_dir / 'report.json', report)
     print(f"\n{stop_reason}\nRecorded {len(history)} steps; "
           f"persona experience review: {report['review_status']}; "
