@@ -134,3 +134,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 |---|---|
 | 2027-01-01 | The pilot survey and optional monthly willingness-to-pay question in PKR are deployed. No new compute instance or plan upgrade. No new spending measurements, survey responses or revenue claims from this deployment. |
 | 2027-01-01 | The pilot survey was blocked by the proxy before this fix. Treat missing responses during that period as inconclusive. Synthetic validation data was rolled back and contributes no pilot metrics. |
+| 2027-01-01 | [Reasoning strategy](REASONING_STRATEGY.md) — Proposed MCP acquisition and dashboard retention model. Test willingness to pay for browser capacity, storage, collaboration and analytics. Separate customer inference expense from OMNI costs. No new spend, sales or validated savings reported. |

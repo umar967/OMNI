@@ -2,9 +2,23 @@
 
 ## Current handoff
 
+**2027-01-01 — Revised product direction, proposed work.** Follow [Reasoning strategy](REASONING_STRATEGY.md) in order. The next engineering task is **17C.1**, a provider-independent decision and feedback contract with Gemini and a deterministic fake. Trace Backend/agents/exploration_agent.py, Backend/agents/gemini_requests.py, Backend/app/live.py and Backend/explore_website.py. Test mocked parity, privacy and independent outcomes before adding another provider. No deployment or live calls implied.
+
+| Proposed milestone | Deliverable |
+|---|---|
+| 17C.1 | Provider boundary and parity tests |
+| 17C.2 | Multi-provider dashboard BYOK and capability checks |
+| 17C.3 | Connected assistant turns through 17A and 17B, with no separate model key |
+| 17C.4 | Paired direct-prompt baseline, token optimization and repeatability measurements |
+| 17C.5 | Hosted readiness and separate ChatGPT, Claude and Gemini validation |
+| 17D.1 | Authorized dashboard links and live viewing |
+| 17D.2 | Persona and version comparisons, project history and analytics |
+
+### Pilot operations in parallel
+
 2027-01-01 — AWS e784007 deployed including survey and single-frame evidence. See AWS_DEPLOYMENT.md for checks. Hosted MCP remains disabled. Survey hotfix e784007-survey verified using Chrome fixtures and an authenticated AWS transaction with rollback. See Caddyfile.pilot, Frontend/src/app.js and Backend/tests/test_accounts.py. Next, run a supervised live evaluation. Review the stale admin IP rule with the owner.
 
-**Current priority — P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Use SSM Run Command for AWS maintenance. SSH ingress is closed. Caddy still restricts admin access to the earlier operator IP. Read AGENTS.md before changes.
+**P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Use SSM Run Command for AWS maintenance. SSH ingress is closed. Caddy still restricts admin access to the earlier operator IP. Read AGENTS.md before changes.
 
 1. **2026-12-31** — See Backend/public_browser.py, Backend/isolated-chrome, compose.browser.yaml and AWS_DEPLOYMENT.md. All 356 tests passed including PostgreSQL. AWS browser smoke passed with a mocked model. A separate public HTTPS inspection succeeded.
 2. **Next** — Observe a signed-in engineer completing one approved synthetic-data evaluation with their own Gemini key and reviewing evidence. Measure actual costs, confirm workspace separation and rehearse restoration before expanding. Direct same-origin pages only. No live model call was made during deployment.
@@ -119,7 +133,7 @@ Use one milestone per chat. All items below are planned unless explicitly marked
 - Collect founder payment evidence privately, time logs, actual hosting and support costs, willingness to pay and paid commitments. Test the subscription hypothesis and calculate contribution margin, break-even, runway and sensitivity to usage.
 - Deliver an investor narrative with customer evidence, acquisition plan, costed use of funds, measurable milestones and risks. Recalculate the preliminary $300 classroom ask from the uncovered budget. Label forecasts clearly.
 
-### 17 — Remote MCP
+### 17 — Reasoning architecture and remote MCP
 
 **17A implemented locally.** See [Streamable HTTP instructions](local_mcp/README.md). The Python MCP SDK exercised all ten HTTP tools and the existing eleven stdio tools against synthetic staging data with real Chrome and mocked Gemini. Single-engineer, loopback-only access. No public endpoint.
 
@@ -127,7 +141,7 @@ Use one milestone per chat. All items below are planned unless explicitly marked
 
 **17C prerequisites.** Configure trusted HTTPS origin and callback registration for each real client, protect discovery and authorization routes through the reverse proxy, enforce request limits and review grant storage and revocation for the deployment lifecycle. The current loopback configuration refuses hosted mode. Retest workspace isolation and key handling before public access.
 
-**17C–D pending.** Deploy separately after access controls are tested. Verify each assistant individually and document compatibility. Preserve pending survey and screenshot release work.
+**17C–D pending.** Deploy separately after access controls are tested. Verify each assistant individually and document compatibility. The survey and single-frame changes are already deployed. See the current handoff for the revised sequence.
 
 
 - Extend the existing desktop adapter with authenticated remote transport, scoped OAuth grants, tenant checks, explicit run consent, bounded tools and report links. Preserve the dashboard for administration, credentials and detailed review.

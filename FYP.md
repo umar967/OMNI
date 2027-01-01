@@ -100,3 +100,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 |---|---|
 | 2027-01-01 | AWS ran the isolated browser fixture with a simulated provider, producing one report and two PNGs. Session execution succeeded. The objective lacked independent confirmation. Real-user validation remains pending. |
 | 2027-01-01 | Chrome with synthetic API data confirmed immediate invitation removal and persistence on reload. Independent AWS transaction tested login, dismissal, survey submission and PKR readback with rollback. |
+| 2027-01-01 | [Reasoning strategy](REASONING_STRATEGY.md) — Proposed paired comparison of direct prompting and OMNI with identical browser access, tasks, personas and model. Measure accuracy, false successes, persona consistency, findings, tokens, latency, cost and repeatability. No benchmark results yet. |

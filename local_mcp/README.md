@@ -109,3 +109,7 @@ Run the isolated integration check in a fresh terminal with Chrome installed
 ~~~
 
 The test uses disposable accounts, a temporary workspace, a browser-intercepted callback, the Python MCP SDK and simulated Gemini replies. It covers denial, incorrect PKCE and audience, code reuse, revoked tokens, cross-account requests, stale plans and replayed approvals. Only the local development path is implemented. Do not expose this configuration on the internet.
+
+## Proposed connected-assistant extension
+
+See [the 17A and 17B review](../REASONING_STRATEGY.md). Existing execution still requires Gemini BYOK. Keyless assistant turns and hosted client support are pending.
