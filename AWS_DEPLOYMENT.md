@@ -98,3 +98,11 @@ Pending survey release. AWS CLI authentication expired and pinned SSH timed out 
 ### 2026-12-31 — Browser evidence
 
 Pending single-frame release also needs the updated journal, capture, CLI, verification, finding, storage, browser runner, frontend components and reports. Verify a two-step fixture produces two PNGs. Keep the historical evidence volume unchanged.
+
+## 2027-01-01 — AWS release e784007 and SSM
+
+This supersedes earlier SSH instructions and pending survey and evidence notes. The pilot security group permits inbound TCP 80 and 443 only. Use the omni-review CLI profile in us-east-1 with SSM Run Command (AWS-RunShellScript). The OmniPilotSessionAgent instance profile limits registration and message channels to the pilot instance. A health and version command succeeded before and after removing SSH. Interactive Session Manager was not tested. Caddy still limits admin routes to the former operator IP. Review separately before changing access.
+
+A layer over the running image added 24 tracked runtime files. All SHA-256 checks matched. The isolated simulated browser run produced one report and two PNGs. HTTPS returned 200 for the app and survey module, 401 for anonymous survey access and 404 for /mcp. Hosted MCP remains disabled. No live provider call or real survey submission was tested.
+
+The private server backup ~/omni-release-e784007/before.dump passed pg_restore listing before migration 0004_platform_feedback. Restoration remains untested. To roll back the web service, retag omni-pilot:before-e784007 as omni-pilot:local and run from ~/omni with sudo docker compose --env-file .env --env-file .browser.env -f compose.pilot.yaml -f compose.resend.yaml -f compose.browser.yaml up -d --no-deps --wait web. Keep additive tables and volumes. Check health and HTTPS again.

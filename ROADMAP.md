@@ -2,7 +2,9 @@
 
 ## Current handoff
 
-**Current priority — P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Keep admin and SSH restricted. Read AGENTS.md before changes.
+2027-01-01 — AWS e784007 deployed including survey and single-frame evidence. See AWS_DEPLOYMENT.md for checks. Hosted MCP remains disabled. Next, validate signed-in survey submission and a supervised evaluation. Review the stale admin IP rule with the owner.
+
+**Current priority — P2, supervised pilot validation.** Verified signup and authenticated website evaluation are deployed. Use SSM Run Command for AWS maintenance. SSH ingress is closed. Caddy still restricts admin access to the earlier operator IP. Read AGENTS.md before changes.
 
 1. **2026-12-31** — See Backend/public_browser.py, Backend/isolated-chrome, compose.browser.yaml and AWS_DEPLOYMENT.md. All 356 tests passed including PostgreSQL. AWS browser smoke passed with a mocked model. A separate public HTTPS inspection succeeded.
 2. **Next** — Observe a signed-in engineer completing one approved synthetic-data evaluation with their own Gemini key and reviewing evidence. Measure actual costs, confirm workspace separation and rehearse restoration before expanding. Direct same-origin pages only. No live model call was made during deployment.
@@ -181,4 +183,4 @@ Local pilot survey ready. Deploy migration and web changes together during the A
 
 ### 2026-12-31 — Browser evidence
 
-Local single-image evidence and activity-based outcome display await deployment alongside the pilot survey. Update cloud smoke checks to expect one saved PNG per step and verify the before and after page observations.
+Single-image evidence, activity outcomes and survey deployed on 2027-01-01.

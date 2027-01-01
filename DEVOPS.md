@@ -96,3 +96,7 @@ The optional local Streamable HTTP bridge binds to 127.0.0.1:8765/mcp with a sho
 ### Milestone 17B — Dashboard authorization for MCP
 
 The local OAuth service is opt-in and uses the backend virtual environment. It supports one registered loopback callback, S256 PKCE, scoped access tokens, revocation, and single-use dashboard approvals. Restarting the worker clears in-memory grants. The hosted container refuses this development mode. No AWS, DNS, database or reverse proxy migration is part of 17B.
+
+| Date | AWS pilot update |
+|---|---|
+| 2027-01-01 | Deployed e784007 with survey migration 0004. Verified all 24 release files, web health, anonymous survey denial and SSM Run Command after closing SSH. Rollback image omni-pilot:before-e784007 retained. See AWS_DEPLOYMENT.md. |

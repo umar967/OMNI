@@ -95,3 +95,7 @@ The local HTTP bridge completed persona selection, task generation, staging insp
 ### Milestone 17B — Dashboard authorization for MCP
 
 The integrated local MCP service can request a browser evaluation with dashboard approval. The engineer reviews the task, site, selected checks, persona, model and interaction ceiling. A temporary Chrome fixture and the Python MCP SDK exercised account consent, approval, execution and report retrieval using a simulated model. Two sessions verified workspace separation. Hosted assistant compatibility remains untested.
+
+| Date | AWS pilot update |
+|---|---|
+| 2027-01-01 | AWS ran the isolated browser fixture with a simulated provider, producing one report and two PNGs. Session execution succeeded. The objective lacked independent confirmation. Real-user validation remains pending. |

@@ -129,3 +129,7 @@ The MCP feasibility test reused the existing laptop, Chrome and a simulated prov
 ### Milestone 17B — Dashboard authorization for MCP
 
 The local prototype supports assistant-initiated evaluation requests with engineer consent before model use. The test used local infrastructure and simulated replies. No new cloud resources or paid API calls were used. Adoption, hosted client compatibility and customer savings are unmeasured.
+
+| Date | AWS pilot update |
+|---|---|
+| 2027-01-01 | The pilot survey and optional monthly willingness-to-pay question in PKR are deployed. No new compute instance or plan upgrade. No new spending measurements, survey responses or revenue claims from this deployment. |
