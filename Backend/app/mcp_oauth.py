@@ -20,9 +20,9 @@ SCOPES = {
 
 
 class Provider:
-    def __init__(self, base, callback):
+    def __init__(self, base, callback, *, client_id='omni-local', client_name='OMNI local MCP client'):
         self.base, self.resource = base, base + '/mcp'
-        self.client = OAuthClientInformationFull(client_id='omni-local', client_name='OMNI local MCP client',
+        self.client = OAuthClientInformationFull(client_id=client_id, client_name=client_name,
             redirect_uris=[callback], token_endpoint_auth_method='none', grant_types=['authorization_code'],
             scope=' '.join(SCOPES))
         self.pending, self.codes, self.grants = {}, {}, {}
@@ -42,8 +42,8 @@ class Provider:
         return self.client if client_id == self.client.client_id else None
 
     async def authorize(self, client, params):
-        if (params.resource != self.resource or not params.redirect_uri_provided_explicitly
-                or str(params.redirect_uri) != str(client.redirect_uris[0])
+        if (client.client_id != self.client.client_id or params.resource != self.resource or not params.redirect_uri_provided_explicitly
+                or str(params.redirect_uri) != str(self.client.redirect_uris[0])
                 or not re.fullmatch('[A-Za-z0-9_-]{43}', params.code_challenge)):
             raise AuthorizeError('invalid_request')
         if not params.scopes or set(params.scopes) - SCOPES.keys():
@@ -79,14 +79,17 @@ class Provider:
     async def load_authorization_code(self, client, authorization_code):
         with self.lock:
             self.prune()
+            if client.client_id != self.client.client_id:
+                return None
             return self.codes.get(authorization_code, {}).get('code')
 
     async def exchange_authorization_code(self, client, authorization_code):
         with self.lock:
             self.prune()
-            row = self.codes.pop(authorization_code.code, None)
-            if not row or client.client_id != authorization_code.client_id:
+            row = self.codes.get(authorization_code.code, None)
+            if not row or row['code'] != authorization_code or client.client_id != self.client.client_id:
                 raise TokenError('invalid_grant')
+            del self.codes[authorization_code.code]
             token = secrets.token_urlsafe()
             expires = int(time.time())+1800
             access = AccessToken(token=token, client_id=client.client_id, scopes=authorization_code.scopes,

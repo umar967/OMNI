@@ -105,3 +105,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 | 2027-01-01 | 17C.2 — Mocked OpenAI, Claude, DeepSeek and Mistral transports alongside Gemini. No live model comparisons. |
 | 2027-01-01 | 17C.3 — Scripted assistant clients completed Chrome journeys and feedback using projected observations and independent verification. |
 | 2027-01-01 | 17C.4 — 36 paired synthetic decision prompts measured 50,746 previous versus 42,502 optimized input tokens. Direct baseline 27,706. No live performance inference. |
+| 2027-01-01 | 17C.5 — Synthetic grants and loopback SDK passed. Real platforms pending. |

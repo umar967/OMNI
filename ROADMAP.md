@@ -2,9 +2,9 @@
 
 ## Current handoff
 
-**2027-01-01 — 17C.4.** Measured 36 paired offline decision prompts with Backend/research/benchmark_turns.py. Reports include optional usage counts.
+**2027-01-01 — 17C.5.** Isolated registration and loopback OAuth checks passed. See local_mcp/COMPATIBILITY.md. All real clients pending.
 
-**Next.** 17C.5 local readiness and platform validation matrix. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
+**Next.** 17D.1 dashboard links and live viewing. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
 
 | Milestone | Deliverable |
 |---|---|
@@ -12,7 +12,7 @@
 | 17C.2 | Local — Multi-provider dashboard BYOK and capability checks |
 | 17C.3 | Local — Connected assistant turns through 17A and 17B, with no separate model key |
 | 17C.4 | Local — Paired direct-prompt baseline, token optimization and repeatability measurements |
-| 17C.5 | Hosted readiness and separate ChatGPT, Claude and Gemini validation |
+| 17C.5 | Local — Hosted readiness and separate ChatGPT, Claude and Gemini validation |
 | 17D.1 | Authorized dashboard links and live viewing |
 | 17D.2 | Persona and version comparisons, project history and analytics |
 
