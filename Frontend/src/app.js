@@ -64,7 +64,7 @@ function clearCredentials() {
   clearTimeout(expiryTimer);
   const input = $("#provider-key");
   if (input) input.value = "";
-  if ($("#provider-note")) $("#provider-note").textContent = "Configure a Gemini key for this tab.";
+  if ($("#provider-note")) $("#provider-note").textContent = "Configure a provider key for this tab.";
   if ($("#remove-key")) $("#remove-key").disabled = true;
   if ($("#plan-credentials")) $("#plan-credentials").innerHTML = credentialControls(false);
 }
@@ -181,7 +181,7 @@ async function route() {
     const loading = setTimeout(() => {
       if (rev !== revision) return;
       const container = $("#page-view") || $("#app");
-      container.innerHTML = '<p class="hint" role="status">Loading page…</p>';
+      container.innerHTML = '<p class="hint" role="status">Loading pageâ€¦</p>';
     }, 100);
     try {
       await Promise.all((dependencies[page] || []).map(loadList));
@@ -361,7 +361,7 @@ async function busy(action) {
   let overlay = document.createElement("div");
   overlay.className = "busy";
   overlay.setAttribute("role", "status");
-  overlay.textContent = "Working…";
+  overlay.textContent = "Workingâ€¦";
   document.body.append(overlay);
   try {
     await action();
@@ -433,7 +433,7 @@ document.addEventListener("click", (event) => {
       state.survey.invite = false;
       button.closest("section").remove();
       api("/survey/dismiss", {method:"POST"}).catch(() => {
-        toast("Couldn’t save your preference. This reminder may return when you refresh.");
+        toast("Couldnâ€™t save your preference. This reminder may return when you refresh.");
       });
       break;
     case "survey-csv": {
@@ -495,7 +495,7 @@ document.addEventListener("click", (event) => {
       rail.setAttribute("aria-expanded", String(!prefs.collapsed));
       rail.setAttribute("aria-label", rail.title);
       const theme = $("header [data-action=theme]");
-      theme.textContent = prefs.theme === "dark" ? "☀ Light" : "☾ Dark";
+      theme.textContent = prefs.theme === "dark" ? "â˜€ Light" : "â˜¾ Dark";
       theme.setAttribute("aria-label",theme.textContent);
       if (page === "settings") {
         $("#current-theme").textContent = prefs.theme;
@@ -621,18 +621,21 @@ document.addEventListener("submit", (event) => {
         const model = $("#ai-model").value.trim();
         // Whitespace is outside the credential alphabet and may wrap a copied key.
         const supplied = $("#provider-key").value.replace(/\s+/gu, "");
-        if (!/^gemini-[a-z0-9][a-z0-9.-]{0,78}$/.test(model) || model === supplied)
-          throw new Error("Enter a Gemini model ID in AI Model.");
-        const keyForSession = supplied || sessionCredentials()?.key;
-        if (!keyForSession) throw new Error("Enter your Gemini API key to configure this session.");
-        if (model === keyForSession) throw new Error("Enter a Gemini model ID in AI Model.");
+        const provider = $("#ai-provider").value;
+        const prefix = {gemini:"gemini-",openai:"gpt-",anthropic:"claude-",deepseek:"deepseek-",mistral:"mistral-"}[provider];
+        const activeKey = sessionCredentials();
+        const keyForSession = supplied || (activeKey?.provider === provider && activeKey.key);
+        if (!keyForSession) throw new Error("Enter your API key to configure this session.");
+        if (!model.startsWith(prefix) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,78}$/.test(model.slice(prefix.length)) || model === keyForSession)
+          throw new Error("Enter the model ID for the selected provider.");
         clearTimeout(expiryTimer);
-        credentials = {key: keyForSession, model, expiresAt: Date.now() + sessionLifetime};
+        credentials = {key: keyForSession, provider, model, expiresAt: Date.now() + sessionLifetime};
+        state.preferences.provider = provider;
         expiryTimer = setTimeout(clearCredentials, sessionLifetime);
         state.preferences.model = model;
         persist();
         $("#provider-key").value = "";
-        $("#provider-note").textContent = "Configuration saved for 30 minutes in this tab. Gemini checks access when you start an evaluation.";
+        $("#provider-note").textContent = "Configuration saved for 30 minutes in this tab. Your provider checks access when you start an evaluation.";
         $("#remove-key").disabled = false;
         if (itemId) navigate("plan/" + itemId);
         break;
@@ -682,8 +685,8 @@ document.addEventListener("submit", (event) => {
         }
         state.run = await api("/runs", {
           method: "POST",
-          geminiKey: active.key,
-          body: { plan_id: state.plan.id, authorized: values.authorized === "on", model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
+          geminiKey: active.key, provider:active.provider,
+          body: { plan_id: state.plan.id, authorized: values.authorized === "on", provider:active.provider, model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
         });
         navigate(`execution/${state.run.id}`);
         break;
@@ -731,6 +734,11 @@ document.addEventListener("submit", (event) => {
   });
 });
 document.addEventListener("change", (event) => {
+  if (event.target.id === "ai-provider") {
+    clearCredentials();
+    $("#ai-model").value = "";
+    $("#ai-model").focus();
+  }
   if (event.target.name === "pay" && event.target.form?.dataset.form === "survey") {
     const hidden = !event.target.value || event.target.value === "No";
     $("#monthly-price").hidden = hidden;

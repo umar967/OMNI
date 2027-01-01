@@ -141,6 +141,7 @@ class FeedbackInput(BaseModel):
 
 
 class RunInput(BaseModel):
+    provider: Literal["gemini","openai","anthropic","deepseek","mistral"] = "gemini"
     authorized: bool = Field(default=False, strict=True)
     technical_analysis: bool = Field(default=False, strict=True)
     plan_id: str

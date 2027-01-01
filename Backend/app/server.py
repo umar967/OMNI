@@ -31,7 +31,8 @@ from Backend.persona_engine.resolver import compatibility_record, resolve_person
 from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
-from Backend.agents.reasoning import provider, run_key, run_context, configured_model, ModelRequestError
+from Backend.agents.providers import PROVIDERS
+from Backend.agents.reasoning import using_provider, provider, run_key, run_context, configured_model, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
 
@@ -490,9 +491,9 @@ def evaluate_run(item_id,plan):
         path = screenshot_path(plan['screenshot_id'])
         selected = [c for c in plan['cases'] if c['selected']]
         task = plan['instructions']
-        progress(item_id,'Preparing Gemini screenshot review.',stage='analyzing')
+        progress(item_id,'Preparing screenshot review.',stage='analyzing')
         result = evaluate_ux(plan['persona'],task,path)
-        result.update(id=item_id,run_id=item_id,created_at=db.now(),persona_id=plan['persona_id'],persona_snapshot=plan['persona'],task=plan['instructions'],url=plan['url'],mode='UX',project_id=plan['project_id'],screenshot_id=plan['screenshot_id'],cases=selected,model=configured_model(),method='Gemini screenshot UX evaluation')
+        result.update(id=item_id,run_id=item_id,created_at=db.now(),persona_id=plan['persona_id'],persona_snapshot=plan['persona'],task=plan['instructions'],url=plan['url'],mode='UX',project_id=plan['project_id'],screenshot_id=plan['screenshot_id'],cases=selected,model=configured_model(),provider=provider().name,method=f'{provider().name.capitalize()} screenshot UX evaluation')
         contract = TaskContract.model_validate(plan.get('task_contract') or {'description': plan['instructions']})
         attach_verification(result, contract, unverified('Screenshot review does not inspect a live endpoint.', unsupported=contract.endpoint is not None))
         result.update(execution_status='finished', review_status='completed')
@@ -502,7 +503,7 @@ def evaluate_run(item_id,plan):
         progress(item_id,'Findings saved. Report is ready.',status='completed',stage='completed',report_id=item_id)
     except Exception as error:
         # SDK errors may contain sensitive request context: never return their raw text.
-        message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your Gemini API key, configured model, network and quota, then start a new run.'
+        message = str(error) if isinstance(error,ModelRequestError) else 'Evaluation failed. Check your API key, configured model, network and quota, then start a new run.'
         if run_key.get():
             message = message.replace(run_key.get(),'[redacted]')
         progress(item_id,message,status='failed',stage='failed',retryable=isinstance(error, ModelRequestError) and error.retryable,error=message)
@@ -562,6 +563,11 @@ def verify_settings(body:dict, request:Request):
 
 @app.post('/api/runs',status_code=202)
 def create_run(body:RunInput, request:Request):
+    with using_provider(PROVIDERS[body.provider]):
+        return enqueue_run(body, request)
+
+
+def enqueue_run(body, request):
     plan = get_record('plans',body.plan_id)
     if plan.get('review_only'):
         raise HTTPException(403, 'Review-only plan. Prepare a new plan on an authorized runner.')
@@ -574,12 +580,14 @@ def create_run(body:RunInput, request:Request):
     plan['technical_analysis'] = body.technical_analysis and plan.get('method') == 'live'
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
-    key = (request.headers.get('x-omni-gemini-key') or '').strip()
+    if plan['method'] not in ('live','mobile') and not getattr(provider(), 'vision', True):
+        raise HTTPException(400, 'This provider does not support screenshot evaluations.')
+    key = (request.headers.get(f'x-omni-{body.provider}-key') or '').strip()
     if not key:
-        raise HTTPException(400, 'Configure your Gemini API key in Settings before starting an evaluation.')
+        raise HTTPException(400, f'Configure your {body.provider.capitalize()} API key in Settings before starting an evaluation.')
     model = configured_model() if body.model is None else body.model
     if not provider().valid_model(model) or key == model:
-        raise HTTPException(400, 'Choose a valid Gemini model ID.')
+        raise HTTPException(400, f'Choose a valid {body.provider.capitalize()} model ID.')
     with db.LOCK:
         runs = db.records('runs')
         if public_browser.enabled() and sum(str(r.get('created_at',''))[:10] == db.now()[:10] for r in runs) >= 10:

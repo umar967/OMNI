@@ -1,7 +1,7 @@
 /** Same-origin API. Keys and model calls stay in Backend. No mock fallback. */
-export async function api(path, { method = "GET", body, geminiKey } = {}) {
+export async function api(path, { method = "GET", body, geminiKey, provider = "gemini" } = {}) {
   if (geminiKey && location.protocol !== "https:" && !["localhost","127.0.0.1","[::1]"].includes(location.hostname))
-    throw new Error("Use HTTPS or the local OMNI workspace to send your Gemini key.");
+    throw new Error("Use HTTPS or the local OMNI workspace to send your provider key.");
   let response;
   try {
     response = await fetch(`/api${path}`, {
@@ -10,7 +10,7 @@ export async function api(path, { method = "GET", body, geminiKey } = {}) {
       headers: {
         "Content-Type": "application/json",
         "X-OMNI-Client": "workspace",
-        ...(geminiKey ? {"X-OMNI-Gemini-Key": geminiKey} : {}),
+        ...(geminiKey ? {[`X-OMNI-${provider}-Key`]: geminiKey} : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
