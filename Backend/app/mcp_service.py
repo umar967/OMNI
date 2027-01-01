@@ -15,7 +15,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, StrictBool
 
 from Backend.agents import reasoning
-from . import auth, storage as db
+from . import assistant_turns, auth, storage as db
 from .mcp_oauth import Provider, SCOPES
 
 
@@ -92,10 +92,10 @@ def install(app, base, callback):
 
     @mcp.tool()
     def omni_start_evaluation(plan_id: str, model: str) -> dict[str, Any]:
-        """Request dashboard approval. Return the link to the user. No evaluation starts until approval."""
+        """Use model connected-assistant for keyless turns. Show the dashboard consent link, then poll status."""
         with workspace('runs') as grant, provider.lock:
             plan = api.get_plan(plan_id)
-            if plan['method'] != 'live' or plan.get('review_only') or not reasoning.provider().valid_model(model):
+            if plan['method'] != 'live' or plan.get('review_only') or (model != 'connected-assistant' and not reasoning.provider().valid_model(model)):
                 raise ToolError('Choose an executable browser plan and valid model.')
             staging(plan['url'])
             requests = grant['requests']
@@ -116,9 +116,18 @@ def install(app, base, callback):
                 return dict(status=item['status'])
             run = api.get_run(item['run_id'])
             result = pick(run,'id status stage task_outcome task_reason report_id')
+            if item['model']=='connected-assistant' and run['status'] in ('queued','running'):
+                result['turn'] = assistant_turns.find(db.workspace.get(),item['run_id'],grant['id']).read()
             if result.get('report_id'):
                 result['dashboard'] = base+'/#report/'+result['report_id']
             return result
+
+    @mcp.tool()
+    def omni_submit_turn(request_id: str, number: int, reply: dict[str, Any]) -> dict[str, Any]:
+        """Answer one pending turn with JSON matching its schema. Poll status for the next turn."""
+        with workspace('runs') as grant:
+            item = grant['requests'][request_id]
+            return assistant_turns.find(db.workspace.get(),item['run_id'],grant['id']).submit(number,reply)
 
     @mcp.tool()
     def omni_stop_evaluation(request_id: str) -> dict[str, Any]:
@@ -209,7 +218,15 @@ def install(app, base, callback):
                         raise HTTPException(409,'Plan changed. Request approval again.')
                     if not os.getenv('OMNI_PILOT_ORIGIN'):
                         raise HTTPException(403,'Staging site unavailable.')
-                    run = api.create_run(api.RunInput(plan_id=plan['id'],model=item['model'],authorized=True),request)
+                    if item['model'] == 'connected-assistant':
+                        def active():
+                            with provider.lock:
+                                provider.prune()
+                                return any(g is grant for g in provider.grants.values())
+                        channel = assistant_turns.Assistant(grant['id'],active)
+                        run = api.start_assistant(plan['id'],request,channel,plan)
+                    else:
+                        run = api.create_run(api.RunInput(plan_id=plan['id'],model=item['model'],authorized=True),request)
                     item.update(run_id=run['id'],status='approved')
                 return dict(run_id=run['id'])
             raise HTTPException(404,'Request expired or already handled.')

@@ -421,10 +421,11 @@ document.addEventListener("click", (event) => {
         const approve = action === "connection-approve";
         const run = state.connections.request.kind === "run";
         const credentials = sessionCredentials();
-        if (run && approve && credentials?.model !== state.connections.request.model)
+        const needsKey = run && state.connections.request.model !== "connected-assistant";
+        if (needsKey && approve && credentials?.model !== state.connections.request.model)
           throw new Error("Configure the requested model and key in Settings first.");
         const response = await api("/connections/"+encodeURIComponent(itemId),{
-          method:"POST",body:{approve},geminiKey:run && approve ? credentials.key : undefined});
+          method:"POST",body:{approve},geminiKey:needsKey && approve ? credentials.key : undefined});
         if (response.redirect) location.replace(response.redirect);
         else navigate(response.run_id ? "execution/"+response.run_id : "connections");
       });

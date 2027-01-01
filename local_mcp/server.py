@@ -166,13 +166,17 @@ def omni_create_plan(url:str, persona_id:str, instructions:str, objective:str|No
             raise ToolError("Supply both objective and suggestion_id or omit both.")
         body['library_selection'] = dict(objective=objective,id=suggestion_id)
     plan = api('plans',body)
-    return pick(plan,'id persona_id instructions url max_actions cases task_readiness')
+    return pick(plan,'id persona_id instructions url max_actions')
 
 
 @server.tool()
 def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
-    """Queue a live plan only after local approval. Gemini usage may incur charges."""
+    """Use model connected-assistant to answer turns without a key. Gemini models use desktop BYOK."""
     plan = api('plans/'+identifier(plan_id))
+    if model == "connected-assistant" and plan['method'] == "live":
+        active_session.get().staging(plan["url"])
+        confirm("Start connected evaluation", f"Share visible observations with this assistant?\n{plan['url']}\nPersona: {plan['persona_id']}\nTask: {plan['instructions']}\nBudget: {plan['max_actions']}")
+        return api("assistant/start", {"plan":plan})
     if plan['method'] != 'live' or not re.fullmatch('gemini-[a-z0-9][a-z0-9.-]{0,78}',model):
         raise ToolError("Choose a live website plan and a Gemini model ID.")
     active_session.get().staging(plan['url'])
@@ -187,7 +191,15 @@ def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
 def omni_get_status(run_id:str) -> dict[str, Any]:
     """Read evaluation progress and report ID. A finished run does not prove task success."""
     run = api('runs/'+identifier(run_id))
+    if run.get('provider') == 'assistant' and run['status'] in ('queued','running'):
+        return dict(pick(run,'id status stage'), **api('assistant/'+run_id+'/turn',{}))
     return dict(pick(run,'id status stage report_id stop_requested retryable task_outcome task_reason'),events=len(run.get('logs',[])))
+
+
+@server.tool()
+def omni_submit_turn(run_id:str, number:int, reply:dict[str, Any]) -> dict[str, Any]:
+    """Submit one response matching the pending turn schema, then poll status."""
+    return api('assistant/'+identifier(run_id)+'/turn',dict(number=number,reply=reply))
 
 
 @server.tool()

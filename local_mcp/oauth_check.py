@@ -125,6 +125,14 @@ async def workflow(base,origin,provider):
             assert (await call('get_report',report_id=rid))['dashboard']==base+'/#report/'+rid
             assert (await restricted.call_tool('omni_get_report',{'report_id':rid})).isError
             assert (await call('list_reports'))['total']==1
+            from client_check import answer_turns
+            previous=provider.call_count
+            connected=await call('start_evaluation',plan_id=plan['id'],model='connected-assistant')
+            await page.goto(connected['approval_url'])
+            await page.click('[data-action=connection-approve]')
+            await page.wait_for_url(base+'/#execution/*')
+            await answer_turns(call,request_id=connected['request_id'])
+            assert provider.call_count==previous
             withdrawn=await call('start_evaluation',**args)
             assert (await call('stop_evaluation',request_id=withdrawn['request_id']))['status']=='withdrawn'
             stale=await call('start_evaluation',**args)

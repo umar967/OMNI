@@ -2,15 +2,15 @@
 
 ## Current handoff
 
-**2027-01-01 — 17C.2.** Dashboard BYOK adapters in Backend/agents/providers.py and Settings tested with synthetic replies. Exact model availability remains account-dependent.
+**2027-01-01 — 17C.3.** Local connected-assistant runs verified through stdio, HTTP and OAuth SDK clients. See local_mcp/README.md and Backend/app/assistant_turns.py.
 
-**Next.** 17C.3 connected assistant turns. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
+**Next.** 17C.4 token optimization and benchmarks. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
 
 | Milestone | Deliverable |
 |---|---|
 | 17C.1 | Implemented locally — provider boundary and parity tests |
 | 17C.2 | Local — Multi-provider dashboard BYOK and capability checks |
-| 17C.3 | Connected assistant turns through 17A and 17B, with no separate model key |
+| 17C.3 | Local — Connected assistant turns through 17A and 17B, with no separate model key |
 | 17C.4 | Paired direct-prompt baseline, token optimization and repeatability measurements |
 | 17C.5 | Hosted readiness and separate ChatGPT, Claude and Gemini validation |
 | 17D.1 | Authorized dashboard links and live viewing |

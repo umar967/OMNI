@@ -14,7 +14,7 @@ from starlette.responses import Response
 import server
 
 READ = ("list_personas", "get_persona", "generate_tasks", "get_status", "list_reports", "get_report")
-RUN = ("inspect_website", "create_plan", "start_evaluation", "stop_evaluation")
+RUN = ("inspect_website", "create_plan", "start_evaluation", "submit_turn", "stop_evaluation")
 
 
 class Grant(server.Session):

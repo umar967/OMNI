@@ -5,7 +5,8 @@ const list = items => `<ul>${items.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`;
 export function connections(data, key, model) {
   const r = data.request;
   const run = r?.kind === "run";
-  const ready = !run || r.model === model;
+  const connected = run && r.model === "connected-assistant";
+  const ready = !run || connected || r.model === model;
   return `<div style="max-width:780px;margin:auto;overflow-wrap:anywhere">
     <div class="eyebrow">OMNI · MCP</div><h1>Connected apps</h1>
     ${r ? `<section class="panel spacer"><h2>${run?"Review evaluation":"Allow account access?"}</h2>
@@ -13,7 +14,7 @@ export function connections(data, key, model) {
       ${run ? `<p>Website · ${esc(r.url)}</p><p>Persona · ${esc(r.persona_id)}</p>
         <p>Task · ${esc(r.instructions)}</p><p>Model · ${esc(r.model)} · Up to ${r.max_actions} interactions</p>
         <details><summary>Selected checks</summary>${list(r.checks)}</details>
-        <p>Approve only an authorized staging site with synthetic data. This run uses your model key and may incur charges.</p>
+        <p>Approve only an authorized staging site with synthetic data. ${connected?"The connected assistant receives visible observations and supplies decisions. Its usage limits apply.":"This run uses your model key and may incur charges."}</p>
         ${ready?"":`<p>Configure this model and key in Settings, then return to Connected apps in this tab.</p>${link("Settings","settings")}`}`
         : `<p>Continue only if you initiated this connection. Check that you trust the app listening at ${esc(data.callback)}.</p>
            ${list(r.permissions)}<p>Access lasts up to 30 minutes. Each run requires separate approval.</p>`}

@@ -137,3 +137,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 | 2027-01-01 | [Reasoning strategy](REASONING_STRATEGY.md) — Proposed MCP acquisition and dashboard retention model. Test willingness to pay for browser capacity, storage, collaboration and analytics. Separate customer inference expense from OMNI costs. No new spend, sales or validated savings reported. |
 | 2027-01-01 | 17C.1 added optional per-reply usage metadata locally. No paid inference, new cloud resources or live provider calls during validation. Missing token counts stay unknown. Cross-provider pricing, usage totals and savings remain unmeasured. |
 | 2027-01-01 | 17C.2 — BYOK provider choice expanded locally. No inference spend or verified savings. |
+| 2027-01-01 | 17C.3 — Local assistant turns avoid OMNI model calls. Client allowances and conversion remain unknown. |

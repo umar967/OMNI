@@ -32,6 +32,7 @@ from Backend.task_outcomes import TaskContract, attach_verification, unverified
 
 from Backend.agents.persona_agent import evaluate_ux
 from Backend.agents.providers import PROVIDERS
+from . import assistant_turns
 from Backend.agents.reasoning import using_provider, provider, run_key, run_context, configured_model, ModelRequestError
 from . import storage as db
 from .schemas import FeedbackInput, PersonaInput, ProjectInput, PlanInput, PlanUpdate, RunInput, ScreenshotInput, CaptureInput
@@ -533,6 +534,8 @@ def run_queued(item_id, plan, key, model, submitted):
         else:
             evaluate_with_key(item_id,plan,key,model)
     finally:
+        if isinstance(provider(), assistant_turns.Assistant):
+            provider().close()
         CAPACITY.release()
 
 
@@ -542,6 +545,7 @@ def stop_run(item_id:str):
         run = get_record('runs',item_id)
         if run['status'] not in ('queued','running') or run.get('stage') == 'reviewing' or run['plan'].get('method') not in ('live','mobile'):
             raise HTTPException(409,'Only active live sessions can be stopped.')
+        assistant_turns.cancel(db.workspace.get(), item_id)
         progress(item_id,'Stop requested. Waiting for the next safe action boundary.',stop_requested=True)
     return {'stop_requested':True}
 
@@ -567,6 +571,40 @@ def create_run(body:RunInput, request:Request):
         return enqueue_run(body, request)
 
 
+def start_assistant(plan_id, request, channel, expected=None):
+    if os.getenv("OMNI_CONTAINER_PILOT") == "1" or not os.getenv("OMNI_PILOT_ORIGIN"):
+        raise HTTPException(403, "Local staging only.")
+    with db.LOCK, using_provider(channel):
+        plan = get_record("plans", plan_id)
+        if plan["method"] != "live" or (expected is not None and expected != plan):
+            raise HTTPException(409, "Plan changed. Approve again.")
+        return enqueue_run(RunInput(plan_id=plan_id, authorized=True), request)
+
+
+@app.post("/api/assistant/start")
+def start_local_assistant(body: dict, request: Request):
+    session = request.cookies.get(auth.COOKIE)
+    def active():
+        with auth.lock:
+            row = auth.sessions.get(session)
+            return row and row[1] > time.monotonic()
+    if not active() or not isinstance(body.get("plan"), dict):
+        raise HTTPException(403, "Active session and approved plan required.")
+    plan = body["plan"]
+    run = start_assistant(plan["id"], request, assistant_turns.Assistant(("local",session), active), plan)
+    return {"id":run["id"], "status":run["status"], "stage":run["stage"]}
+
+
+@app.post("/api/assistant/{run_id}/turn")
+def local_turn(run_id: str, body: dict, request: Request):
+    channel = assistant_turns.find(db.workspace.get(),run_id,("local",request.cookies.get(auth.COOKIE)))
+    if not body:
+        return {"turn":channel.read()}
+    if type(body.get("number")) is not int or not isinstance(body.get("reply"),dict):
+        raise HTTPException(422, "Supply turn number and JSON reply.")
+    return channel.submit(body["number"],body["reply"])
+
+
 def enqueue_run(body, request):
     plan = get_record('plans',body.plan_id)
     if plan.get('review_only'):
@@ -580,14 +618,18 @@ def enqueue_run(body, request):
     plan['technical_analysis'] = body.technical_analysis and plan.get('method') == 'live'
     if not any(c['selected'] for c in plan['cases']):
         raise HTTPException(400,'Select at least one review case.')
-    if plan['method'] not in ('live','mobile') and not getattr(provider(), 'vision', True):
-        raise HTTPException(400, 'This provider does not support screenshot evaluations.')
-    key = (request.headers.get(f'x-omni-{body.provider}-key') or '').strip()
-    if not key:
-        raise HTTPException(400, f'Configure your {body.provider.capitalize()} API key in Settings before starting an evaluation.')
-    model = configured_model() if body.model is None else body.model
-    if not provider().valid_model(model) or key == model:
-        raise HTTPException(400, f'Choose a valid {body.provider.capitalize()} model ID.')
+    assistant = isinstance(provider(), assistant_turns.Assistant)
+    if assistant:
+        model, key = provider().model(), None
+    else:
+        if plan['method'] not in ('live','mobile') and not getattr(provider(), 'vision', True):
+            raise HTTPException(400, 'This provider does not support screenshot evaluations.')
+        key = (request.headers.get(f'x-omni-{body.provider}-key') or '').strip()
+        if not key:
+            raise HTTPException(400, f'Configure your {body.provider.capitalize()} API key in Settings before starting an evaluation.')
+        model = configured_model() if body.model is None else body.model
+        if not provider().valid_model(model) or key == model:
+            raise HTTPException(400, f'Choose a valid {body.provider.capitalize()} model ID.')
     with db.LOCK:
         runs = db.records('runs')
         if public_browser.enabled() and sum(str(r.get('created_at',''))[:10] == db.now()[:10] for r in runs) >= 10:
@@ -599,8 +641,12 @@ def enqueue_run(body, request):
             raise HTTPException(429,'The evaluation queue is full. Please try again shortly.')
         try:
             db.write(db.safe_file('runs',item['id']),item)
+            if assistant:
+                provider().bind(db.workspace.get(), item['id'])
             EXECUTOR.submit(copy_context().run,run_queued,item['id'],plan,key,model,time.monotonic())
         except Exception:
+            if assistant:
+                provider().close()
             CAPACITY.release()
             if db.safe_file('runs',item['id']).exists():
                 progress(item['id'],'Could not queue evaluation.',status='failed',stage='failed',error='Queue unavailable.')
