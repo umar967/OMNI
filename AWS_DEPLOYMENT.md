@@ -132,3 +132,7 @@ docker compose --env-file .env --env-file .browser.env --env-file .managed.env -
 ```
 
 To restore personal keys, omit the managed overlay and .managed.env and recreate only web. For code rollback first retag omni-pilot:before-RELEASE as omni-pilot:local using the deployed revision in place of RELEASE. Recheck the health flag, anonymous report denial and disabled MCP. Browser tests use synthetic credentials and mocked model replies.
+
+### 17E rollout verified
+
+Release 00e5f2a, rollback image omni-pilot:before-00e5f2a. All six runtime files matched. The running web container read the secret and both containers were healthy. HTTPS health showed managed_ai enabled with gemini-3.5-flash-lite. App, settings and testing modules matched. Anonymous reports returned 401 and MCP returned 404. Google model discovery succeeded. No live inference tested.

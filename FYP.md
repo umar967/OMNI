@@ -111,3 +111,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 | 2027-01-02 | Pilot now serves 17D dashboard history and comparisons. Live model evaluation pending. |
 | 2027-01-02 | Dashboard infers routing from model ID. A connected MCP client can start with plan ID alone. |
 | 2027-01-02 | 17E — Pilot AI removes the personal key requirement. Automated dashboard journeys cover managed and personal access. |
+| 2027-01-02 | 17E deployed. 20 focused tests passed. Google model discovery succeeded. Live evaluation pending. |

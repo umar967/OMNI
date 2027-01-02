@@ -112,3 +112,4 @@ The local OAuth service is opt-in and uses the backend virtual environment. It s
 | 2027-01-02 | SSM deployed 975dcb0. Web and database healthy. Previous image retained as omni-pilot:before-975dcb0. |
 | 2027-01-02 | Local provider selection simplification. Fixed destinations retained. AWS remains at 975dcb0. |
 | 2027-01-02 | 17E — Optional Compose overlay, read-only Gemini secret and backend rejection of personal overrides. Rollback documented in AWS_DEPLOYMENT.md. |
+| 2027-01-02 | 17E release 00e5f2a on AWS verified via HTTPS. Managed AI enabled. No migration. |

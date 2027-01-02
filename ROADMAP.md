@@ -2,7 +2,7 @@
 
 ## Current handoff
 
-**2027-01-02 — 17E.** Local work through 17D includes dashboard BYOK, scripted connected turns, token measurements, authenticated evidence and live frames, matched browser comparisons and project history. See REASONING_STRATEGY.md and local_mcp/COMPATIBILITY.md. AWS dashboard release 975dcb0 verified over HTTPS on 2027-01-02. Real provider and ChatGPT, Claude and Gemini client validation remain pending. Hosted MCP stays disabled. MCP defaults to connected turns. Dashboard infers the provider from model ID in personal mode. The compose.managed.yaml overlay disables BYOK and uses the operator-confirmed free project. See AWS_DEPLOYMENT.md for rollout status.
+**2027-01-02 — 17E.** Local work through 17D includes dashboard BYOK, scripted connected turns, token measurements, authenticated evidence and live frames, matched browser comparisons and project history. See REASONING_STRATEGY.md and local_mcp/COMPATIBILITY.md. AWS dashboard release 00e5f2a verified over HTTPS on 2027-01-02 with managed AI active. Real provider and ChatGPT, Claude and Gemini client validation remain pending. Hosted MCP stays disabled. MCP defaults to connected turns. Dashboard infers the provider from model ID in personal mode. The compose.managed.yaml overlay disables BYOK and uses the operator-confirmed free project. See AWS_DEPLOYMENT.md for rollout status.
 
 **Next.** 18 general mobile testing when requested. Release gates remain open. See [Reasoning strategy](REASONING_STRATEGY.md). Further deployments and live model calls require separate approval.
 

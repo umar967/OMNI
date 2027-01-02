@@ -145,3 +145,4 @@ The local prototype supports assistant-initiated evaluation requests with engine
 | 2027-01-02 | Existing AWS pilot updated without provisioning new resources. No inference or adoption measurement in this rollout. |
 | 2027-01-02 | Two-field dashboard setup and connected reasoning defaults. Impact on onboarding remains unmeasured. |
 | 2027-01-02 | 17E — Operator confirms Free tier with billing disabled. No paid fallback. Shared quota may interrupt runs. Adoption and real cost remain unmeasured. |
+| 2027-01-02 | 17E deployed on existing resources. No new infrastructure or billing upgrades. |
