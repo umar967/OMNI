@@ -2,9 +2,9 @@
 
 ## Current handoff
 
-**2027-01-01 — 17D.2.** Local work through 17D includes dashboard BYOK, scripted connected turns, token measurements, authenticated evidence and live frames, matched browser comparisons and project history. See REASONING_STRATEGY.md and local_mcp/COMPATIBILITY.md. Real provider, ChatGPT, Claude and Gemini client validation and AWS rollout are pending.
+**2027-01-01 — 17D.2.** Local work through 17D includes dashboard BYOK, scripted connected turns, token measurements, authenticated evidence and live frames, matched browser comparisons and project history. See REASONING_STRATEGY.md and local_mcp/COMPATIBILITY.md. AWS dashboard release 975dcb0 verified over HTTPS on 2027-01-02. Real provider and ChatGPT, Claude and Gemini client validation remain pending. Hosted MCP stays disabled.
 
-**Next.** 18 general mobile testing when requested. Release gates remain open. See [Reasoning strategy](REASONING_STRATEGY.md). Local work only. Live calls and deployment require separate approval.
+**Next.** 18 general mobile testing when requested. Release gates remain open. See [Reasoning strategy](REASONING_STRATEGY.md). Further deployments and live model calls require separate approval.
 
 | Milestone | Deliverable |
 |---|---|

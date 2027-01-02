@@ -108,3 +108,4 @@ The integrated local MCP service can request a browser evaluation with dashboard
 | 2027-01-01 | 17C.5 — Synthetic grants and loopback SDK passed. Real platforms pending. |
 | 2027-01-01 | 17D.1 — Read-only step previews and evidence links passed local checks. |
 | 2027-01-01 | 17D.2 — Matched comparisons, persona and UTC monthly history. 377 backend tests and local browser checks passed. |
+| 2027-01-02 | Pilot now serves 17D dashboard history and comparisons. Live model evaluation pending. |

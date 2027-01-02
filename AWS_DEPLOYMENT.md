@@ -109,3 +109,14 @@ The private server backup ~/omni-release-e784007/before.dump passed pg_restore l
 
 ### 2027-01-01 — Survey hotfix e784007-survey
 Caddy permits /api/survey and /api/survey/dismiss through the existing origin and session checks. Restore from /etc/caddy/Caddyfile.before-survey only if reverting the proxy change is necessary. The previous web image is omni-pilot:release-e784007. Chrome tested the hosted UI with synthetic responses. The AWS web image separately tested an authenticated survey and PKR readback against PostgreSQL with transaction rollback. No live Gemini run.
+
+## 2027-01-02 — AWS dashboard release 975dcb0
+
+SSM transferred 25 tracked runtime changes over e784007-survey. Archive SHA-256 1e36dc1187462157a3fb03d4fafad7c96df5744300031639eea4c74f51b95807. All 25 files matched the built image. Zero active runs immediately before rollout. Replaced only web, with no migrations or proxy changes. Web and PostgreSQL reported healthy. HTTPS served matching app, settings, history, reports and testing modules. Anonymous reports returned 401 and /mcp returned 404. All five provider adapters loaded. Live inference and real MCP clients remain untested.
+
+Rollback via SSM from /home/ubuntu/omni after checking for active evaluations.
+
+```sh
+docker tag omni-pilot:before-975dcb0 omni-pilot:local
+docker compose --env-file .env --env-file .browser.env -f compose.pilot.yaml -f compose.resend.yaml -f compose.browser.yaml up -d --no-deps --wait web
+```
