@@ -127,6 +127,13 @@ class GeminiRequestTests(unittest.TestCase):
             self.assertNotIn('sensitive fixture', str(error.exception))
         self.sleep.assert_not_called()
 
+    def test_pilot_limit_has_no_paid_fallback(self):
+        self.client.models.generate_content.side_effect = APIError(429, '')
+        with patch.dict('os.environ', OMNI_MANAGED_AI='1'):
+            with self.assertRaisesRegex(GeminiRequestError, 'free limit.*try again later'):
+                generate_json('prompt')
+        self.assertEqual(self.client.models.generate_content.call_count, 1)
+
     def test_long_or_unknown_quota_wait_stops_immediately(self):
         for message in ('retryDelay: 60s', ''):
             with self.subTest(message=message):

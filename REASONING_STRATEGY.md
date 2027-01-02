@@ -36,7 +36,7 @@ The common boundary checks required response fields and drops extra decision key
 
 ### 2. Dashboard BYOK
 
-Add provider and compatible model selection in Settings. Implement Gemini first, then OpenAI, Anthropic Claude, DeepSeek and explicitly approved compatible endpoints. Track structured output, vision, usage and model discovery separately. Reject unsupported combinations before opening Chrome. Never silently switch model or provider.
+Settings takes only the model ID and API key. Infer the provider from the model prefix and reject unknown IDs. A different provider requires a fresh key. MCP defaults to the requesting assistant for each connection. Implement Gemini first, then OpenAI, Anthropic Claude, DeepSeek and explicitly approved compatible endpoints. Track structured output, vision, usage and model discovery separately. Reject unsupported combinations before opening Chrome. Never silently switch model or provider.
 
 Retain the 30-minute tab-memory lifetime, clear on replacement, removal, sign-out and provider change. Bind each key to one provider and trusted destination. Use HTTPS, a request-scoped backend client and ephemeral run memory. Never put keys in URLs, storage, serialized jobs, prompts, logs, exports, MCP or reports. Do not accept arbitrary provider URLs. Test cancellation, expiry, two simultaneous keys, redacted failures and absence of credential leakage with synthetic markers.
 

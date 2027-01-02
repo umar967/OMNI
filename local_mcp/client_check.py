@@ -69,7 +69,7 @@ async def exercise(client,origin,http=False):
         if final['status'] in ('completed','failed'): break
         await asyncio.sleep(.5)
     assert final['status']=='failed',final
-    connected=await call('start_evaluation',plan_id=plan['id'],model='connected-assistant')
+    connected=await call('start_evaluation',plan_id=plan['id'])
     await answer_turns(call,run_id=connected['id'])
     return rid
 

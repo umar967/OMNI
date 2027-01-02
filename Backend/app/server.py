@@ -147,9 +147,24 @@ def screenshot_path(item_id):
         raise HTTPException(404, 'Screenshot not found.')
     return path
 
+def managed_ai():
+    return os.getenv('OMNI_MANAGED_AI') == '1'
+
+
+def pilot_key():
+    if os.getenv('OMNI_FREE_TIER_CONFIRMED') == '1':
+        try:
+            key = Path(os.getenv('OMNI_PILOT_KEY_FILE', '/run/secrets/omni_gemini')).read_text(encoding='ascii').strip()
+            if key and not any(c.isspace() for c in key):
+                return key
+        except (OSError, UnicodeError):
+            pass
+    raise HTTPException(503, 'Pilot AI is temporarily unavailable. Please try again later.')
+
+
 @app.get('/api/health')
 def health():
-    return {'status':'ok','gemini_configured':False, 'provider':provider().name, 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
+    return {'status':'ok','managed_ai':managed_ai(), 'gemini_configured':False, 'provider':provider().name, 'model':configured_model(), 'capabilities':{'screenshot_ux':True,'saved_explorations':True,'qa':False,'browser_journeys':True,'pause':False}, 'target_url':'http://127.0.0.1:5173/'}
 
 @app.get('/api/pilot/origin')
 def pilot_origin():
@@ -557,6 +572,8 @@ def stop_run(item_id:str):
 
 @app.post('/api/gemini/verify')
 def verify_settings(body:dict, request:Request):
+    if managed_ai():
+        raise HTTPException(403, 'Personal API keys are disabled during the pilot.')
     key = (request.headers.get('x-omni-gemini-key') or '').strip()
     if not key:
         raise HTTPException(400, 'Enter your Gemini API key in Settings.')
@@ -626,6 +643,11 @@ def enqueue_run(body, request):
     assistant = isinstance(provider(), assistant_turns.Assistant)
     if assistant:
         model, key = provider().model(), None
+    elif managed_ai():
+        if (body.provider != 'gemini' or body.model is not None or
+                any(h.startswith('x-omni-') and h.endswith('-key') for h in request.headers)):
+            raise HTTPException(400, 'Pilot AI is managed by OMNI. Refresh the page and retry.')
+        key, model = pilot_key(), configured_model()
     else:
         if plan['method'] not in ('live','mobile') and not getattr(provider(), 'vision', True):
             raise HTTPException(400, 'This provider does not support screenshot evaluations.')

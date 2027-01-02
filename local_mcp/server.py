@@ -170,8 +170,8 @@ def omni_create_plan(url:str, persona_id:str, instructions:str, objective:str|No
 
 
 @server.tool()
-def omni_start_evaluation(plan_id:str, model:str) -> dict[str, Any]:
-    """Use model connected-assistant to answer turns without a key. Gemini models use desktop BYOK."""
+def omni_start_evaluation(plan_id:str, model:str="connected-assistant") -> dict[str, Any]:
+    """Omit model to answer turns with this assistant. Gemini models use desktop BYOK."""
     plan = api('plans/'+identifier(plan_id))
     if model == "connected-assistant" and plan['method'] == "live":
         active_session.get().staging(plan["url"])

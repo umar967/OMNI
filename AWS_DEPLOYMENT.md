@@ -120,3 +120,15 @@ Rollback via SSM from /home/ubuntu/omni after checking for active evaluations.
 docker tag omni-pilot:before-975dcb0 omni-pilot:local
 docker compose --env-file .env --env-file .browser.env -f compose.pilot.yaml -f compose.resend.yaml -f compose.browser.yaml up -d --no-deps --wait web
 ```
+
+## 2027-01-02 — 17E managed AI deployment procedure
+
+Keep the Gemini project on Free tier with billing disabled. The operator confirmed this setting. OMNI cannot verify billing from the key or enforce a spending cap if billing later changes. Disable managed mode before changing the project's billing. No alternate paid provider, new quota or extra infrastructure is configured.
+
+The server uses a separate read-only pilot-gemini.key owned by UID 10001 with mode 0400. Never include it in Git, build contexts, logs or command parameters. Recreate web after secret rotation. In /home/ubuntu/omni keep .managed.env with OMNI_FREE_TIER_CONFIRMED=1 and OMNI_PILOT_MODEL=gemini-3.5-flash-lite. Use the managed overlay on subsequent pilot deployments.
+
+```sh
+docker compose --env-file .env --env-file .browser.env --env-file .managed.env -f compose.pilot.yaml -f compose.resend.yaml -f compose.browser.yaml -f compose.managed.yaml up -d --no-deps --wait web
+```
+
+To restore personal keys, omit the managed overlay and .managed.env and recreate only web. For code rollback first retag omni-pilot:before-RELEASE as omni-pilot:local using the deployed revision in place of RELEASE. Recheck the health flag, anonymous report denial and disabled MCP. Browser tests use synthetic credentials and mocked model replies.

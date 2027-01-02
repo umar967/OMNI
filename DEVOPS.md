@@ -110,3 +110,5 @@ The local OAuth service is opt-in and uses the backend virtual environment. It s
 | 2027-01-01 | 17D.1 — Forms masked in transient previews. Evidence denied to second workspace. |
 | 2027-01-01 | 17D.2 — Project links checked with local MCP clients. Hosted rollout and real vendor verification pending. |
 | 2027-01-02 | SSM deployed 975dcb0. Web and database healthy. Previous image retained as omni-pilot:before-975dcb0. |
+| 2027-01-02 | Local provider selection simplification. Fixed destinations retained. AWS remains at 975dcb0. |
+| 2027-01-02 | 17E — Optional Compose overlay, read-only Gemini secret and backend rejection of personal overrides. Rollback documented in AWS_DEPLOYMENT.md. |

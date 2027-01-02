@@ -1,0 +1,8 @@
+services:
+  web:
+    environment:
+      OMNI_MANAGED_AI: "1"
+      OMNI_FREE_TIER_CONFIRMED: ${OMNI_FREE_TIER_CONFIRMED:?Confirm billing is disabled}
+      GEMINI_MODEL: ${OMNI_PILOT_MODEL:?Set the free Gemini model}
+    volumes:
+      - ./pilot-gemini.key:/run/secrets/omni_gemini:ro

@@ -41,6 +41,12 @@ class Fixture(BaseHTTPRequestHandler):
 
 class PilotTests(unittest.TestCase):
     def test_dashboard_journey(self):
+        self.dashboard_journey(False)
+
+    def test_managed_journey(self):
+        self.dashboard_journey(True)
+
+    def dashboard_journey(self, managed):
         with ExitStack() as stack:
             root=Path(stack.enter_context(tempfile.TemporaryDirectory()))
             shutil.copytree(db.DEFAULT_ROOT/'personas',root/'personas')
@@ -68,6 +74,11 @@ class PilotTests(unittest.TestCase):
             from Backend.tests.test_accounts import engineer_session
             engineer_session(self)
             key='fixture+key/pilot=374'
+            if managed:
+                secret=root/'pilot.key'
+                secret.write_text(key)
+                stack.enter_context(patch.dict(os.environ, OMNI_MANAGED_AI='1', OMNI_FREE_TIER_CONFIRMED='1',
+                                             OMNI_PILOT_KEY_FILE=str(secret), GEMINI_MODEL='gemini-fixture-model'))
             leaked=[]
             checked=set()
 
@@ -110,21 +121,25 @@ class PilotTests(unittest.TestCase):
             page.on('pageerror',lambda exc: leaked.append('pageerror') if key in str(exc) else None)
             page.set_default_timeout(12000)
             page.goto(f'http://127.0.0.1:{port}/#settings')
-            page.select_option('#ai-provider','openai')
-            page.fill('#ai-model','gpt-fixture')
-            page.fill('#provider-key','temporary-test-key')
-            page.get_by_text('Save configuration').click()
-            page.locator('#remove-key:enabled').wait_for()
-            page.select_option('#ai-provider','gemini')
-            self.assertTrue(page.locator('#remove-key').is_disabled())
-            self.assertEqual(page.input_value('#provider-key'),'')
-            self.assertNotIn('temporary-test-key',page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
-            page.locator('#ai-model').fill('gemini-fixture-model')
-            page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=f'http://127.0.0.1:{port}')
-            page.evaluate("text => navigator.clipboard.writeText(text)", '  fixture+key/\r\n pilot=\t374  ')
-            page.locator('#provider-key').press('Control+v')
-            page.get_by_text('Save configuration').click()
-            page.locator('#remove-key:enabled').wait_for()
+            page.locator('#ai-model').wait_for()
+            self.assertEqual(page.locator('#ai-provider').count(),0)
+            if managed:
+                for selector in ['#ai-model','#provider-key','#remove-key','[data-form=provider] button.primary']:
+                    self.assertTrue(page.locator(selector).is_disabled())
+            else:
+                page.fill('#ai-model','gpt-fixture')
+                page.fill('#provider-key','temporary-test-key')
+                page.get_by_text('Save configuration').click()
+                page.locator('#remove-key:enabled').wait_for()
+
+                self.assertEqual(page.input_value('#provider-key'),'')
+                self.assertNotIn('temporary-test-key',page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)'))
+                page.locator('#ai-model').fill('gemini-fixture-model')
+                page.context.grant_permissions(['clipboard-read','clipboard-write'], origin=f'http://127.0.0.1:{port}')
+                page.evaluate("text => navigator.clipboard.writeText(text)", '  fixture+key/\r\n pilot=\t374  ')
+                page.locator('#provider-key').press('Control+v')
+                page.get_by_text('Save configuration').click()
+                page.locator('#remove-key:enabled').wait_for()
             factory.assert_not_called()
             page.goto(f'http://127.0.0.1:{port}/#project-new')
             page.locator('#projname').fill('Pilot fixture')
@@ -288,3 +303,12 @@ class PilotTests(unittest.TestCase):
             r=c.post('/api/runs',headers={**headers,'x-omni-gemini-key':bad},json={'plan_id':plan['id']})
             self.assertEqual(r.status_code,400)
             self.assertIn("Configure your Gemini API key",r.text)
+
+            with patch.dict(os.environ, OMNI_MANAGED_AI='1', OMNI_FREE_TIER_CONFIRMED='0'):
+                self.assertTrue(c.get('/api/health').json()['managed_ai'])
+                self.assertEqual(c.post('/api/gemini/verify',headers=headers,json={}).status_code,403)
+                payload={'plan_id':plan['id']}
+                self.assertEqual(c.post('/api/runs',headers=headers,json=payload).status_code,503)
+                for override in [{'provider':'openai'}, {'model':'gemini-override'}]:
+                    self.assertEqual(c.post('/api/runs',headers=headers,json=payload | override).status_code,400)
+                self.assertEqual(c.post('/api/runs',headers=headers | {'x-omni-gemini-key':'test'},json=payload).status_code,400)

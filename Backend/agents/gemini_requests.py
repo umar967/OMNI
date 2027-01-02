@@ -154,6 +154,8 @@ def _generate(contents, schema, decision):
                 label = cause if code or isinstance(exc, (httpx.TransportError, TimeoutError)) else 'invalid response'
                 notify(f'Gemini request {attempt + 1}/{attempts} failed: {label}.')
                 transient = isinstance(exc, (httpx.TransportError, TimeoutError)) or code in (408, 429, 500, 502, 503, 504)
+                if os.getenv("OMNI_MANAGED_AI") == "1" and code in (400, 401, 403, 404):
+                    raise GeminiRequestError("Pilot AI is temporarily unavailable. Please contact the pilot team.", kind=_kind(exc)) from None
                 if _kind(exc) == "authorization":
                     raise GeminiRequestError('Gemini request failed: access denied. Check the API key and its model permissions.', kind=_kind(exc)) from None
                 if code == 404:
@@ -162,7 +164,10 @@ def _generate(contents, schema, decision):
                     raise GeminiRequestError('Gemini rejected the request or returned invalid JSON. Check the model and API configuration.') from None
                 hint = retry_after(exc)
                 if code == 429 and (hint is None or hint > 10 or attempt + 1 == attempts):
-                    raise GeminiTemporaryError('Gemini quota reached. Check quota and rate limits in AI Studio before retrying.', kind=_kind(exc)) from None
+                    message = ('Pilot AI has reached its free limit. Please try again later.'
+                               if os.getenv('OMNI_MANAGED_AI') == '1' else
+                               'Gemini quota reached. Check quota and rate limits in AI Studio before retrying.')
+                    raise GeminiTemporaryError(message, kind=_kind(exc)) from None
                 if hint is not None and hint > 30:
                     raise GeminiTemporaryError(f'{cause}. Gemini requested a wait of {hint:g}s. Retry after that interval.', kind=_kind(exc)) from None
                 if attempt + 1 == attempts:

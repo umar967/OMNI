@@ -91,8 +91,8 @@ def install(app, base, callback):
             return dict(pick(plan,'id instructions persona_id max_actions url'),dashboard=base+'/#plan/'+plan['id'])
 
     @mcp.tool()
-    def omni_start_evaluation(plan_id: str, model: str) -> dict[str, Any]:
-        """Use model connected-assistant for keyless turns. Show the dashboard consent link, then poll status."""
+    def omni_start_evaluation(plan_id: str, model: str = "connected-assistant") -> dict[str, Any]:
+        """Omit model to answer turns with this assistant. Show the dashboard consent link, then poll status."""
         with workspace('runs') as grant, provider.lock:
             plan = api.get_plan(plan_id)
             if plan['method'] != 'live' or plan.get('review_only') or (model != 'connected-assistant' and not reasoning.provider().valid_model(model)):

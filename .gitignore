@@ -1,4 +1,5 @@
 .env
+/pilot-gemini.key
 /Backend/*.log
 .venv/
 __pycache__/

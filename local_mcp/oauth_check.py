@@ -108,7 +108,15 @@ async def workflow(base,origin,provider):
             assert (await page.request.post(path,headers=HEADERS,data={'approve':True})).status==400
             assert not provider.called
             await page.goto(base+'/#settings')
+            assert await page.locator('#ai-provider').count() == 0
+            await page.fill('#ai-model','gpt-fixture')
+            await page.fill('#provider-key','synthetic-openai')
+            await page.locator('[data-form=provider]').evaluate('(form)=>form.requestSubmit()')
+            await page.wait_for_function("document.querySelector('#provider-key').value === ''")
             await page.fill('#ai-model',args['model'])
+            await page.locator('[data-form=provider]').evaluate('(form)=>form.requestSubmit()')
+            await page.locator('#toast').filter(has_text='Enter your API key').wait_for()
+            assert 'synthetic-openai' not in await page.evaluate('JSON.stringify(localStorage)+JSON.stringify(sessionStorage)')
             await page.fill('#provider-key','synthetic-byok')
             await page.locator('[data-form=provider]').evaluate('(form)=>form.requestSubmit()')
             await page.evaluate('(key)=>{location.hash="connections/"+key}',key)
@@ -144,7 +152,7 @@ async def workflow(base,origin,provider):
             assert (await call('list_reports'))['total']==1
             from client_check import answer_turns
             previous=provider.call_count
-            connected=await call('start_evaluation',plan_id=plan['id'],model='connected-assistant')
+            connected=await call('start_evaluation',plan_id=plan['id'])
             await page.goto(connected['approval_url'])
             await page.click('[data-action=connection-approve]')
             await page.wait_for_url(base+'/#execution/*')

@@ -21,7 +21,7 @@ import { personas, builder } from "./pages/personas.js";
 import { projects, project, projectNew } from "./pages/projects.js";
 import { deck, plan, execution, credentialControls } from "./pages/testing.js";
 import { reports, report, reportPanel, filteredRows } from "./pages/reports.js";
-import { settings, login, onboarding } from "./pages/settings.js";
+import { providerForModel, settings, login, onboarding } from "./pages/settings.js";
 import { captureScroll } from "./scroll.js";
 
 let page = "dashboard",
@@ -66,9 +66,9 @@ function clearCredentials() {
   clearTimeout(expiryTimer);
   const input = $("#provider-key");
   if (input) input.value = "";
-  if ($("#provider-note")) $("#provider-note").textContent = "Configure a provider key for this tab.";
+  if ($("#provider-note")) $("#provider-note").textContent = "Configure a key for dashboard runs in this tab.";
   if ($("#remove-key")) $("#remove-key").disabled = true;
-  if ($("#plan-credentials")) $("#plan-credentials").innerHTML = credentialControls(false);
+  if ($("#plan-credentials")) $("#plan-credentials").innerHTML = credentialControls(Boolean(state.health?.managed_ai));
 }
 function sessionCredentials() {
   // Timers may be suspended in a background tab. Check again at dispatch.
@@ -91,7 +91,7 @@ function draw({ preserveScroll = true } = {}) {
     personas,
     builder: () => builder(itemId),
     deck,
-    plan: () => plan(Boolean(sessionCredentials())),
+    plan: () => plan(state.health?.managed_ai || Boolean(sessionCredentials())),
     execution,
     reports,
     analytics: () => historyView(itemId),
@@ -327,7 +327,7 @@ function captureCases() {
 }
 function updateCases() {
   const template = document.createElement("template");
-  template.innerHTML = plan(Boolean(sessionCredentials()));
+  template.innerHTML = plan(state.health?.managed_ai || Boolean(sessionCredentials()));
   $("#plan-cases").replaceWith(template.content.querySelector("#plan-cases"));
   $("#selected-count").textContent = template.content.querySelector("#selected-count").textContent;
 }
@@ -627,19 +627,19 @@ document.addEventListener("submit", (event) => {
         }
         break;
       case "provider":
+        if (state.health?.managed_ai) return;
         const model = $("#ai-model").value.trim();
         // Whitespace is outside the credential alphabet and may wrap a copied key.
         const supplied = $("#provider-key").value.replace(/\s+/gu, "");
-        const provider = $("#ai-provider").value;
-        const prefix = {gemini:"gemini-",openai:"gpt-",anthropic:"claude-",deepseek:"deepseek-",mistral:"mistral-"}[provider];
+        const provider = providerForModel(model);
+        if (!provider) throw new Error("Use a supported model ID starting with gemini-, gpt-, claude-, deepseek- or mistral-.");
         const activeKey = sessionCredentials();
         const keyForSession = supplied || (activeKey?.provider === provider && activeKey.key);
         if (!keyForSession) throw new Error("Enter your API key to configure this session.");
-        if (!model.startsWith(prefix) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,78}$/.test(model.slice(prefix.length)) || model === keyForSession)
-          throw new Error("Enter the model ID for the selected provider.");
+        if (model === keyForSession) throw new Error("Enter the model ID separately from the API key.");
         clearTimeout(expiryTimer);
         credentials = {key: keyForSession, provider, model, expiresAt: Date.now() + sessionLifetime};
-        state.preferences.provider = provider;
+        delete state.preferences.provider;
         expiryTimer = setTimeout(clearCredentials, sessionLifetime);
         state.preferences.model = model;
         persist();
@@ -687,15 +687,16 @@ document.addEventListener("submit", (event) => {
           throw new Error("This backend does not support Gemini BYOK evaluations. Restart OMNI with start.ps1 from the current checkout, then reopen the review plan.");
         }
         await savePlan();
-        const active = sessionCredentials();
-        if (!active) {
+        const managed = state.health?.managed_ai;
+        const active = managed ? null : sessionCredentials();
+        if (!managed && !active) {
           navigate("settings/" + state.plan.id);
           break;
         }
         state.run = await api("/runs", {
           method: "POST",
-          geminiKey: active.key, provider:active.provider,
-          body: { plan_id: state.plan.id, authorized: values.authorized === "on", provider:active.provider, model: active.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
+          geminiKey: active?.key, provider:active?.provider,
+          body: { plan_id: state.plan.id, authorized: values.authorized === "on", provider:active?.provider, model: active?.model, ...(values.technical_analysis ? {technical_analysis: true} : {}) },
         });
         navigate(`execution/${state.run.id}`);
         break;
@@ -746,11 +747,6 @@ document.addEventListener("change", (event) => {
   if (event.target.id === "history-project") return navigate("analytics/"+event.target.value);
   if (event.target.id === "history-first") return navigate("compare/"+event.target.value);
   if (event.target.id === "history-second") return navigate("compare/"+$("#history-first").value+"/"+event.target.value);
-  if (event.target.id === "ai-provider") {
-    clearCredentials();
-    $("#ai-model").value = "";
-    $("#ai-model").focus();
-  }
   if (event.target.name === "pay" && event.target.form?.dataset.form === "survey") {
     const hidden = !event.target.value || event.target.value === "No";
     $("#monthly-price").hidden = hidden;

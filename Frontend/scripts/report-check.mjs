@@ -227,3 +227,14 @@ console.log("Survey deduplication, filters, NPS, escaping and CSV passed.");
   assert.match(historyView(null,'b','a'),/Before and after/);
   console.log('Project history, matched comparisons, escaping and unknown outcomes passed.');
 }
+
+{
+  const { providerForModel } = await import('../src/pages/settings.js');
+  for (const [id, route] of Object.entries({
+    'gemini-2.5-flash':'gemini', 'gpt-4o':'openai', 'claude-test':'anthropic',
+    'deepseek-chat':'deepseek', 'mistral-large-latest':'mistral',
+  })) assert.equal(providerForModel(id), route);
+  for (const id of ['gpt-', 'other-model', 'https://example.org', 'gemini-INVALID', 'constructor-test', 'claude-x/y'])
+    assert.equal(providerForModel(id), undefined);
+  console.log('Model routing and rejected model IDs passed.');
+}
